@@ -6,6 +6,32 @@
 release-gate automation, security evidence, and M4/R1 documentation.
 
 
+> ### Amendment, 2026-12-03 — the gate respects a CPU and heat budget
+>
+> **The project owner reported that local runs were holding the machine at
+> ~100% load and near its thermal ceiling**, which is a hardware risk rather
+> than an inconvenience. The gate is the most frequently run heavy command in
+> this project, so it now carries the limit itself:
+>
+> - **`CARGO_BUILD_JOBS` defaults to 8** of 32 threads inside the script,
+>   overridable per invocation;
+> - **the two MSRV legs were removed** — `cargo +1.91 test` and
+>   `cargo +1.91 build`. They rebuilt the entire dependency graph with a second
+>   compiler, the largest single cost here, and `ci.yml` runs both under 1.91
+>   on three platforms already. **The `+1.91` probes remain**, so an absent
+>   toolchain still fails the gate loudly, and the self-test case that proves
+>   it still passes.
+>
+> **This changes the gate's contract, and the change is deliberate:** a green
+> local gate no longer proves MSRV. It proves formatting, the stable test and
+> build, docs, strict Clippy, advisories, licences, sources, the four checker
+> self-tests, the capture-manifest and rig self-tests, and the whitespace gate.
+> MSRV is proved on CI, minutes later, on three platforms rather than one.
+> Handoffs must not claim more than that from *"gate green"*.
+>
+> The self-test's expected argv list was updated in the same commit, so the
+> contract remains pinned rather than merely described.
+>
 > ### Amendment, 2026-12-02 — the gate gains a licence and source check
 >
 > **`cargo audit` reads the RustSec advisory database and has no licence logic

@@ -33,6 +33,15 @@ cd -- "$repository_root" 2>/dev/null ||
 TMPDIR=${TMPDIR:-"$repository_root/target/tmp"}
 export TMPDIR
 
+# CPU and heat budget (project owner, 2026-12-03). This machine has 32 threads
+# and cargo would use all of them: sustained all-core compiles kept it at ~100%
+# load and near its thermal ceiling. The gate is the most frequently run heavy
+# command in the project, so it caps itself. Raise it deliberately for a one-off
+# (CARGO_BUILD_JOBS=16 bash scripts/check-release-gates.sh), never by editing
+# this default.
+CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
+export CARGO_BUILD_JOBS
+
 print_command() {
     printf 'Release gates: run'
     printf ' %q' "$@"
@@ -76,8 +85,11 @@ run_gate cargo test --workspace --locked || exit $?
 run_gate cargo build --workspace --locked || exit $?
 run_gate cargo doc --workspace --no-deps --locked || exit $?
 run_gate cargo clippy --workspace --all-targets --all-features --locked -- -D warnings || exit $?
-run_gate cargo +1.91 test --workspace --locked || exit $?
-run_gate cargo +1.91 build --workspace --locked || exit $?
+# The MSRV legs are CI's, not this machine's (project owner, 2026-12-03): they
+# rebuild the entire dependency graph with a second compiler, which was the
+# largest single cost of this gate, and `.github/workflows/ci.yml` already runs
+# `test` and `build` under 1.91 on Linux, macOS and Windows. The probes above
+# still prove the toolchain is installed and callable.
 run_gate cargo audit || exit $?
 # Licences and sources (deny.toml). Advisories stay with `cargo audit`
 # above: one scanner, one warning policy, no ambiguity about "clean".

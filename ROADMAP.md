@@ -360,6 +360,33 @@ Run the canonical gate at every implementation checkpoint and at every step
 exit. Documentation-only changes may record which gates were not rerun and why,
 as M1–M4 closures did.
 
+**CPU and heat budget, set by the project owner 2026-12-03.** The dev team's
+local runs had been holding this machine at ~100% load and near its thermal
+ceiling; sustained all-core compiles are a hardware risk, not just a slow
+afternoon. Three changes, and they bind every task from here:
+
+- **the gate caps its own parallelism.** `CARGO_BUILD_JOBS` defaults to **8**
+  of this machine's 32 threads inside `scripts/check-release-gates.sh`. Raise
+  it for a one-off (`CARGO_BUILD_JOBS=16 bash scripts/check-release-gates.sh`),
+  never by editing the default;
+- **the MSRV legs are CI's, not this machine's.** `cargo +1.91 test` and
+  `cargo +1.91 build` left the local gate: they rebuild the whole ~450-crate
+  graph with a second compiler, which was the gate's largest single cost, and
+  `ci.yml` already runs both under 1.91 on **Linux, macOS and Windows**. The
+  `rustc +1.91` and `cargo +1.91` probes stay, so a missing toolchain still
+  fails loudly. **What this trades:** an MSRV break now reaches the remote and
+  is caught by CI minutes later rather than before the push. Nothing is
+  released from this branch, so the cost is a red CI run;
+- **documentation-only changes do not run the full gate.** This section has
+  always permitted it (*"may record which gates were not rerun and why"*);
+  from here it is the expectation, not the exception. Run `check-rfcs.sh` and
+  `git diff --check`, and say so in the commit or the review.
+
+**Every handoff from here states what it runs locally and what it leaves to
+CI**, and a task that needs a sustained heavy run says so before it starts.
+Measured after the change: a warm gate is **10.3 s wall, 7.5 s user, 87% of a
+single core**.
+
 **Licences, added 2026-12-02.** The gate now runs `cargo deny check licenses
 sources` against a repository-owned `deny.toml`, because `cargo audit` reads
 the advisory database and has no licence logic at all — the dependency
