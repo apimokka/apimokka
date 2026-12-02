@@ -300,6 +300,66 @@ the design assumed.
 > is allowed to come back "no". Audit:
 > `.git-exclude/reviewed/2026-11-11-gui-rules-update-compliance-audit.md`.
 
+> ### Amendment, 2026-12-03 — L2c, the unprimed walkthrough
+>
+> **The project owner cannot find participants now, and offered fresh model
+> sessions instead.** They are not participants, and this amendment exists so
+> that what they *are* is written down before any evidence is taken.
+>
+> **Why a model session is not L3, specifically:**
+>
+> - **the readability probe needs eyes.** It is the half of M6 that answers the
+>   owner's own question about elderly readers, and MK-059 left fifty sites at
+>   12.0px so the sessions could answer it on evidence. A model reads a
+>   screenshot's text or does not; it has no acuity. **The probe is omitted
+>   from L2c**, recorded as omitted, and still owed by L3;
+> - **Persona B needs lived use.** Its job is *"does the model this GUI
+>   presents match the model the engine actually has?"*, answerable only by
+>   someone who has hand-written apimock-rs TOML. A model would supply fluent
+>   expert-sounding judgement with nothing beneath it — worse than an absence,
+>   because it reads as evidence;
+> - **hesitation and backtracking are human measurements**, and they are this
+>   design's own S2 axis.
+>
+> **What it is instead.** Everyone who has driven this application built it:
+> the architect specified it, the dev team implemented it and has driven it
+> through hundreds of captures. **A session with no repository access is the
+> first unprimed driver this programme can obtain** — it meets the interface
+> the way a stranger does, and it can find what that position reveals:
+> a label that misleads as text, a next step not discoverable from what is on
+> screen, a control whose name disagrees with what it does. The D-25, D-27 and
+> D-28 family, found until now by reading source rather than by watching
+> anyone. It has one property no person has: **its naivety is not one-shot**,
+> so a flow can be re-run after a fix.
+>
+> **Where it sits:** L1 CI → **L2a** headless matrix → **L2b** scripted capture
+> → **L2c unprimed walkthrough** → L3 human sessions.
+>
+> **Rules, binding:**
+>
+> 1. **No repository access.** Not the source, not the RFCs, not this document,
+>    not the session pack. The knowledge that disqualifies the architect as a
+>    participant disqualifies a session that has read the tree.
+> 2. **Goals, never instructions** — decision 7's facilitator rule, unchanged.
+> 3. **Severity splits by kind.** An *objective* finding — an unreachable
+>    control, a value not drawn, state silently discarded — is a fact about the
+>    application and keeps its severity whoever observed it. An *interpretive*
+>    finding — confusion, a wrong mental model, a misleading label — is
+>    **capped at S2 on a machine observation** and may reach S1 only when a
+>    person sees it too.
+> 4. **Every claim is checked against the frame.** A subject's statement about
+>    what is on screen is verified by the facilitator against the capture; a
+>    claim the pixels do not support is logged as a finding about **the
+>    method**, not about the application.
+> 5. **It does not satisfy this design's acceptance criterion** — *"every
+>    primary scenario completed by a participant of the intended persona"*
+>    names a person. L2c findings may close defects and may inform the sessions;
+>    they cannot stand in for them, and **R2 must state plainly that the
+>    comprehension claim rests on no human observation** if the sessions never
+>    happen.
+>
+> Issued as dev-team task 044.
+
 ### 4. L3 — human sessions
 
 #### Personas
