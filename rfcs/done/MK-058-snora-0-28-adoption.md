@@ -152,6 +152,37 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   **0.65** adds keyboard-reachable form controls — a design question against
 >   our own model, not a bump.
 >
+> **Survey run 2026-12-03 — C7's step 1 is done, and the answer is small.**
+> 0.66 and 0.67 shipped after the 0.65 letter said there would be no 0.66, so
+> the distance is **25 minors**. The survey was run against the **published
+> sources** rather than the guides (0.62, 0.65, 0.66 and 0.67 are extracted in
+> the local registry) and against a **detached worktree compiled at 0.67**:
+>
+> - **every item of our surface is present and unchanged** at 0.67 —
+>   `design::render`'s signature, all eight `AppLayout` builders, `Dialog`,
+>   `Sheet`/`at`/`with_size`, the enums, `design::theme`, the four `Tokens`
+>   presets, `to_iced_color` and the five `style::text` line-heights. snora is
+>   still on iced 0.14 and `design`-without-`widgets` still resolves;
+> - **`cargo check --workspace --all-targets` is clean** and **470 + 57 + 27 +
+>   4 tests pass**, including every contrast contract (D-13, D-21, D-30, D-36)
+>   and the 320-cell headless layout matrix;
+> - **the 0.62/0.63 contrast repairs do not move a single value we read** —
+>   muted 4.55/5.01, cursor 6.70/6.78/10.25/11.75, focus-vs-resting
+>   3.74/2.63/1.40/1.19, identical at both versions. Their repairs were to
+>   pairings **snora** draws, and we draw none of them;
+> - **the AAA presets do not answer the readability question.** They exist
+>   under `design` alone (`Tokens::light_aaa`, `dark_aaa`) — but our `muted`
+>   role is derived in our own `theme.rs` and reads **4.55 / 5.01 under them
+>   too**. The architect's 2026-11-09 note that they "may already hold the
+>   answer" is **retired by measurement**; if M6 says the text is hard to read,
+>   the fix is ours, in `theme.rs`, at any snora version.
+>
+> **So C7 is a pin bump, a capture refresh, and one design decision** —
+> whether 0.65's keyboard-reachable form controls should replace what MK-023
+> built. The pin still holds through M6: our *measurements* do not move, but
+> snora's own drawn chrome will, and M6's evidence must describe its build.
+> Survey: `.git-exclude/reviewed/2026-12-03-c7-snora-survey.md`.
+>
 > **Standing practice from here, set with C7's conditional authorization on
 > 2026-11-09:** every snora notice that arrives gets **one paragraph here**,
 > assessing it against the surface list above, written on receipt rather than
