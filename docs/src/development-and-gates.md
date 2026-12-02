@@ -740,3 +740,29 @@ defaults"***, so switching a default iced feature off is out of scope for the
 mockup. Recorded instead as a production-integration input: the production
 project can clear three advisories and drop the whole `mundy`/`zbus` subtree if
 it likewise has no use for system theme detection.
+
+### Addendum, 2026-12-03 — the yanked crates cleared; nine warnings
+
+`cargo audit` reported **two yanked crates** on 2026-12-02 — `async-executor`
+1.14.0 and `clipboard-win` 5.4.1 — among eleven warnings. A yanked version in
+the lockfile is a supply-chain signal rather than a style one, and the M6
+session build is about to be frozen, so they were cleared **before** the
+freeze rather than after.
+
+`cargo update -p async-executor -p clipboard-win` moved **exactly two
+packages** (1.14.0 → 1.14.1, 5.4.1 → 5.4.3), verified from the lockfile diff
+rather than from the command's own summary — the near-miss recorded under
+task 015, where a bare `cargo update` would have carried the engine with it.
+
+**A third yank appeared between the two runs, and was not caused by the
+update:** `pin-project-lite` 0.2.17, which the lockfile diff shows did not
+move, so crates.io yanked the version we already held. `cargo update -p
+pin-project-lite` moved it 0.2.17 → 0.2.19, one package.
+
+**State after, measured:** 453 crates scanned, **zero vulnerabilities, nine
+allowed warnings** — six unmaintained (`paste`, `pin-utils`, `ttf-parser`,
+`zbus_names`, `zvariant`, `zvariant_derive`), three unsound (`lru`, `rustix`,
+`tokio`), **no yanked crates**. Three packages moved in total and nothing else;
+the gate is green on both toolchains, 470 tests, and `cargo deny check
+licenses sources` reports `licenses ok, sources ok`. **No snora or apimock-rs
+version changed** — the pins hold.
