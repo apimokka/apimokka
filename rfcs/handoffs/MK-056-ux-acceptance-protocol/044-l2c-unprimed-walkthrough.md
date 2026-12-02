@@ -2,8 +2,7 @@
 
 **Issued:** 2026-12-03
 **Issued by:** programme architect
-**Authorized by:** project owner — the owner proposed the sessions and asked
-for this to be written; **confirm before the first run**
+**Authorized by:** project owner, 2026-12-03
 **Design:** [MK-056](../../accepted/MK-056-ux-acceptance-protocol.md),
 amendment of 2026-12-03 — read it first; its five rules bind this task
 **Why it exists:** no participants are available, and everyone who has driven
@@ -42,6 +41,35 @@ and nothing beyond it:
 no feature names ("there's a command palette", "Guided and Expert modes"), no
 hint that a thing exists before it is on screen, and **nothing whatever about
 text size, colour or contrast**.
+
+## 1b. Where the subject comes from, and the one thing that cannot be faked
+
+**The project owner supplies the subject**: a fresh session, opened for this
+purpose, with **no access to this repository**. The owner relays between it and
+you — frame and goal out, stated intent and one action back.
+
+**Do not substitute a locally spawned agent for it.** A subagent started from
+your own session can read the tree whether or not its prompt forbids it, and a
+subject that has read `regions.rs` navigates *correctly and silently* — the
+failure mode §4's method check cannot catch, because nothing it says will
+contradict the pixels. An unverifiable claim of naivety is worth less than no
+claim: the entire value of this layer is that the driver has not seen the
+source.
+
+**Relaying every step is a real cost to the owner**, so reduce the round trips
+without weakening the isolation:
+
+- ask for **the next action *and* what the subject expects to see**. When the
+  prediction matches the resulting frame, run the next step the subject already
+  implied, and log it as predicted-then-confirmed;
+- when the prediction does **not** match, stop and relay — that mismatch is
+  the most interesting thing this layer produces, and it is a finding;
+- batch the per-step frames into one message per exchange rather than one per
+  action.
+
+Record, per scenario, how many exchanges it took. If a scenario needs more
+than roughly twenty, say so in the review request: the cost of this layer is
+itself information about how discoverable the interface is.
 
 ## 2. The loop
 
