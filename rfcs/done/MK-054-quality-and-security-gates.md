@@ -5,6 +5,41 @@
 **Touches.** Rust warnings and lints, the iced feature surface, `Cargo.lock`,
 release-gate automation, security evidence, and M4/R1 documentation.
 
+
+> ### Amendment, 2026-12-02 — the gate gains a licence and source check
+>
+> **`cargo audit` reads the RustSec advisory database and has no licence logic
+> at all**, so until today nothing in this repository checked what its
+> dependencies are licensed under. The gate now also runs
+> **`cargo deny check licenses sources`** against a repository-owned
+> `deny.toml`.
+>
+> **The policy is the project owner's, stated 2026-12-02:** apimokka stays
+> **Apache-2.0**; **MPL-2.0 is acceptable**; **GPL and LGPL are never
+> acceptable**, in any version or variant. cargo-deny's licence check is
+> allow-list only, so the prohibition is kept by omission — no GPL or LGPL
+> identifier appears in `deny.toml`, and none may be added.
+>
+> **Two facts, measured rather than assumed, on the day it was adopted:**
+> the graph passes as it stands — 453 crates, `licenses ok, sources ok`, with
+> `MPL-2.0` allowed but not yet encountered — and the two crates whose SPDX
+> expressions *name* copyleft are choices we take permissively (`self_cell` is
+> *"Apache-2.0 OR GPL-2.0-only"*, reaching us through `cosmic-text` → iced;
+> `r-efi` is *"MIT OR Apache-2.0 OR LGPL-2.1-or-later"*). **The guard was then
+> proved rather than trusted:** with `Apache-2.0` removed from the allow-list,
+> `self_cell` is reported as rejected, both arms shown, instead of passing on
+> its GPL arm.
+>
+> **Advisories stay with `cargo audit`**, deliberately: this RFC's own policy
+> — vulnerabilities deny, warnings recorded — is one scanner's policy, and
+> running a second advisory scanner with different defaults is exactly the
+> configuration trap MK-058 recorded when snora's `cargo-deny` `unsound` key
+> left their gate silent. `sources` rides along in the same step and pins every
+> crate to the crates.io registry.
+>
+> The gate's own self-test records both the new probe (`cargo deny --version`)
+> and the new step, so neither can be dropped unnoticed.
+
 ## Summary
 
 Make the repository's release-decision gates genuinely green and repeatable.

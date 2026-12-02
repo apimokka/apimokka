@@ -68,6 +68,7 @@ run_probe cargo +1.91 --version
 run_probe cargo fmt --version
 run_probe cargo clippy --version
 run_probe cargo audit --version
+run_probe cargo deny --version
 run_probe mkdir -p "$TMPDIR"
 
 run_gate cargo fmt --all -- --check || exit $?
@@ -78,6 +79,9 @@ run_gate cargo clippy --workspace --all-targets --all-features --locked -- -D wa
 run_gate cargo +1.91 test --workspace --locked || exit $?
 run_gate cargo +1.91 build --workspace --locked || exit $?
 run_gate cargo audit || exit $?
+# Licences and sources (deny.toml). Advisories stay with `cargo audit`
+# above: one scanner, one warning policy, no ambiguity about "clean".
+run_gate cargo deny check licenses sources || exit $?
 run_gate bash scripts/check-matcher-oracle-self-test.sh || exit $?
 run_gate bash scripts/check-matcher-oracle.sh || exit $?
 run_gate bash scripts/check-engine-oracle-self-test.sh || exit $?

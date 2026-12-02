@@ -1,0 +1,61 @@
+# cargo-deny — dependency licence and source policy.
+#
+# Division of labour, deliberate: **advisories stay with `cargo audit`**, which
+# this repository has gated since MK-054 (vulnerabilities deny, warnings
+# recorded); running two advisory scanners with two warning policies would make
+# "the scan is clean" ambiguous. cargo-deny owns what cargo-audit cannot see:
+# **licences** and **where a crate came from**.
+#
+# Licence policy, set by the project owner 2026-12-02:
+#   - apimokka stays **Apache-2.0**;
+#   - **MPL-2.0 is acceptable**;
+#   - **GPL and LGPL are never acceptable**, in any version or variant.
+# The list below is allow-only, which is how cargo-deny expresses licences: a
+# licence that is not named is rejected. No GPL or LGPL identifier appears
+# here, and none may be added. A crate offering a choice — `self_cell` is
+# "Apache-2.0 OR GPL-2.0-only", `r-efi` is "MIT OR Apache-2.0 OR
+# LGPL-2.1-or-later" — is accepted on its permissive arm and carries no
+# copyleft obligation; a crate whose *only* licence is GPL or LGPL fails the
+# gate, which is the point.
+
+[graph]
+# All targets, because this application claims Linux, macOS and Windows.
+all-features = false
+no-default-features = false
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MPL-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.8
+
+[licenses.private]
+# The workspace crates are published under the project's own licence; they are
+# still checked rather than skipped.
+ignore = false
+
+[advisories]
+# Owned by `cargo audit` in the release gate (MK-054). Kept consistent here so
+# that a `cargo deny check` with no arguments does not contradict it.
+yanked = "warn"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

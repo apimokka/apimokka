@@ -117,6 +117,8 @@ write_expected() {
     [[ "$stop_after" == clippy_version ]] && return
     record "$destination" cargo audit --version
     [[ "$stop_after" == audit_version ]] && return
+    record "$destination" cargo deny --version
+    [[ "$stop_after" == deny_version ]] && return
     record "$destination" mkdir -p "$runtime_tmp"
     [[ "$stop_after" == mkdir ]] && return
 
@@ -136,6 +138,8 @@ write_expected() {
     [[ "$stop_after" == build_191 ]] && return
     record "$destination" cargo audit
     [[ "$stop_after" == audit ]] && return
+    record "$destination" cargo deny check licenses sources
+    [[ "$stop_after" == deny ]] && return
     record "$destination" bash scripts/check-matcher-oracle-self-test.sh
     [[ "$stop_after" == matcher_self_test ]] && return
     record "$destination" bash scripts/check-matcher-oracle.sh
