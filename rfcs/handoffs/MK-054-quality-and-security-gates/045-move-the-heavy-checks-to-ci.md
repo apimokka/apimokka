@@ -2,7 +2,7 @@
 
 **Issued:** 2026-12-03
 **Issued by:** programme architect
-**Authorized by:** project owner — pending
+**Authorized by:** project owner, 2026-12-03
 **Design:** [MK-054](../../done/MK-054-quality-and-security-gates.md),
 amendment of 2026-12-03
 **Why:** the project owner reported that local runs were holding this machine

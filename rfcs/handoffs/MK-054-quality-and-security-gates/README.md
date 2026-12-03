@@ -11,4 +11,4 @@ machine at ~100% load and near its thermal ceiling.
 
 | Task | Handoff | Covers |
 |---:|---|---|
-| 045 | [`045-move-the-heavy-checks-to-ci.md`](./045-move-the-heavy-checks-to-ci.md) | Run the exhaustive gate on CI so the local one can stay small: install `cargo-audit` and `cargo-deny` on a runner, run `check-release-gates.sh` there, and bring the capture rig inside the same budget. Authorization pending. |
+| 045 | [`045-move-the-heavy-checks-to-ci.md`](./045-move-the-heavy-checks-to-ci.md) | Run the exhaustive gate on CI so the local one can stay small: install `cargo-audit` and `cargo-deny` on a runner, run `check-release-gates.sh` there, and bring the capture rig inside the same budget. **Authorized 2026-12-03.** |

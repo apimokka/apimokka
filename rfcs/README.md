@@ -90,7 +90,7 @@ both, and that no handoff directory duplicates a lifecycle folder.
 | [MK-028-routes-workbench](./handoffs/MK-028-routes-workbench/) | Routes workbench | Tasks 040 and 041 complete — D-31, D-32, D-33 and D-34 closed; the editor's layout at 880×700 is settled and no open defect is above S3 |
 | [MK-023-accessibility-keyboard](./handoffs/MK-023-accessibility-keyboard/) | Accessibility and keyboard contract | Design accepted 2026-10-31; all ten slices complete 2026-11-03 |
 | [MK-036-content-microcopy](./handoffs/MK-036-content-microcopy/) | Content and microcopy | D-17 issued |
-| [MK-054-quality-and-security-gates](./handoffs/MK-054-quality-and-security-gates/) | Quality and security gates | **Task 045 issued** — move the exhaustive gate to CI so the local one stays within the owner's CPU and heat budget; authorization pending |
+| [MK-054-quality-and-security-gates](./handoffs/MK-054-quality-and-security-gates/) | Quality and security gates | **Task 045 authorized** 2026-12-03 — move the exhaustive gate to CI so the local one stays within the owner's CPU and heat budget |
 | [MK-056-ux-acceptance-protocol](./handoffs/MK-056-ux-acceptance-protocol/) | UX acceptance protocol | M6 recruitment and session pack, live; **task 037 complete 2026-11-08** — all four mandatory L2 combinations have a recorded pass; RFC in `accepted/` |
 
 Only **current, reviewed, implementation-useful** companions live here, as the
