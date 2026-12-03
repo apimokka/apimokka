@@ -71,6 +71,21 @@ Record, per scenario, how many exchanges it took. If a scenario needs more
 than roughly twenty, say so in the review request: the cost of this layer is
 itself information about how discoverable the interface is.
 
+## 1c. Before the first run — make a frame cheap, added 2026-12-03
+
+`scripts/ux/frame-probe.py` decodes **every whole PNG in pure Python** — 0.72 s
+a frame — where its `ground` check needs one row near the top. **This task
+captures a frame per step**: six scenarios at roughly twenty steps is about
+120 frames, so roughly **86 seconds of pure-Python decoding** on a machine the
+owner has asked us to stop cooking (task 045's measurement found it at 92 °C,
+mostly from other projects).
+
+**Stop the decode once the probe has what it needs**, and keep the manifest's
+MD5 path as it is. Task 045's review folded this in here rather than leaving it
+as a follow-up, because this task is what multiplies the cost. Prove it the
+usual way: the frame manifest's own self-test still passes, and state the
+per-frame time before and after.
+
 ## 2. The loop
 
 One action per turn, each with its own frame:

@@ -6,6 +6,32 @@
 release-gate automation, security evidence, and M4/R1 documentation.
 
 
+> ### Amendment, 2026-12-03 (second) — the gate has a runner
+>
+> **`.github/workflows/gate.yml` runs `scripts/check-release-gates.sh` itself**
+> on `ubuntu-latest`/stable, on push and pull request, with `cargo-audit` and
+> `cargo-deny` installed as prebuilt binaries pinned to the versions this
+> machine runs and `fallback: none`, so a missing prebuilt fails the job rather
+> than compiling the tool on the runner. **It restates none of the script's
+> steps** — the script is the contract, and a CI copy of its command list is
+> how the two drift apart. Kept apart from `ci.yml` so a failure reads as *the
+> gate* rather than as a platform. This closes the gap the 2026-11-13 toolchain
+> regression exposed, where stable 1.100 red-lined the gate on untouched code
+> while every CI leg stayed green.
+>
+> **One honest consequence:** `git diff --check` is **vacuous on a runner** — a
+> fresh checkout has no uncommitted changes. It remains real locally. Running
+> the script unchanged is worth more than a CI-shaped variant of it, so a green
+> gate run must not be read as proof of the pushed range's whitespace.
+>
+> **And the self-test behind the capture rig was strengthened in the same
+> task**, after the dev team found that its 19 checks had partly passed
+> vacuously on any host without `niri` and `wtype`: the display tools are now
+> stubbed unconditionally, every expected refusal asserts its reason, and the
+> test fails if a display tool was invoked at all. Verified independently by
+> the architect on a `PATH` with both binaries absent, and by removing
+> `_ux_focus_precheck` and watching the test name the keystroke that escaped.
+>
 > ### Amendment, 2026-12-03 — the gate respects a CPU and heat budget
 >
 > **The project owner reported that local runs were holding the machine at

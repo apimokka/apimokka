@@ -382,6 +382,13 @@ afternoon. Three changes, and they bind every task from here:
   from here it is the expectation, not the exception. Run `check-rfcs.sh` and
   `git diff --check`, and say so in the commit or the review.
 
+**Task 045 landed 2026-12-03** (`401ab69`): `.github/workflows/gate.yml` runs
+`scripts/check-release-gates.sh` itself on a runner with prebuilt, pinned
+`cargo-audit` and `cargo-deny`, so the local gate never has to grow back —
+**C6 item 5 is closed**. Its measurement also found the machine at **92 °C**
+with the rig using **one core of 32**: the heat was other working trees, so
+**this budget holds for this project and does not protect the machine**.
+
 **Every handoff from here states what it runs locally and what it leaves to
 CI**, and a task that needs a sustained heavy run says so before it starts.
 Measured after the change: a warm gate is **10.3 s wall, 7.5 s user, 87% of a
