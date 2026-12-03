@@ -66,8 +66,13 @@ The matrix forces the software renderer via `.cargo/config.toml` (`[env]`).
   (`.git-exclude/release-evidence/.capture-runs`): the second run of the same
   `<out-dir>|<name>` prints a notice (say so in the review request); the third
   is refused until `UX_RERUN_APPROVED='<who/why>'` records the architect's OK.
+- **The CPU and heat budget** (project owner, 2026-12-03): every capture entry
+  point builds first through `ux_build_app`, which takes `CARGO_BUILD_JOBS`
+  with the release gate's default (8). Raise it per invocation, never in the
+  script.
 - `rig-selftest.sh` (no display needed, in the release gate) proves each of
-  these refuses what it should.
+  these refuses what it should. It stubs `niri` and `wtype`, so it runs on a
+  CI runner and can never reach a real session.
 
 ## Layout
 
@@ -115,9 +120,9 @@ The matrix forces the software renderer via `.cargo/config.toml` (`[env]`).
 
 ## Usage
 
-```sh
-cargo build -p apimokka --locked
+Every script below builds the application itself first (capped, see above).
 
+```sh
 # once, on a new host:
 bash scripts/ux/probe.sh
 

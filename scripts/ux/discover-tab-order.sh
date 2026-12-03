@@ -38,7 +38,8 @@ mkdir -p -- "$output_dir"
 output_dir=$(cd -- "$output_dir" && pwd -P) || ux_die "cannot resolve output-dir to an absolute path"
 
 binary="$repository_root/target/debug/apimokka"
-[[ -x "$binary" ]] || ux_die "binary not found — build it first: cargo build -p apimokka --locked"
+ux_build_app "$repository_root"
+[[ -x "$binary" ]] || ux_die "binary not found after the build: $binary"
 
 cfg="$output_dir/_nested-niri.kdl"
 cat >"$cfg" <<'EOF'

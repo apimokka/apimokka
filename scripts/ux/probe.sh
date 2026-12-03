@@ -25,7 +25,8 @@ source "$script_dir/lib.sh"
 source "$script_dir/app-nav.sh"
 
 binary="$repository_root/target/debug/apimokka"
-[[ -x "$binary" ]] || ux_die "binary not found — build it first: cargo build -p apimokka --locked"
+ux_build_app "$repository_root"
+[[ -x "$binary" ]] || ux_die "binary not found after the build: $binary"
 
 work_dir=$(mktemp -d) || ux_die "mktemp -d failed"
 cleanup() {

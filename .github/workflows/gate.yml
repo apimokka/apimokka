@@ -1,0 +1,60 @@
+name: Gate
+
+# The exhaustive release gate, on a runner instead of the maintainer's machine
+# (task 045; MK-054 amendment of 2026-12-03). It runs
+# scripts/check-release-gates.sh itself and restates none of its steps: the
+# script is the contract.
+#
+# Kept apart from ci.yml on purpose: ci.yml is a six-leg build-and-test matrix
+# (three platforms, stable and the MSRV); this is one Linux leg with the extra
+# tools the gate needs, and a failure here should read as "the gate", not as a
+# platform.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  release-gate:
+    name: release gate (ubuntu-latest / stable)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The gate probes `rustc +1.91` and `cargo +1.91` (the MSRV builds
+      # themselves are ci.yml's). Installed first so that stable, installed
+      # second, is left as the default toolchain.
+      - name: Install Rust 1.91 (probed by the gate)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.91"
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: gate
+
+      # Prebuilt release binaries, at the versions used locally. `fallback:
+      # none` makes a missing prebuilt fail the job loudly instead of silently
+      # compiling the tool from source.
+      - name: Install cargo-audit and cargo-deny (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit@0.22.2,cargo-deny@0.20.2
+          fallback: none
+
+      - name: A CJK font for the headless layout matrix
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+          fi
+
+      - name: Release gate
+        run: bash scripts/check-release-gates.sh

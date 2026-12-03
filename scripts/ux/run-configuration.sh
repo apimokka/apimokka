@@ -119,7 +119,8 @@ case "$renderer" in
 esac
 
 binary="$repository_root/target/debug/apimokka"
-[[ -x "$binary" ]] || ux_die "binary not found — build it first: cargo build -p apimokka --locked"
+ux_build_app "$repository_root"
+[[ -x "$binary" ]] || ux_die "binary not found after the build: $binary"
 
 build_sha=$(cd -- "$repository_root" && git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 tree_dirty=$(cd -- "$repository_root" && git status --short 2>/dev/null)

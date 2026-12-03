@@ -52,6 +52,21 @@ ux_pause() {
     sleep "$(awk -v d="$1" -v k="${UX_PAUSE_SCALE:-1}" 'BEGIN { print d * k }')"
 }
 
+# ── The build, inside the CPU and heat budget ───────────────────────────────
+
+# ux_build_app <repo-root>
+#
+# Every capture entry point builds first, so a run can neither measure a stale
+# binary nor out-consume the release gate: same CARGO_BUILD_JOBS default (8,
+# project owner 2026-12-03; raise it per invocation, never here). On a warm
+# tree this is a no-op of well under a second.
+ux_build_app() {
+    local root=$1
+    ( cd -- "$root" &&
+        CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8} cargo build -p apimokka --locked ) >&2 ||
+        ux_die "build failed: cargo build -p apimokka --locked"
+}
+
 # ── Process lifecycle ──────────────────────────────────────────────────────
 
 # ux_launch_app <binary-path> [env assignments...] -> prints PID to stdout
