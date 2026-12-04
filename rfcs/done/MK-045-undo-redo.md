@@ -65,7 +65,7 @@ impl UndoCommand {
 
 ```rust
 // In App
-pub undo_stack: Vec<UndoCommand>,   // capped at UNDO_STACK_DEPTH = 25
+pub undo_stack: Vec<UndoCommand>,   // capped at UNDO_STACK_DEPTH = 50
 pub redo_stack: Vec<UndoCommand>,
 ```
 
@@ -125,5 +125,24 @@ check `app.undo_stack.last()` with a pattern match.
 - ⌘⇧Z / Ctrl+Y re-applies an undone action and makes it un-undoable again.
 - Undo/redo appear in the command palette.
 - Feedback banner shows the top undoable command description.
-- Stack is capped at 25; oldest entries drop silently.
+- Stack is capped at `UNDO_STACK_DEPTH`; oldest entries drop silently.
 - Zero errors, zero warnings, existing + new tests pass.
+
+## Amendment — 2026-12-05, the depth, and what the depth costs
+
+**The cap is 50, not 25.** `UNDO_STACK_DEPTH` moved from 25 to 50 in the MK-053
+implementation commit (`114f690`) and this RFC was never amended, so it said 25
+in two places. The code is the deliberate state; both lines now name the
+constant instead of a number. Found in task 048's review, after the handoff had
+already repeated the 25 from here — which is the argument for naming the
+constant rather than the value.
+
+**What the cap costs is now registered as D-48 (S3).** An entry is pushed
+whenever a stored value changes, so each keystroke of a number or a path is its
+own entry, uniform across the delay, URL path, weight and priority fields. With
+*"oldest entries drop silently"* above, typing a long value can push a
+structural entry — a deleted rule set — off the end and out of reach. Whether a
+run of typing should coalesce into one entry is **this RFC's question, not a
+per-field fix**: it needs a rule for when a run ends (a focus change, a
+non-text action, an idle interval) and it applies to every text field at once.
+Deferred past M6; the register row carries the measurement.
