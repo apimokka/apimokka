@@ -112,5 +112,27 @@ says "jobs=${gate_default:-<gate default not found>} args=build -p apimokka --lo
 expect ok "an explicit value is honoured" env CARGO_BUILD_JOBS=3 bash -c "source '$script_dir/lib.sh'; ux_build_app '$work'"
 says "jobs=3 " "…as given"
 
+# 8. The walkthrough driver (L2c) sends nothing without a live session, nor
+#    when the focus check cannot confirm the window. `xdotool` is stubbed too,
+#    and must never be reached.
+printf '#!/bin/sh\necho "xdotool $*" >> "%s"\nexit 99\n' "$work/x-calls" > "$work/stubs/xdotool"
+chmod +x "$work/stubs/xdotool"
+walk="$script_dir/walkthrough.sh"
+expect fail "walkthrough refuses input with no session" bash "$walk" key "$work/nowhere" Tab
+says "no session at" "…for that reason"
+mkdir -p "$work/session"
+printf 'X_DISPLAY=:99\nNESTED_SOCK=/nonexistent\nAPP_WIN_ID=1\nAPP_X_WINDOW=1\nAPP_PID=1\nFRAME_W=10\nFRAME_H=10\nEVIDENCE=%s\n' "$work/session" > "$work/session/state.env"
+expect fail "walkthrough refuses a key when focus is unconfirmed" bash "$walk" key "$work/session" Tab
+says "focus check failed" "…for that reason"
+expect fail "…and a click" bash "$walk" click "$work/session" 1 1
+says "focus check failed" "…for that reason"
+expect fail "…and a click outside the frame" bash "$walk" click "$work/session" 10 1
+says "inside the 10x10 frame" "…for that reason"
+if [[ -e "$work/x-calls" ]]; then
+    printf 'WRONG xdotool was invoked: %s\n' "$(cat "$work/x-calls")"; fail=1
+else
+    printf 'ok    xdotool was never invoked\n'
+fi
+
 if (( fail )); then printf 'rig self-test FAILED\n'; exit 1; fi
 printf 'rig self-test passed\n'

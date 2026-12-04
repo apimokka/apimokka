@@ -118,6 +118,33 @@ The matrix forces the software renderer via `.cargo/config.toml` (`[env]`).
   helper from what Tab index reaches what control. Produces evidence for a
   decision; it does not assert pass or fail itself.
 
+## L2c — `walkthrough.sh`, the unprimed walkthrough's driver (task 044)
+
+One application instance held open while a subject outside this tree chooses
+one action at a time: `serve` (in the background), then `key` / `type` /
+`click` / `scroll`, each capturing the frame that follows, then `stop`
+(manifests, teardown). It differs from the rest of this directory in one way
+that matters:
+
+- **Backend: X11 (XWayland), input by `xdotool` for keys and pointer.** A
+  stranger clicks, and this is the GUI rules' pointer route. `wtype` does not
+  reach an X11 client (probed 2026-12-04). **Its frames are X11 evidence — do
+  not compare them with Wayland frames.**
+- The focus check is inside the one input function: the nested compositor's
+  focused window **id** (niri reports the X bridge's pid) and X's own input
+  focus, before every input. `rig-selftest.sh` proves it refuses.
+- The X server is named explicitly from the nested compositor's log, never
+  inherited, so input cannot reach the host desktop.
+- **The first injected key after launch is dropped** on this backend; `serve`
+  sends one bare Shift before step 0.
+- Click coordinates are frame coordinates; `serve` fails if the X window and
+  the PNG differ in size (task 022 found 30 rows of chrome between them).
+- A frame byte-identical to an earlier one is not filed twice: `steps.tsv`
+  names the frame of record. `tag` non-workspace frames `overlay` before
+  `stop`, or the manifest compares their ground and fails.
+- The handover directory (`/tmp/apimokka-l2c/frames`) gets frames named only
+  by step number and is emptied by every `serve`.
+
 ## Usage
 
 Every script below builds the application itself first (capped, see above).

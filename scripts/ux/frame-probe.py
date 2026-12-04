@@ -19,24 +19,39 @@ import sys
 import zlib
 
 
-def load(path):
+def header(path):
+    """-> (data, width, height, bytes per pixel), reading IHDR only."""
     data = open(path, "rb").read()
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         sys.exit(f"{path}: not a PNG")
-    pos, idat, w, h, ct = 8, b"", 0, 0, 2
-    while pos < len(data):
+    w, h, depth, ct = struct.unpack(">IIBB", data[16:26])
+    if depth != 8 or ct not in (2, 6) or data[28] != 0:
+        sys.exit(f"{path}: only 8-bit non-interlaced RGB/RGBA supported")
+    return data, w, h, 3 if ct == 2 else 4
+
+
+def load(path, upto=None):
+    """Decode rows 0..upto-1 (all rows when upto is None) and stop there.
+
+    PNG filters make a row depend on the one above it, so decoding always
+    starts at row 0 — but nothing below the last row asked for is needed,
+    and the unfilter loop is where the time goes (pure Python, per byte).
+    """
+    data, w, h, bpp = header(path)
+    stride = w * bpp
+    count = h if upto is None else min(upto, h)
+    need = count * (stride + 1)
+    inflate, raw, pos = zlib.decompressobj(), bytearray(), 8
+    while pos < len(data) and len(raw) < need:
         (n,) = struct.unpack(">I", data[pos : pos + 4])
         kind, body = data[pos + 4 : pos + 8], data[pos + 8 : pos + 8 + n]
         pos += 12 + n
-        if kind == b"IHDR":
-            w, h, depth, ct = struct.unpack(">IIBB", body[:10])
-            if depth != 8 or ct not in (2, 6) or body[12] != 0:
-                sys.exit(f"{path}: only 8-bit non-interlaced RGB/RGBA supported")
-        elif kind == b"IDAT":
-            idat += body
-    bpp = 3 if ct == 2 else 4
-    raw, stride, prev, rows, p = zlib.decompress(idat), w * bpp, bytearray(w * bpp), [], 0
-    for _ in range(h):
+        if kind == b"IDAT":
+            raw += inflate.decompress(body, need - len(raw))
+    if len(raw) < need:
+        sys.exit(f"{path}: truncated PNG")
+    prev, rows, p = bytearray(stride), [], 0
+    for _ in range(count):
         f, line = raw[p], bytearray(raw[p + 1 : p + 1 + stride])
         p += 1 + stride
         for i in range(stride):
@@ -59,21 +74,22 @@ def load(path):
 
 
 def pixel(path, x, y):
-    w, h, bpp, rows = load(path)
+    _, w, h, bpp = header(path)
     if not (0 <= x < w and 0 <= y < h):
         sys.exit(f"{path}: ({x},{y}) outside {w}x{h}")
+    rows = load(path, upto=y + 1)[3]
     return tuple(rows[y][x * bpp : x * bpp + 3])
 
 
 def main():
     cmd, path = sys.argv[1], sys.argv[2]
     if cmd == "size":
-        w, h, _, _ = load(path)
+        _, w, h, _ = header(path)
         print(w, h)
     elif cmd == "pixel":
         print(*pixel(path, int(sys.argv[3]), int(sys.argv[4])))
     elif cmd == "ground":
-        w, h, _, _ = load(path)
+        _, w, h, _ = header(path)
         print(*pixel(path, int(w * 0.62), int(h * 0.045)))
     elif cmd == "count":
         r, g, b = (int(v) for v in sys.argv[3:6])

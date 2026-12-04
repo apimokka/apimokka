@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+# RFC MK-056 layer L2c — the facilitator's driver for the unprimed
+# walkthrough (dev-team task 044): one application instance held open while
+# somebody else decides, one action at a time, what happens next.
+#
+#   walkthrough.sh serve  <session-dir> <evidence-dir> [--width W --height H]
+#       starts the nested compositor and the application and waits (run it in
+#       the background); empties the handover directory first
+#   walkthrough.sh frame  <session-dir>              capture without acting
+#   walkthrough.sh key    <session-dir> <chord>      e.g. Tab, Return, ctrl+k
+#   walkthrough.sh type   <session-dir> <text>
+#   walkthrough.sh click  <session-dir> <x> <y>      frame (PNG) coordinates
+#   walkthrough.sh scroll <session-dir> <x> <y> up|down <notches>
+#   walkthrough.sh tag    <session-dir> <step> light|dark|hclight|hcdark|overlay
+#   walkthrough.sh stop   <session-dir>              manifests, then teardown
+#
+# Every action captures the frame that follows it. The frame of record goes to
+# <evidence-dir>/frames/; a working copy named only by its step number goes to
+# the handover directory (UX_HANDOVER_DIR, default /tmp/apimokka-l2c/frames),
+# which is the only thing the subject can read. Nothing else is written there.
+#
+# Backend: **X11 (XWayland)**, not the Wayland backend the rest of this
+# directory uses, because a stranger clicks, and this is the GUI evidence
+# rules' pointer route. `wtype` does not reach an X11 client (probed
+# 2026-12-04), so keys go through `xdotool` on the nested server too. Evidence
+# from here is X11 evidence and is not compared against Wayland frames.
+
+set -uo pipefail
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || exit 2
+repository_root=$(cd -- "$script_dir/../.." && pwd -P) || exit 2
+# shellcheck source=scripts/ux/lib.sh
+source "$script_dir/lib.sh"
+
+handover=${UX_HANDOVER_DIR:-/tmp/apimokka-l2c/frames}
+
+# ── Session state ───────────────────────────────────────────────────────────
+
+load_session() {
+    session=$1
+    [[ -f "$session/state.env" ]] ||
+        ux_die "no session at $session (is 'walkthrough.sh serve' running?)"
+    # shellcheck disable=SC1091
+    source "$session/state.env"
+}
+
+# The X server is always the nested one, named explicitly: an inherited
+# DISPLAY would send the subject's clicks to the maintainer's own desktop.
+x() { env -u WAYLAND_DISPLAY "DISPLAY=$X_DISPLAY" xdotool "$@"; }
+
+# Focus check, immediately before every input (GUI evidence rules). For an
+# X11 window niri reports the bridge's pid, so the window *id* is compared on
+# the compositor side, and X's own input focus on the server side.
+focus_check() {
+    local niri_focus x_focus
+    niri_focus=$(NIRI_SOCKET="$NESTED_SOCK" niri msg -j focused-window 2>/dev/null | jq -r '.id // empty')
+    [[ -n "$niri_focus" && "$niri_focus" == "$APP_WIN_ID" ]] ||
+        ux_die "focus check failed: nested focused window id is '${niri_focus:-<none>}', expected $APP_WIN_ID"
+    x_focus=$(x getwindowfocus 2>/dev/null)
+    [[ "$x_focus" == "$APP_X_WINDOW" ]] ||
+        ux_die "focus check failed: X input focus is '${x_focus:-<none>}', expected $APP_X_WINDOW"
+    ux_process_alive "$APP_PID" || ux_die "the application is no longer running"
+}
+
+# ── Capture ─────────────────────────────────────────────────────────────────
+
+# take_frame <action description>
+# Captures until two consecutive frames agree (a blinking text caret may never
+# let them; that is recorded, not hidden). A frame byte-identical to an earlier
+# one is not filed twice: steps.tsv names the frame of record instead.
+take_frame() {
+    local action=$1 step name tmp="$session/capture.png" a b settled=no tries=0
+    step=$(cat "$session/next-step")
+    name=$(printf 'step-%02d.png' "$step")
+    a=$(ux_capture "$NESTED_SOCK" "$APP_WIN_ID" "$tmp") || exit 1
+    while (( tries < 4 )); do
+        sleep 0.4
+        b=$(ux_capture "$NESTED_SOCK" "$APP_WIN_ID" "$tmp") || exit 1
+        [[ "$a" == "$b" ]] && { settled=yes; break; }
+        a=$b
+        tries=$(( tries + 1 ))
+    done
+    local md5 record previous
+    md5=$(md5sum "$tmp" | awk '{print $1}')
+    previous=$(awk -F'\t' 'END { print $3 }' "$session/steps.tsv")
+    record=$(awk -F'\t' -v m="$md5" '$3 == m { print $4; exit }' "$session/steps.tsv")
+    if [[ -z "$record" ]]; then
+        record=$name
+        cp -- "$tmp" "$EVIDENCE/frames/$name"
+    fi
+    cp -- "$tmp" "$handover/$name"
+    local change=changed
+    [[ "$md5" == "$previous" ]] && change=unchanged
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$step" "$action" "$md5" "$record" "$change" "$settled" >> "$session/steps.tsv"
+    cp -- "$session/steps.tsv" "$EVIDENCE/steps.tsv"
+    printf '%s\n' "$(( step + 1 ))" > "$session/next-step"
+    printf 'STEP=%s\nHANDOVER=%s\nRECORD=%s\nVS_PREVIOUS=%s\nSETTLED=%s\n' \
+        "$step" "$handover/$name" "$EVIDENCE/frames/$record" "$change" "$settled"
+}
+
+act() { # act <description> <xdotool args...>
+    local description=$1
+    shift
+    focus_check
+    x "$@" || ux_die "xdotool $* failed"
+    sleep 1.0
+    take_frame "$description"
+}
+
+# ── serve ───────────────────────────────────────────────────────────────────
+
+serve() {
+    local session_arg=$1 evidence_arg=$2 width=1280 height=800
+    shift 2
+    while (( $# > 0 )); do
+        case "$1" in
+            --width) width=$2; shift 2 ;;
+            --height) height=$2; shift 2 ;;
+            *) ux_die "unknown argument: $1" ;;
+        esac
+    done
+    command -v xdotool >/dev/null 2>&1 || ux_die "required utility not found: xdotool"
+    [[ "$handover" == /tmp/* ]] || ux_die "the handover directory must be under /tmp: $handover"
+    ! pgrep -x apimokka >/dev/null ||
+        ux_die "an apimokka instance is already running; the rules require zero before a run"
+
+    mkdir -p -- "$session_arg" "$evidence_arg/frames" "$handover"
+    # Global, not local: the EXIT trap below runs after this function's scope
+    # is gone, and a trap that dies on an unbound name leaves both processes
+    # running (found in rehearsal, 2026-12-04).
+    session=$(cd -- "$session_arg" && pwd -P)
+    evidence=$(cd -- "$evidence_arg" && pwd -P)
+    [[ ! -e "$evidence/steps.tsv" ]] ||
+        ux_die "$evidence already holds a walkthrough; a re-run gets its own directory"
+    ux_note_capture_set "$repository_root/.git-exclude/release-evidence/.capture-runs" "$evidence|walkthrough"
+    rm -f -- "$session/state.env" "$session/stop" "$session/steps.tsv" "$handover"/*.png
+    : > "$session/steps.tsv"
+    echo 0 > "$session/next-step"
+
+    ux_build_app "$repository_root"
+    ux_assert_app_reads_no_files "$repository_root"
+
+    local host_scale
+    host_scale=$(niri msg --json outputs | jq -r '[to_entries[].value.logical.scale][0]')
+    cat >"$session/nested-niri.kdl" <<EOF
+output "winit" { scale $host_scale; }
+layout {
+    gaps 0
+    default-column-width { proportion 1.0; }
+    border { off; }
+    focus-ring { off; }
+}
+animations { off; }
+prefer-no-csd
+hotkey-overlay { skip-at-startup; }
+EOF
+    nested_pid= app_pid=
+    local nested_display nested_sock
+    read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$session/nested-niri.kdl" "$session/nested-niri.log")
+    [[ -n "$nested_pid" ]] || ux_die "no nested compositor"
+    # state.env goes last: its absence is how `stop` knows both are gone.
+    trap '[[ -n "$app_pid" ]] && ux_kill_app "$app_pid"; ux_stop_nested_compositor "$nested_pid"; rm -f -- "$session/state.env"' EXIT
+    trap 'exit 130' INT TERM
+
+    local host_win
+    host_win=$(ux_host_window_id_for_pid "$nested_pid" 10) || ux_die "host niri reported no window for the nested compositor"
+    ux_host_float_and_resize "$host_win" "$width" "$height"
+    sleep 0.5
+
+    local x_display
+    x_display=$(grep -oE 'listening on X11 socket: [^ ]+' "$session/nested-niri.log" | awk '{print $NF}')
+    [[ -n "$x_display" && "$x_display" != "${DISPLAY:-}" ]] ||
+        ux_die "nested compositor offered no X11 socket of its own (got '${x_display:-<none>}')"
+
+    local xdg_env
+    mapfile -t xdg_env < <(ux_isolation_env "$session/scratch")
+    app_pid=$(ux_launch_app "$repository_root/target/debug/apimokka" -u WAYLAND_DISPLAY "DISPLAY=$x_display" "${xdg_env[@]}")
+
+    # Chosen by pid on the X side; the compositor must then hold exactly one
+    # window, which is therefore that one.
+    local X_DISPLAY=$x_display app_x_window= candidate app_win_id= tick=0
+    while (( tick < 40 )); do
+        for candidate in $(x search --onlyvisible --name . 2>/dev/null); do
+            [[ "$(x getwindowpid "$candidate" 2>/dev/null)" == "$app_pid" ]] && app_x_window=$candidate
+        done
+        app_win_id=$(NIRI_SOCKET="$nested_sock" niri msg --json windows 2>/dev/null |
+            jq -r 'if length == 1 then .[0].id else empty end')
+        [[ -n "$app_x_window" && -n "$app_win_id" ]] && break
+        sleep 0.5
+        tick=$(( tick + 1 ))
+    done
+    [[ -n "$app_x_window" && -n "$app_win_id" ]] || ux_die "the application window never appeared"
+    sleep 2
+
+    local logical_w logical_h logical_scale physical_w physical_h x_geometry renderer
+    read -r logical_w logical_h logical_scale physical_w physical_h < <(ux_measure_nested_output "$nested_sock")
+    x_geometry=$(x getwindowgeometry "$app_x_window" | awk '/Geometry:/ { print $2 }')
+    ux_capture "$nested_sock" "$app_win_id" "$session/capture.png" >/dev/null
+    local png
+    png=$(ux_png_physical_size "$session/capture.png")
+    # Click coordinates are frame coordinates only if the X window and the PNG
+    # are the same size (task 022 found 30 rows of chrome between them).
+    [[ "$png" == "$x_geometry" ]] ||
+        ux_die "frame is $png but the X window is $x_geometry: derive the offset before clicking"
+    renderer=$(ux_renderer_evidence "$app_pid")
+
+    cat >"$evidence/ENVIRONMENT.md" <<EOF
+| Field | Value |
+|---|---|
+| Commit SHA | \`$(git -C "$repository_root" rev-parse --short=12 HEAD)$([[ -n "$(git -C "$repository_root" status --short -- crates)" ]] && echo '+dirty-crates')\` |
+| Platform | Linux, niri $(niri --version | awk '{print $2}'), nested |
+| Window size (requested, host-logical container) | ${width}x${height} |
+| Window size (measured, nested-logical) | ${logical_w}x${logical_h} @ scale ${logical_scale} |
+| Window size (measured, physical) | ${physical_w}x${physical_h} |
+| X window / PNG size | $x_geometry / $png (click offset 0) |
+| Input method | xdotool, keys and pointer, on the nested X server |
+| Backend | X11 (XWayland, $x_display) |
+| Renderer (measured) | $renderer |
+| Entry state at launch | First boot (mode picker, Light, English) |
+| Harness warm-up | one bare Shift press before step 0 (the first injected key after launch is dropped on this backend) |
+EOF
+
+    cat >"$session/state.env" <<EOF
+X_DISPLAY=$x_display
+NESTED_SOCK=$nested_sock
+APP_WIN_ID=$app_win_id
+APP_X_WINDOW=$app_x_window
+APP_PID=$app_pid
+FRAME_W=${png%x*}
+FRAME_H=${png#*x}
+EVIDENCE=$evidence
+EOF
+    load_session "$session"
+    focus_check
+    x key Shift_L
+    sleep 0.5
+    take_frame "launch" >&2
+    ux_log "ready: $session"
+
+    while [[ ! -e "$session/stop" ]] && ux_process_alive "$app_pid"; do
+        sleep 1
+    done
+    ux_assert_isolation "$session/scratch"
+    rm -r -- "${session:?}/scratch"
+}
+
+# ── Manifests ───────────────────────────────────────────────────────────────
+
+# One manifest per theme present, over the frames of record. A frame with no
+# tag is compared as light, the entry theme; `tag` it if it is anything else.
+manifests() {
+    local record theme_tag themes=() overlays=()
+    declare -A tag_of=()
+    if [[ -f "$session/tags.tsv" ]]; then
+        while IFS=$'\t' read -r record theme_tag; do tag_of[$record]=$theme_tag; done < "$session/tags.tsv"
+    fi
+    declare -A by_theme=()
+    while IFS= read -r record; do
+        theme_tag=${tag_of[$record]:-light}
+        if [[ "$theme_tag" == overlay ]]; then
+            overlays+=("$EVIDENCE/frames/$record@overlay")
+        else
+            by_theme[$theme_tag]+="$record "
+        fi
+    done < <(cut -f4 "$session/steps.tsv" | sort -u)
+    themes=("${!by_theme[@]}")
+    (( ${#themes[@]} > 0 )) || themes=(light)
+    local theme status=0 first=yes args
+    for theme in "${themes[@]}"; do
+        args=()
+        for record in ${by_theme[$theme]:-}; do args+=("$EVIDENCE/frames/$record"); done
+        [[ "$first" == yes ]] && args+=("${overlays[@]}")
+        first=no
+        (( ${#args[@]} > 0 )) || continue
+        bash "$script_dir/manifest.sh" --theme "$theme" --renderer wgpu \
+            --out "$EVIDENCE/MANIFEST-$theme.md" "${args[@]}" || status=1
+    done
+    return "$status"
+}
+
+# ── Commands ────────────────────────────────────────────────────────────────
+
+command=${1:-}
+[[ -n "$command" && $# -ge 2 ]] || { sed -n '2,30p' "${BASH_SOURCE[0]}" >&2; exit 2; }
+shift
+
+case "$command" in
+    serve) serve "$@" ;;
+    frame) load_session "$1"; take_frame "none (capture only)" ;;
+    key)
+        load_session "$1"
+        [[ -n "${2:-}" ]] || ux_die "key: which chord?"
+        act "key $2" key "$2"
+        ;;
+    type)
+        load_session "$1"
+        [[ -n "${2:-}" ]] || ux_die "type: what text?"
+        act "type '$2'" type --delay 60 -- "$2"
+        ;;
+    click)
+        load_session "$1"
+        [[ "${2:-}" =~ ^[0-9]+$ && "${3:-}" =~ ^[0-9]+$ ]] && (( $2 < FRAME_W && $3 < FRAME_H )) ||
+            ux_die "click: need x y inside the ${FRAME_W}x${FRAME_H} frame"
+        act "click $2 $3" mousemove "$2" "$3" click 1
+        ;;
+    scroll)
+        load_session "$1"
+        [[ "${4:-}" == up || "${4:-}" == down ]] && [[ "${5:-}" =~ ^[0-9]+$ ]] ||
+            ux_die "scroll: need x y up|down notches"
+        button=5
+        [[ "$4" == up ]] && button=4
+        act "scroll $4 $5 at $2 $3" mousemove "$2" "$3" click --repeat "$5" --delay 60 "$button"
+        ;;
+    tag)
+        load_session "$1"
+        case "${3:-}" in light|dark|hclight|hcdark|overlay) ;; *) ux_die "tag: need <step> light|dark|hclight|hcdark|overlay" ;; esac
+        record=$(awk -F'\t' -v s="$2" '$1 == s { print $4 }' "$session/steps.tsv")
+        [[ -n "$record" ]] || ux_die "tag: no step $2"
+        printf '%s\t%s\n' "$record" "$3" >> "$session/tags.tsv"
+        ;;
+    stop)
+        load_session "$1"
+        status=0
+        manifests || status=1
+        touch "$session/stop"
+        for _ in $(seq 1 30); do [[ -f "$session/state.env" ]] || break; sleep 0.5; done
+        [[ ! -f "$session/state.env" ]] || ux_die "the serving process did not exit"
+        exit "$status"
+        ;;
+    *) ux_die "unknown command: $command" ;;
+esac
