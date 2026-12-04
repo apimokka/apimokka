@@ -11,6 +11,10 @@
 #   walkthrough.sh type   <session-dir> <text>
 #   walkthrough.sh click  <session-dir> <x> <y>      frame (PNG) coordinates
 #   walkthrough.sh scroll <session-dir> <x> <y> up|down <notches>
+#   walkthrough.sh aim    <session-dir> <x> <y>      where would that click
+#       land? Crops the current frame around the point, sends nothing. Run it
+#       before every click: a click that misses the target the subject named
+#       is not injected (task 044 §4, method, not a finding)
 #   walkthrough.sh tag    <session-dir> <step> light|dark|hclight|hcdark|overlay
 #   walkthrough.sh stop   <session-dir>              manifests, then teardown
 #
@@ -215,9 +219,14 @@ EOF
 | X window / PNG size | $x_geometry / $png (click offset 0) |
 | Input method | xdotool, keys and pointer, on the nested X server |
 | Backend | X11 (XWayland, $x_display) |
+| X server | $(pacman -Q xorg-xwayland xwayland-satellite 2>/dev/null | paste -sd, | sed 's/,/, /g') |
 | Renderer (measured) | $renderer |
 | Entry state at launch | First boot (mode picker, Light, English) |
 | Harness warm-up | one bare Shift press before step 0 (the first injected key after launch is dropped on this backend) |
+
+These are XWayland frames and are **not comparable** with tasks 037–043's, which
+were all Wayland. A layout or clipping finding made on them is provisional until
+its surface is captured once on the Wayland rig (task 044 §6b).
 EOF
 
     cat >"$session/state.env" <<EOF
@@ -310,6 +319,21 @@ case "$command" in
         button=5
         [[ "$4" == up ]] && button=4
         act "scroll $4 $5 at $2 $3" mousemove "$2" "$3" click --repeat "$5" --delay 60 "$button"
+        ;;
+    aim)
+        load_session "$1"
+        [[ "${2:-}" =~ ^[0-9]+$ && "${3:-}" =~ ^[0-9]+$ ]] && (( $2 < FRAME_W && $3 < FRAME_H )) ||
+            ux_die "aim: need x y inside the ${FRAME_W}x${FRAME_H} frame"
+        command -v magick >/dev/null 2>&1 || ux_die "required utility not found: magick"
+        mkdir -p -- "$EVIDENCE/aim"
+        out=$(printf '%s/aim/step-%02d-at-%s-%s.png' "$EVIDENCE" "$(( $(cat "$session/next-step") - 1 ))" "$2" "$3")
+        # Padded first, so the crop stays centred on the point at a frame edge.
+        magick "$session/capture.png" -bordercolor '#808080' -border 160x100 \
+            -crop "320x200+$2+$3" +repage -resize 300% \
+            -fill none -stroke '#ff00ff' -strokewidth 2 \
+            -draw 'line 444,300 468,300 line 492,300 516,300 line 480,264 480,288 line 480,312 480,336' \
+            -draw 'circle 480,300 480,312' "$out" || ux_die "aim: magick failed"
+        printf 'AIM=%s\n' "$out"
         ;;
     tag)
         load_session "$1"

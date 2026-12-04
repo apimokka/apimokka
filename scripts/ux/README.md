@@ -137,6 +137,9 @@ that matters:
   inherited, so input cannot reach the host desktop.
 - **The first injected key after launch is dropped** on this backend; `serve`
   sends one bare Shift before step 0.
+- `aim <x> <y>` shows where a click would land, without clicking. Run it first:
+  coordinates that miss the target the subject named are **method**, are not
+  injected, and the same frame is re-sent (task 044 §4).
 - Click coordinates are frame coordinates; `serve` fails if the X window and
   the PNG differ in size (task 022 found 30 rows of chrome between them).
 - A frame byte-identical to an earlier one is not filed twice: `steps.tsv`
