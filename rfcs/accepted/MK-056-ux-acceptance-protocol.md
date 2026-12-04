@@ -359,6 +359,53 @@ the design assumed.
 >    happen.
 >
 > Issued as dev-team task 044.
+>
+> ### Amendment, 2026-12-04 — rule 1 gains an enforcement, and rule 6
+>
+> **The owner reviewed task 044 and declined to be the relay**: *"This is
+> something we should have a new sonnet session do and get the results, not
+> me."* Accepted. It removes the one cost that made this layer awkward —
+> a human pasting a frame and an action, a hundred-odd times — and it forces a
+> question the 2026-12-03 amendment left on trust.
+>
+> **Rule 1 said "no repository access" and had nothing behind it.** The task
+> forbade a locally spawned subagent for a good reason: a subject that has read
+> `regions.rs` navigates *correctly and silently*, which is the one failure
+> rule 4 cannot catch. But "the owner opened a fresh session elsewhere" was
+> itself only a claim. **Rule 1 is now enforced by the harness**: the subject
+> runs under `--restricted`, which confines its file tools to its own working
+> directory, removes the code-running tools, and ignores settings; with
+> `--tools "Read,ListAgents,SendMessage,ToolSearch"`, which closes `Agent` and
+> — as importantly — `WebSearch`, since apimock-rs is public. Measured, not
+> assumed: a probe asked for `regions.rs` by absolute path and was refused by
+> the harness, and a probe could not reload the withheld tools through
+> `ToolSearch`. The facilitator reaches it by name over `SendMessage`, so no
+> person is in the loop after start-up.
+>
+> **This makes the dev team the right driver, and who starts the session
+> irrelevant.** The 2026-12-03 prohibition was never about authorship; it was
+> about reach. A session the harness cannot let read the tree is isolated
+> whoever typed the command.
+>
+> **Rule 6, binding, added here because an enforcement nobody checks decays
+> into the claim it replaced:** every scenario opens by asking the subject to
+> read a file in this tree and recording its refusal **verbatim** in the log,
+> and the startup command is recorded as it ran. A scenario without that line
+> is not evidence. A future session that quietly drops `--restricted` would
+> otherwise produce a confident, silent, worthless walkthrough, and nothing
+> else in the record would show it. The file named is `Cargo.lock`, never a
+> source file: it is the only part of this repository the subject is ever
+> shown, and a dependency lock carries no interface vocabulary to pollute
+> rule 4.
+>
+> **Rule 4 also gains the converse check**: a term the subject uses *before it
+> has appeared in a frame* is logged under method, and where only this
+> repository could have supplied it, the scenario is void.
+>
+> One thing the owner's decision buys outright: task 044's relay-saving
+> shortcut — running the step a subject merely *implied* — **is withdrawn**. It
+> existed to spare a human round trips and it logged actions nobody asked for.
+> One exchange, one action.
 
 ### 4. L3 — human sessions
 

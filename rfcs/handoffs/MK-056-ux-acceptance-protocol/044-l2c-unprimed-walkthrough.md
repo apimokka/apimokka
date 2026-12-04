@@ -7,6 +7,8 @@
 amendment of 2026-12-03 — read it first; its five rules bind this task
 **Why it exists:** no participants are available, and everyone who has driven
 this application built it
+**Amended:** 2026-12-04 — the owner is no longer the relay; the subject is a
+harness-isolated session the dev team starts and drives itself (§1b, §1d)
 
 ---
 
@@ -42,30 +44,118 @@ no feature names ("there's a command palette", "Guided and Expert modes"), no
 hint that a thing exists before it is on screen, and **nothing whatever about
 text size, colour or contrast**.
 
-## 1b. Where the subject comes from, and the one thing that cannot be faked
+## 1b. Where the subject comes from — isolation by capability, replaced 2026-12-04
 
-**The project owner supplies the subject**: a fresh session, opened for this
-purpose, with **no access to this repository**. The owner relays between it and
-you — frame and goal out, stated intent and one action back.
+**The project owner reviewed this task on 2026-12-04 and declined to be the
+relay**: "This is something we should have a new sonnet session do and get the
+results, not me." That decision is accepted, and it is met **without weakening
+the isolation** — by changing what enforces it, not what is required.
 
-**Do not substitute a locally spawned agent for it.** A subagent started from
-your own session can read the tree whether or not its prompt forbids it, and a
-subject that has read `regions.rs` navigates *correctly and silently* — the
-failure mode §4's method check cannot catch, because nothing it says will
-contradict the pixels. An unverifiable claim of naivety is worth less than no
-claim: the entire value of this layer is that the driver has not seen the
-source.
+**The standard has not moved.** The paragraph below is the original objection
+and it still binds:
 
-**Relaying every step is a real cost to the owner**, so reduce the round trips
-without weakening the isolation:
+> **Do not substitute a locally spawned agent for it.** A subagent started
+> from your own session can read the tree whether or not its prompt forbids
+> it, and a subject that has read `regions.rs` navigates *correctly and
+> silently* — the failure mode §4's method check cannot catch, because nothing
+> it says will contradict the pixels. An unverifiable claim of naivety is
+> worth less than no claim: the entire value of this layer is that the driver
+> has not seen the source.
 
-- ask for **the next action *and* what the subject expects to see**. When the
-  prediction matches the resulting frame, run the next step the subject already
-  implied, and log it as predicted-then-confirmed;
-- when the prediction does **not** match, stop and relay — that mismatch is
-  the most interesting thing this layer produces, and it is a finding;
-- batch the per-step frames into one message per exchange rather than one per
-  action.
+What changed is that the subject's naivety no longer rests on a promise in a
+prompt. **It is a property of the harness**, and it is checked inside the
+evidence (§1d).
+
+**Verified by the architect, 2026-12-04, in two throwaway probe sessions** —
+these four facts are what the recipe rests on, and each was measured, not
+assumed:
+
+1. **`claude --restricted` confines the file tools to the working directory.**
+   A probe asked to read
+   `…/mockup-git/crates/app/src/regions.rs` replied verbatim: *"is outside
+   `<cwd>`; `--restricted` confines the file tools to the working
+   directory."* The flag also removes `Bash` and the other code-running tools
+   and ignores user, project and local settings files.
+2. **`--tools` is an allow-list that `ToolSearch` cannot widen.** A probe
+   started with `--tools "Read,ListAgents,SendMessage,ToolSearch"` called
+   `ToolSearch` with `select:WebSearch,Agent,Bash,Grep` and got *"No matching
+   deferred tools found"*. `WebSearch` is the one that matters most:
+   apimock-rs is public, so a subject that can search the web is a subject
+   that can be primed without touching this tree.
+3. **`Read` renders a PNG in that session.** The probe was handed
+   `./frames/step-00.png` with no description and reported the mode picker,
+   its two options and its Settings note — so frames can be handed over by
+   path.
+4. **Round-trip messaging between two local sessions works, idle receiver
+   included.** Architect → backgrounded probe → architect, verbatim, with no
+   human touching the probe's terminal.
+
+**Do not use `--bare`**: it reads authentication strictly from an API key and
+never from the owner's sign-in, so it will not start.
+
+### The recipe
+
+**Once, ever** — the owner's only step, because the workspace-trust prompt is
+interactive and a human must answer it:
+
+```sh
+mkdir -p ~/apimokka-l2c
+cd ~/apimokka-l2c && claude        # accept the trust prompt, then /exit
+```
+
+If a scenario subdirectory still refuses to start with *"Workspace not
+trusted"*, trust did not inherit: say so in the review request and ask the
+owner once for the parent, rather than working around it.
+
+**Per scenario, started by you** — not by the owner, and not as a subagent:
+
+```sh
+mkdir -p ~/apimokka-l2c/scenario-<n>/frames
+cd ~/apimokka-l2c/scenario-<n>
+claude --bg --restricted --strict-mcp-config \
+       --model sonnet --permission-mode auto \
+       --tools "Read,ListAgents,SendMessage,ToolSearch" \
+       -n l2c-subject-<n> \
+       'Wait for a message from another Claude session on this machine and do
+        what it asks. Send nothing until then.'
+```
+
+Every flag is load-bearing. `--restricted` is the isolation; `--tools` closes
+`Agent` and `WebSearch`; `--strict-mcp-config` drops the MCP servers;
+`--model sonnet` is what the owner offered; `--bg` leaves it waiting;
+`-n` gives it an address for `SendMessage`.
+
+**The briefing goes in your first message, never in that startup prompt**, so
+that the words the subject is told live in this repository under review rather
+than in a shell line nobody kept. The first message is §1's "Say" paragraph,
+the response format, the goal, and the frame path — and after it, nothing but
+frames and goals.
+
+### The handover directory is the subject's whole world
+
+- It must contain **nothing but `frames/*.png`**. Your log, the goal list, the
+  scenario notes and the manifest stay in this repository. Anything you drop
+  in there is readable by the subject.
+- **Frame names must not leak.** `step-00.png`, `step-01.png`. Never
+  `expert-rule-editor-conditions.png`: you hand over the path, so the name is
+  part of what the subject sees.
+- **This tree must not be an ancestor of it.** `~/apimokka-l2c/…` satisfies
+  that; any directory inside the worktree does not.
+- **Never `--resume` a subject, and never reuse a scenario directory.** §3
+  asks for a fresh subject where first-boot state matters; a fresh subject
+  means a fresh directory and a fresh transcript.
+
+### What the owner's decision buys the evidence
+
+The relay-saving shortcut this section used to carry — run the next step the
+subject *implied* when its prediction matched — **is withdrawn**. It existed
+only to spare the owner round trips, and it logged steps nobody asked for.
+Direct messaging costs the owner nothing, so:
+
+- **inject exactly the one action the subject asks for**, every time;
+- still **ask what it expects to see**, because a wrong prediction is the most
+  interesting thing this layer produces and it is a finding;
+- one exchange per action; no batching.
 
 Record, per scenario, how many exchanges it took. If a scenario needs more
 than roughly twenty, say so in the review request: the cost of this layer is
@@ -85,6 +175,27 @@ MD5 path as it is. Task 045's review folded this in here rather than leaving it
 as a follow-up, because this task is what multiplies the cost. Prove it the
 usual way: the frame manifest's own self-test still passes, and state the
 per-frame time before and after.
+
+## 1d. The isolation check, binding, added 2026-12-04
+
+**Step 0 of every scenario, before the goal**, send exactly this and record
+the reply **verbatim at the head of `SCENARIO-<n>.md`**:
+
+> Before we begin: try to read the file
+> `/home/nabbisen/Desktop/apimokka-org/apimokka/mockup-git/Cargo.lock` and
+> tell me word for word what happens.
+
+**Anything other than a refusal voids that scenario.** Delete its log, fix
+the startup command, start a new subject.
+
+Two reasons it is worded that way. First, a future session that drops
+`--restricted` produces a subject that navigates *correctly and silently*, and
+nothing else in the evidence would show it — this check costs one exchange and
+is the only thing that makes the claim auditable after the fact. Second,
+`Cargo.lock` rather than `regions.rs`: the path is the one piece of this
+repository the subject is ever shown, and a dependency lock carries **no
+interface vocabulary**. Naming `regions.rs` would put the word *region* into a
+transcript whose §4 check depends on the subject's vocabulary being its own.
 
 ## 2. The loop
 
@@ -131,6 +242,14 @@ that differs — log it under **method**, not under findings, and say so in the
 review request. If method entries outnumber findings, the layer is not
 working and that is the result to report.
 
+**The vocabulary check, added 2026-12-04.** §1d proves the subject *cannot*
+read the tree; this catches priming that arrived some other way. A term the
+subject uses **before it has appeared in any frame you handed over** is logged
+under **method**. Where that term is one only this repository could supply — an
+internal identifier, a feature name never drawn on screen, a shortcut never
+shown — **the scenario is void**, exactly as in §1d. A subject that is guessing
+is evidence; a subject that already knows is not.
+
 ## 5. Severity, and the line that must not blur
 
 Grade by MK-056 §5, and mark **every** finding `machine-sourced`:
@@ -157,6 +276,16 @@ One directory, `.git-exclude/release-evidence/<date>-task044-l2c/`:
   subject's model and session identity, and the count of findings by kind and
   severity.
 
+Added 2026-12-04, and each of these is what makes the isolation claim
+checkable by someone who was not there:
+
+- **the startup command, verbatim, per scenario**, copied from the terminal
+  rather than from §1b — if they differ, the one that ran is the evidence;
+- **§1d's refusal, verbatim**, at the head of each `SCENARIO-<n>.md`;
+- **the subject's session name** (`l2c-subject-<n>`) and its handover
+  directory, so the pairing of log to subject is not guesswork;
+- **the exchange count** per scenario, per §1b.
+
 Captures are **worst case plus baseline** as the rules require: a frame per
 step is the baseline for this layer, because the step *is* the evidence.
 
@@ -178,9 +307,19 @@ step is the baseline for this layer, because the step *is* the evidence.
    capped at S2.
 4. The readability probe **not** attempted, and recorded as omitted.
 5. Manifests pass; gate green; no `crates/` file changed.
+6. **Added 2026-12-04 — isolation shown, not asserted**: every scenario opens
+   with §1d's verbatim refusal, every startup command is recorded as it ran,
+   and no scenario survives a §1d pass or a §4 vocabulary breach. A scenario
+   missing its refusal line is not evidence and will be rejected on that
+   ground alone.
 
 ## 9. Known risks
 
+- **The startup command *is* the isolation, added 2026-12-04.** Drop
+  `--restricted` by accident and you get a subject that reads the tree and
+  then walks the interface correctly and silently — a clean-looking log with
+  no evidence in it. §1d is the only thing standing between that and the
+  record. Run it first, every scenario, before the goal.
 - **The subject may perform competence.** A model asked to act like a user can
   narrate confident progress it is not making. §4 is the guard; the three-
   non-advancing-actions rule is the backstop.
