@@ -86,9 +86,19 @@ assumed:
    `./frames/step-00.png` with no description and reported the mode picker,
    its two options and its Settings note — so frames can be handed over by
    path.
-4. **Round-trip messaging between two local sessions works, idle receiver
-   included.** Architect → backgrounded probe → architect, verbatim, with no
-   human touching the probe's terminal.
+4. ~~**Round-trip messaging between two local sessions works, idle receiver
+   included.**~~ **Withdrawn 2026-12-04 — this was wrong, and it was the
+   architect's error.** The two halves were verified separately and never
+   together: the restricted probes ran under `-p` and were never messaged, and
+   the probe that answered a message was started **without `--restricted`**.
+   Under `--restricted` a background session **opens no inbox**, so nothing
+   can reach it (measured by the dev team, Claude Code 2.1.336). **The
+   transport is one `claude -p` process per subject, spoken to over its own
+   stdin and stdout as stream-json** — `scripts/ux/subject.sh`. That is
+   stronger isolation, not a workaround: the tool list becomes `Read` alone,
+   so `ListAgents`, `SendMessage` and `ToolSearch` are gone too, and
+   `rig-selftest.sh` now asserts the startup flags (verified by mutation: drop
+   `--restricted` and it fails naming it).
 
 **Do not use `--bare`**: it reads authentication strictly from an API key and
 never from the owner's sign-in, so it will not start.
@@ -129,13 +139,18 @@ the previous scenario's frames are gone before the next subject exists.
 ```sh
 rm -f /tmp/apimokka-l2c/frames/*.png
 cd /tmp/apimokka-l2c
-claude --bg --restricted --strict-mcp-config \
-       --model sonnet --permission-mode auto \
-       --tools "Read,ListAgents,SendMessage,ToolSearch" \
-       -n l2c-subject-<n> \
-       'Wait for a message from another Claude session on this machine and do
-        what it asks. Send nothing until then.'
+bash scripts/ux/subject.sh serve <state-dir> l2c-subject-<n>   # background
+bash scripts/ux/subject.sh say   <state-dir> "<one message>"    # reply on stdout
+bash scripts/ux/subject.sh stop  <state-dir>
 ```
+
+**Corrected 2026-12-04.** This block first named `claude --bg … --tools
+"Read,ListAgents,SendMessage,ToolSearch"` with a waiting prompt. That does not
+work — see fact 4 above — and `subject.sh` replaces it. The flags it passes
+(`--restricted --strict-mcp-config --model sonnet --permission-mode auto
+--tools Read -n <name>`, never `--resume`) are **asserted by the rig
+self-test**, which also refuses a handover directory holding anything but
+frames and refuses to reuse a state directory.
 
 A subject cannot list that directory — `Glob` and `Grep` are not in its
 allow-list, and `Read` on a directory returns nothing useful — but it can
@@ -144,10 +159,11 @@ optional. **The frames of record are the copies in
 `.git-exclude/release-evidence/…` (§6)**; the `/tmp` copies are working files
 and are meant to be destroyed.
 
-Every flag is load-bearing. `--restricted` is the isolation; `--tools` closes
-`Agent` and `WebSearch`; `--strict-mcp-config` drops the MCP servers;
-`--model sonnet` is what the owner offered; `--bg` leaves it waiting;
-`-n` gives it an address for `SendMessage`.
+Every flag is load-bearing. `--restricted` is the isolation; `--tools Read`
+closes `Agent` and `WebSearch` — and, since the transport no longer needs
+them, `SendMessage` and `ToolSearch` as well; `--strict-mcp-config` drops the
+MCP servers; `--model sonnet` is what the owner offered. **Do not restore
+`--bg`.**
 
 **The briefing goes in your first message, never in that startup prompt**, so
 that the words the subject is told live in this repository under review rather

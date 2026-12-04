@@ -382,6 +382,17 @@ the design assumed.
 > `ToolSearch`. The facilitator reaches it by name over `SendMessage`, so no
 > person is in the loop after start-up.
 >
+> **Corrected 2026-12-04, the same day.** The `SendMessage` transport does not
+> work and the error was the architect's: a `--restricted` background session
+> **opens no inbox**, and the probe that had answered a message was started
+> *without* that flag — the two halves were verified separately and never
+> together. The transport is one `claude -p` process per subject, spoken to
+> over its own stdin and stdout (`scripts/ux/subject.sh`). The isolation is
+> unchanged and the tool list is **narrower** — `Read` alone, so `ListAgents`,
+> `SendMessage` and `ToolSearch` go too — and the startup flags are now
+> asserted by the rig self-test. Either way **no person is in the loop after
+> start-up**, which was the point.
+>
 > **This makes the dev team the right driver, and who starts the session
 > irrelevant.** The 2026-12-03 prohibition was never about authorship; it was
 > about reach. A session the harness cannot let read the tree is isolated
