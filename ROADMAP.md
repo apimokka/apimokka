@@ -394,6 +394,17 @@ CI**, and a task that needs a sustained heavy run says so before it starts.
 Measured after the change: a warm gate is **10.3 s wall, 7.5 s user, 87% of a
 single core**.
 
+**Nothing is created outside this worktree and `/tmp`, set by the project
+owner 2026-12-04.** *"Never make the outside here except `/tmp/` dirs dirty.
+You must respect my home directory."* This binds every task, every script and
+every helper session: scratch directories, handover directories, captured
+frames staged outside the tree, downloaded tools — all of it goes under
+`/tmp`, and nothing is written to `$HOME` or anywhere else on this machine.
+Task 044's L2c handover directory was specified as `~/apimokka-l2c` when the
+recipe was written; it is **`/tmp/apimokka-l2c`** from 2026-12-04. A task that
+believes it needs to write outside those two places stops and asks the owner
+rather than choosing a location.
+
 **Licences, added 2026-12-02.** The gate now runs `cargo deny check licenses
 sources` against a repository-owned `deny.toml`, because `cargo audit` reads
 the advisory database and has no licence logic at all — the dependency

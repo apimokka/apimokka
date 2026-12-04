@@ -95,23 +95,40 @@ never from the owner's sign-in, so it will not start.
 
 ### The recipe
 
+**The handover directory lives in `/tmp`, revised 2026-12-04.** The owner's
+standing constraint — *"Never make the outside here except `/tmp/` dirs dirty.
+You must respect my home directory."* — rules out the `~/apimokka-l2c` this
+recipe first named. It is **`/tmp/apimokka-l2c`**, and it is **one directory
+for all six scenarios**, not one per scenario, for the reason below.
+
 **Once, ever** — the owner's only step, because the workspace-trust prompt is
 interactive and a human must answer it:
 
 ```sh
-mkdir -p ~/apimokka-l2c
-cd ~/apimokka-l2c && claude        # accept the trust prompt, then /exit
+mkdir -p /tmp/apimokka-l2c/frames
+cd /tmp/apimokka-l2c && claude     # accept the trust prompt, then /exit
 ```
 
-If a scenario subdirectory still refuses to start with *"Workspace not
-trusted"*, trust did not inherit: say so in the review request and ask the
-owner once for the parent, rather than working around it.
+**One directory means one prompt.** Trust is recorded per path in
+`~/.claude.json` as `hasTrustDialogAccepted`, and no `/tmp` path is in there
+today; whether it inherits to a child directory is **not verified**, so six
+scenario subdirectories risk six prompts for the owner. One trusted path costs
+one. Two consequences to check on your first run and report either way:
 
-**Per scenario, started by you** — not by the owner, and not as a subagent:
+- the record lives in the owner's config, not in `/tmp`, so **re-creating the
+  directory after a reboot should not need a second prompt** — expected, not
+  verified. If it does, say so and ask once;
+- if `--bg` still reports *"Workspace not trusted"*, stop and ask. **Do not
+  write to `~/.claude.json` to get past it**: that is the owner's
+  configuration, and a trust record we granted ourselves is not trust.
+
+**Per scenario, started by you** — not by the owner, and not as a subagent.
+**Empty the frames first**: one directory for every scenario is only safe if
+the previous scenario's frames are gone before the next subject exists.
 
 ```sh
-mkdir -p ~/apimokka-l2c/scenario-<n>/frames
-cd ~/apimokka-l2c/scenario-<n>
+rm -f /tmp/apimokka-l2c/frames/*.png
+cd /tmp/apimokka-l2c
 claude --bg --restricted --strict-mcp-config \
        --model sonnet --permission-mode auto \
        --tools "Read,ListAgents,SendMessage,ToolSearch" \
@@ -119,6 +136,13 @@ claude --bg --restricted --strict-mcp-config \
        'Wait for a message from another Claude session on this machine and do
         what it asks. Send nothing until then.'
 ```
+
+A subject cannot list that directory — `Glob` and `Grep` are not in its
+allow-list, and `Read` on a directory returns nothing useful — but it can
+guess `step-00.png`. The `rm` is what makes guessing worthless, so it is not
+optional. **The frames of record are the copies in
+`.git-exclude/release-evidence/…` (§6)**; the `/tmp` copies are working files
+and are meant to be destroyed.
 
 Every flag is load-bearing. `--restricted` is the isolation; `--tools` closes
 `Agent` and `WebSearch`; `--strict-mcp-config` drops the MCP servers;
@@ -139,11 +163,14 @@ frames and goals.
 - **Frame names must not leak.** `step-00.png`, `step-01.png`. Never
   `expert-rule-editor-conditions.png`: you hand over the path, so the name is
   part of what the subject sees.
-- **This tree must not be an ancestor of it.** `~/apimokka-l2c/…` satisfies
+- **This tree must not be an ancestor of it.** `/tmp/apimokka-l2c` satisfies
   that; any directory inside the worktree does not.
-- **Never `--resume` a subject, and never reuse a scenario directory.** §3
-  asks for a fresh subject where first-boot state matters; a fresh subject
-  means a fresh directory and a fresh transcript.
+- **Never `--resume` a subject.** §3 asks for a fresh subject where first-boot
+  state matters, and a fresh subject means a fresh session and a fresh
+  transcript — the directory is reused, the session never is.
+- **Create nothing outside this worktree and `/tmp`.** The owner's constraint
+  of 2026-12-04, recorded in ROADMAP's *Release and delivery policy*. If a
+  step seems to need somewhere else, stop and ask rather than choose.
 
 ### What the owner's decision buys the evidence
 

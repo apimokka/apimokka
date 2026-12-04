@@ -402,6 +402,15 @@ the design assumed.
 > has appeared in a frame* is logged under method, and where only this
 > repository could have supplied it, the scenario is void.
 >
+> **Where it runs, added the same day:** the owner's standing constraint is
+> that nothing outside this worktree and `/tmp` is written — *"You must respect
+> my home directory."* The subject's handover directory is therefore
+> `/tmp/apimokka-l2c`, one directory for all scenarios with its frames cleared
+> between them, because workspace trust is recorded per path and a directory
+> per scenario would cost the owner a prompt per scenario. The frames of
+> record are the copies in the evidence directory; the `/tmp` ones are working
+> files.
+>
 > One thing the owner's decision buys outright: task 044's relay-saving
 > shortcut — running the step a subject merely *implied* — **is withdrawn**. It
 > existed to spare a human round trips and it logged actions nobody asked for.
