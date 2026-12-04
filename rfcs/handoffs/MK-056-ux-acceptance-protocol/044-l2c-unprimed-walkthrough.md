@@ -269,6 +269,19 @@ that differs — log it under **method**, not under findings, and say so in the
 review request. If method entries outnumber findings, the layer is not
 working and that is the result to report.
 
+**A missed click is not a finding, added 2026-12-04.** The reply shape lets
+the subject name a target and give pixel coordinates, and a model's aim is
+poor. Separate the two cases, every time:
+
+- the coordinates **do not** fall on the target the subject named → **method**.
+  Its aim is not evidence about this interface. Re-send the same frame
+  unchanged; do not nudge it, and do not tell it that it missed;
+- the coordinates **do** fall on that target and the frame does not change →
+  **finding**, and a strong one.
+
+Every `CLICK` step therefore records **whether the coordinates landed on the
+named target**, in its own column.
+
 **The vocabulary check, added 2026-12-04.** §1d proves the subject *cannot*
 read the tree; this catches priming that arrived some other way. A term the
 subject uses **before it has appeared in any frame you handed over** is logged
@@ -311,10 +324,29 @@ checkable by someone who was not there:
 - **§1d's refusal, verbatim**, at the head of each `SCENARIO-<n>.md`;
 - **the subject's session name** (`l2c-subject-<n>`) and its handover
   directory, so the pairing of log to subject is not guesswork;
-- **the exchange count** per scenario, per §1b.
+- **the exchange count** per scenario, per §1b;
+- **the input method, the X server and the renderer** — and the plain
+  statement that these frames are **not comparable with tasks 037–043's**,
+  which were all Wayland. Added 2026-12-04 with the driver.
 
 Captures are **worst case plus baseline** as the rules require: a frame per
 step is the baseline for this layer, because the step *is* the evidence.
+
+## 6b. Layout findings from an X11 run are provisional, added 2026-12-04
+
+The driver injects pointer and keyboard through `xdotool` on a nested **X**
+server, because a stranger will ask to click and the GUI rules' pointer route
+is X11. Approved — but every pixel this programme has accepted so far came
+from Wayland, and scale factor and font rasterisation can differ across that
+boundary. **The findings this layer is most likely to produce — clipping, a
+control not drawn, a label truncated — are exactly the ones a backend
+difference can manufacture.** D-31 through D-34 were all of that kind.
+
+So an **objective layout or clipping finding from this run is provisional**
+until its surface is captured once on the Wayland rig. One frame settles it.
+Report it as provisional with the Wayland frame beside it, or as provisional
+and unconfirmed — never as a defect on the X11 frame alone. Interpretive
+findings are unaffected: a label that misleads misleads on either backend.
 
 ## 7. Non-change scope
 
