@@ -134,5 +134,31 @@ else
     printf 'ok    xdotool was never invoked\n'
 fi
 
+# 9. The L2c subject: its startup command is the isolation, so a dropped flag
+#    must fail here rather than yield a subject that has read the tree. A stub
+#    `claude` records what it was started with; no model is reached.
+printf '#!/bin/sh\necho "$*" > "%s"\n' "$work/claude-args" > "$work/stubs/claude"
+chmod +x "$work/stubs/claude"
+subj="$script_dir/subject.sh"
+home=$(mktemp -d /tmp/rig-subject.XXXXXX)
+trap 'rm -rf -- "$work" "$home"' EXIT
+mkdir -p "$home/frames"
+expect ok "subject starts in a frames-only directory" env UX_SUBJECT_HOME="$home" bash "$subj" serve "$work/s1" t1
+cp "$work/claude-args" "$work/out"
+says "--restricted" "…restricted"
+says "--tools Read -n t1" "…with Read as its only tool"
+says "--strict-mcp-config" "…with no MCP servers"
+if grep -qE -- '--resume|--continue|--add-dir|--dangerously|--allow' "$work/claude-args"; then
+    printf 'WRONG a widening or resuming flag was passed: %s\n' "$(cat "$work/claude-args")"; fail=1
+else
+    printf 'ok    …and no resuming or widening flag\n'
+fi
+echo notes > "$home/log.md"
+expect fail "subject refuses a directory holding anything but frames" env UX_SUBJECT_HOME="$home" bash "$subj" serve "$work/s2" t2
+says "holds more than frames" "…for that reason"
+rm "$home/log.md"
+expect fail "subject refuses to reuse a state directory" env UX_SUBJECT_HOME="$home" bash "$subj" serve "$work/s1" t3
+says "a fresh subject gets a fresh directory" "…for that reason"
+
 if (( fail )); then printf 'rig self-test FAILED\n'; exit 1; fi
 printf 'rig self-test passed\n'

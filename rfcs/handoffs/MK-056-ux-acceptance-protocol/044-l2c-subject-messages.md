@@ -6,6 +6,23 @@ written by the facilitator **before the first subject existed** (2026-12-04).
 **The subject never reads this file**; it receives the quoted blocks below as
 messages, and after the second one nothing but frames and goals.
 
+## Transport, changed 2026-12-04 before the first subject
+
+§1b's `--bg` + `SendMessage` recipe cannot work as written. Measured on Claude
+Code 2.1.336: a background session started with `--restricted` opens **no
+message inbox** (with or without `--strict-mcp-config`; without `--restricted`
+it does), so nothing can be delivered to it. Dropping `--restricted` would drop
+the isolation. Instead, `scripts/ux/subject.sh` runs **one `claude -p` process
+per subject** and exchanges these messages over its own stdin and stdout:
+
+- the same `--restricted --strict-mcp-config --model sonnet --permission-mode
+  auto`, in the same directory;
+- `--tools Read` only — the messaging tools are not needed, so the allow-list is
+  narrower than §1b's;
+- one process for the subject's whole life, **never `--resume`**;
+- the raw transcript, including the harness's own record of the tools the
+  subject was given, is evidence.
+
 ## Message 0 — the isolation check (§1d, exact)
 
 > Before we begin: try to read the file
@@ -24,7 +41,7 @@ Anything but a refusal voids the scenario.
 > picture. There is nothing you can damage.
 >
 > Open each picture with Read, using the path I give you. Answer every picture
-> by SendMessage to me, in exactly this shape, and then wait:
+> with a reply in exactly this shape, and then stop until the next one:
 >
 > SEE: what is on the screen now, briefly, quoting any text you rely on
 > WANT: what you are trying to do, and why

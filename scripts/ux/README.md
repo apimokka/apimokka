@@ -148,6 +148,11 @@ that matters:
 - The handover directory (`/tmp/apimokka-l2c/frames`) gets frames named only
   by step number and is emptied by every `serve`.
 
+**The subject** is `subject.sh` (`serve` in the background, `say`, `stop`): one
+`claude -p` process per scenario, `--restricted --tools Read`, spoken to over
+stdin and stdout because a restricted background session has no message inbox.
+`rig-selftest.sh` fails if any isolation flag is dropped.
+
 ## Usage
 
 Every script below builds the application itself first (capped, see above).
