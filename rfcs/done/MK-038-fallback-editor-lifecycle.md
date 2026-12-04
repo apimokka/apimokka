@@ -108,3 +108,76 @@ sidebar shows a dirty dot (●) on every file whose draft differs from saved.
   in-session editing; full undo stacks are a v2 item in ROADMAP).
 - Creating/renaming/deleting files (separate RFC, `+ Add file` stays stubbed).
 - Disk I/O (mockup keeps "disk" in memory as `saved`).
+
+---
+
+> ### Amendment, 2026-12-04 — undo after save, checked against the owner's philosophy
+>
+> **Why this is here.** Task 044's L2c subject was asked to *"edit a fallback
+> file, save it, then undo that"*. It saved, then found **Revert greyed and
+> `Ctrl+Z` inert**, and recovered only because it had noted the original text
+> before typing. The architect first recommended recording this as "an open
+> design question". The project owner replied: *"Your recommendation is almost
+> accepted. Verify carefully they match my fundamental philosophy and are kind
+> to users."* This amendment is that check, and it changed the answer.
+>
+> **What the philosophy says** (owner's own words, project instructions):
+> *"Finally clean, **safe** and secure, and robust and sophisticated design"*;
+> *"APIs and UI/UX **for users not to be confused or misunderstand**"*;
+> **"Less is more"**; and, for tests, *"Design specifications serve as the
+> source for test design."*
+>
+> **What this RFC actually decided, and it was right.** The non-goals defer
+> *"multi-level undo within the buffer… full undo stacks are a v2 item in
+> ROADMAP"*, and the lifecycle diagram has no transition out of `Clean` back to
+> the previous saved content. Deferring an undo stack is **"less is more"**
+> working as intended. Nothing below asks for that stack.
+>
+> **Two things the check did find.**
+>
+> **1. The deferral points nowhere.** *"a v2 item in ROADMAP"* — **ROADMAP has
+> no v2 item and no undo-stack entry at all.** The decision was made and then
+> recorded only inside the non-goal that made it, so nothing would ever act on
+> it. The owner's release rule — *"Verify all docs match changed requirements /
+> design / specs"* — is exactly what this fails. Registered as **D-39 (S3)**.
+>
+> **2. The subject did not meet the deferred feature. It met an exception.**
+> This application already has a **one-step undo affordance**: the MK-039
+> feedback banner, raised from a `HistoryEntry`, offered after every other
+> committing edit. Rules auto-save *and* get an entry. **The fallback save is
+> the only committing action in the application with no entry at all**, so the
+> gesture a user has learned everywhere else silently does nothing here. That
+> is not a missing undo stack; it is one mechanism with one hole in it — and a
+> learned gesture failing without explanation is precisely *"users confused or
+> misunderstand"*.
+>
+> **The architect's recommendation, for the owner's decision.** Bring the
+> fallback save into the existing history — one entry, the banner that already
+> exists, one step back — and **leave full undo stacks deferred**. This is the
+> "less is more" option, not the expansive one: it **removes an exception**
+> rather than adding a concept, and it needs no new surface, no new control and
+> no new vocabulary.
+>
+> **What must be designed before it would be safe**, and what may well be why
+> this RFC stopped where it did: the file may have changed **outside** the
+> application since the save. Undoing onto a file someone else has edited would
+> be destructive — the opposite of the goal. That is the ground the archived
+> [MK-016](../archive/MK-016-history-external-edit-safety.md) (*"local history,
+> external edit reload, and non-destructive safety"*) was named for, and this
+> RFC's *"Disk I/O (mockup keeps 'disk' in memory as `saved`)"* non-goal is
+> what lets the mockup sidestep it. **A decision to do this must answer the
+> external-edit case, not assume it away.**
+>
+> **If the owner decides against it, the honest minimum applies instead.** Then
+> nothing may imply a way back that does not exist: a greyed **Revert** beside a
+> just-saved file reads as *"undo exists, just not now"*, and the footer's
+> *"Saved — changes take effect on the next request."* is where a user would be
+> told that the previous content is not kept. Saying nothing is the one option
+> the philosophy rules out.
+>
+> **Not blocking M6.** Either way this lands after the sessions. What does not
+> wait: scenario 5's goal returns to MK-056's own *"save and then revert a
+> fallback-file draft"*, because a goal must come from the design
+> specification — a goal asking for a control the design does not offer tests
+> the facilitator, not the interface. The facilitator records this gap as known,
+> so a participant who reaches for undo is **logged, not rescued**.
