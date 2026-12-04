@@ -13,6 +13,7 @@ record. The lifecycle policy is the MK-000 entry below.
 |---|---|---|
 | [MK-024](./proposed/MK-024-responsive-behaviour.md) | Responsive and window behaviour | Returned from `done/` 2026-08-12 — never implemented; blocked on a snora design-path gap (see its 2026-08-15 correction) |
 | [MK-033](./proposed/MK-033-command-palette.md) | Command palette | Returned from `done/` 2026-08-15. Keyboard requirements built by M9/M10; **context-aware disabled commands remain unimplemented**, so it stays here |
+| [MK-061](./proposed/MK-061-fallback-save-in-history.md) | The fallback save joins the history | The owner decided 2026-12-04 that a fallback save gets a history entry, so the existing banner offers one step back; full undo stacks stay deferred. Design proposed, not yet accepted |
 
 ---
 

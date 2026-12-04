@@ -105,7 +105,8 @@ sidebar shows a dirty dot (●) on every file whose draft differs from saved.
 ## Out of scope
 
 - Multi-level undo within the buffer (the text_editor widget provides its own
-  in-session editing; full undo stacks are a v2 item in ROADMAP).
+  in-session editing; full undo stacks are deferred — see ROADMAP,
+  *Deferred beyond this roadmap*, and the 2026-12-04 amendment below).
 - Creating/renaming/deleting files (separate RFC, `+ Add file` stays stubbed).
 - Disk I/O (mockup keeps "disk" in memory as `saved`).
 
@@ -174,6 +175,29 @@ sidebar shows a dirty dot (●) on every file whose draft differs from saved.
 > *"Saved — changes take effect on the next request."* is where a user would be
 > told that the previous content is not kept. Saying nothing is the one option
 > the philosophy rules out.
+>
+> ---
+>
+> ### Decided by the project owner, 2026-12-04: **yes**
+>
+> The fallback save gets a history entry, and **full undo stacks stay
+> deferred** — this RFC's non-goal on multi-level undo inside the buffer
+> stands, and ROADMAP's *Deferred beyond this roadmap* now carries the entry
+> that non-goal pointed at, which closes **D-39**.
+>
+> The design the decision requires is
+> **[MK-061](../proposed/MK-061-fallback-save-in-history.md)**, `Proposed`:
+> one `HistoryEntry` per save covering exactly the files that save wrote,
+> restoring content and status while **leaving the draft alone**, so the user's
+> typing survives and the file simply becomes Dirty again. It answers the
+> external-edit case rather than assuming it away — in the mockup it cannot
+> arise (the *Disk I/O* non-goal), and in production undo-of-save is the same
+> write as Save, so the requirement recorded in ROADMAP is that the protection
+> cover both paths.
+>
+> **The honest-minimum fallback below no longer binds**, since the way back it
+> was going to apologise for will exist. It stays on the record as the reasoning
+> that made the question decidable.
 >
 > **Not blocking M6.** Either way this lands after the sessions. What does not
 > wait: scenario 5's goal returns to MK-056's own *"save and then revert a
