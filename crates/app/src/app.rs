@@ -37,6 +37,7 @@ pub use global_save::{
 mod runtime;
 use runtime::SessionGeneration;
 pub use runtime::{RuntimeAction, RuntimeInFlight, RuntimeRequestToken};
+use workspace_session::{PerRuleNumber, RulePrototype};
 mod drafts;
 
 // ── Theme choice ──────────────────────────────────────────────────────────────
@@ -535,6 +536,10 @@ enum TransientOperation {
         rule_id: NodeId,
         index: usize,
     },
+    PerRule {
+        rule_id: NodeId,
+        field: PerRuleNumber,
+    },
 }
 
 impl App {
@@ -717,10 +722,10 @@ impl App {
                 );
             }
             Message::RuleWeightChanged(s) => {
-                self.update_rule_prototype(|prototype| prototype.weight = s.parse::<u32>().ok());
+                self.update_per_rule_draft(PerRuleNumber::Weight, s);
             }
             Message::RulePriorityChanged(s) => {
-                self.update_rule_prototype(|prototype| prototype.priority = s.parse::<i32>().ok());
+                self.update_per_rule_draft(PerRuleNumber::Priority, s);
             }
             Message::ToggleSettingsAdvancedMore => {
                 self.settings_advanced_more = !self.settings_advanced_more;
@@ -1445,10 +1450,10 @@ impl App {
                 self.update_response_delay_draft(v);
             }
             Message::RuleSetWeight(v) => {
-                self.update_rule_prototype(|prototype| prototype.weight = v.parse().ok());
+                self.update_per_rule_draft(PerRuleNumber::Weight, v);
             }
             Message::RuleSetPriority(v) => {
-                self.update_rule_prototype(|prototype| prototype.priority = v.parse().ok());
+                self.update_per_rule_draft(PerRuleNumber::Priority, v);
             }
 
             // Trace
@@ -2880,6 +2885,32 @@ impl App {
         }
     }
 
+    /// Undo and redo restore a stored number, so the text typed over it goes,
+    /// and with it the message about that text. The other field keeps its own.
+    fn sync_per_rule_draft(
+        &mut self,
+        rule_id: NodeId,
+        before: &RulePrototype,
+        after: &RulePrototype,
+    ) {
+        let field = if before.weight != after.weight {
+            PerRuleNumber::Weight
+        } else {
+            PerRuleNumber::Priority
+        };
+        if let Some(draft) = self
+            .snapshot
+            .as_mut()
+            .and_then(|session| session.rule_drafts.get_mut(&rule_id))
+        {
+            match field {
+                PerRuleNumber::Weight => draft.weight_text = None,
+                PerRuleNumber::Priority => draft.priority_text = None,
+            }
+        }
+        self.clear_operation_problem(TransientOperation::PerRule { rule_id, field });
+    }
+
     fn header_parent(&self, condition_id: NodeId) -> Option<NodeId> {
         self.snapshot
             .as_ref()?
@@ -3067,8 +3098,12 @@ impl App {
                     self.sync_body_history_item(*rule_id, *current_id, Some(*index));
                 }
             }
+            HistoryEntry::RulePrototype {
+                rule_id,
+                before,
+                after,
+            } => self.sync_per_rule_draft(*rule_id, before, after),
             HistoryEntry::MoveRule { .. }
-            | HistoryEntry::RulePrototype { .. }
             | HistoryEntry::TracePrototype { .. }
             | HistoryEntry::AddedSubtree { .. }
             | HistoryEntry::RemovedSubtree { .. } => {}

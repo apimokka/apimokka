@@ -67,6 +67,10 @@ pub enum ContractFaultAdoption {
 pub struct RuleEditorDraft {
     pub payload: RulePayload,
     pub response_delay: String,
+    /// Per-rule weight and priority as typed; `None` until typed into. The
+    /// number they last parsed to is in the prototype, not here (D-43).
+    pub weight_text: Option<String>,
+    pub priority_text: Option<String>,
     pub header_bindings: Vec<DraftBinding>,
     pub body_bindings: Vec<DraftBinding>,
 }
@@ -87,6 +91,8 @@ impl RuleEditorDraft {
                 .delay_milliseconds()
                 .map(|delay| delay.to_string())
                 .unwrap_or_default(),
+            weight_text: None,
+            priority_text: None,
             header_bindings: canonical
                 .conditions()
                 .headers
@@ -100,6 +106,13 @@ impl RuleEditorDraft {
                 .map(|condition| DraftBinding::Existing(condition.id))
                 .collect(),
         })
+    }
+
+    fn holds_unparsed_per_rule_text(&self) -> bool {
+        let unparsed_weight = self.weight_text.as_deref();
+        let unparsed_priority = self.priority_text.as_deref();
+        unparsed_weight.is_some_and(|text| parse_per_rule::<u32>(text).is_err())
+            || unparsed_priority.is_some_and(|text| parse_per_rule::<i32>(text).is_err())
     }
 
     pub fn push_header(&mut self, key: SemanticCreationKey) {
@@ -131,6 +144,21 @@ pub struct RootSettingDrafts {
 pub struct RulePrototype {
     pub weight: Option<u32>,
     pub priority: Option<i32>,
+}
+
+/// A per-rule number as typed: empty means the default (MK-043), no value.
+pub(super) fn parse_per_rule<T: std::str::FromStr>(text: &str) -> Result<Option<T>, T::Err> {
+    if text.is_empty() {
+        Ok(None)
+    } else {
+        text.parse().map(Some)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PerRuleNumber {
+    Weight,
+    Priority,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -331,6 +359,9 @@ impl WorkspaceSession {
         let Some(canonical) = self.latest.rule(rule_id) else {
             return true;
         };
+        if draft.holds_unparsed_per_rule_text() {
+            return true;
+        }
         let Ok(rule_match) = map_rule_match(
             &draft.payload.url_path,
             draft.payload.url_path_op,

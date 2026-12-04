@@ -723,9 +723,13 @@ fn editor_on_warned_rule() -> Live {
     Live::new(a, TYPING_WINDOW)
 }
 
+fn warning_message(a: &App) -> Option<String> {
+    let rule = a.selected_rule()?;
+    rule.validation.issues.first().map(|i| i.message.clone())
+}
+
 fn warning_shown(a: &App) -> bool {
-    a.selected_rule()
-        .is_some_and(|rule| !rule.validation.issues.is_empty())
+    warning_message(a).is_some()
 }
 
 /// (field class, where it is, its current value, the two characters typed).
@@ -796,6 +800,14 @@ fn typing_survives_the_banner_it_raises() {
     for &(class, build, original, [first, second]) in TYPING_CASES {
         let mut live = build();
         assert!(!live.banner_up(), "{class}: setup sanity — no banner yet");
+        // The strip is checked as drawn text, before and after: the model
+        // alone would not notice a view that never drew it.
+        let warning = warning_message(&live.app);
+        if let Some(message) = &warning
+            && !live.shows(message)
+        {
+            failures.push(format!("{class}: the validation strip was never drawn"));
+        }
         live.focus_start_of(original);
         live.type_char(first);
         let raised = live.banner_up();
@@ -812,7 +824,9 @@ fn typing_survives_the_banner_it_raises() {
                 "{class}: banner raised={raised}; wanted {want:?}, field holds {got:?}"
             ));
         }
-        if warning_shown(&live.app) {
+        if let Some(message) = &warning
+            && live.shows(message)
+        {
             failures.push(format!("{class}: the validation strip never left"));
         }
         if !raised {
@@ -1039,4 +1053,189 @@ fn the_keyboard_dismisses_the_undo_banner_too() {
     assert_eq!(live.app.undo_stack().len(), 1);
     live.app.update(Message::TabPressed);
     assert_ne!(live.app.focused_region, Some(target));
+}
+
+// ── The per-rule weight and priority fields (D-43) ────────────────────────
+//
+// Both were bound straight to the parsed number, so any text that did not
+// parse was dropped: a letter emptied the weight, and typing `-5` stored `5`.
+
+/// The per-rule field closes the RESPOND column: the last input in the tree.
+fn per_rule(live: &mut Live) -> Input {
+    live.probe().0.pop().expect("the editor has inputs")
+}
+
+/// Click into the per-rule field and put the caret at its end.
+fn focus_per_rule(live: &mut Live) {
+    let at = per_rule(live).bounds.center();
+    live.click(at);
+    live.tap(KbKey::Named(Named::End), None);
+}
+
+fn backspace(live: &mut Live) {
+    live.tap(KbKey::Named(Named::Backspace), None);
+}
+
+/// Delete the field's content from the keyboard, as a user does.
+fn clear_per_rule(live: &mut Live) {
+    focus_per_rule(live);
+    for _ in 0..per_rule(live).value.chars().count() {
+        backspace(live);
+    }
+}
+
+fn type_text(live: &mut Live, text: &str) {
+    for c in text.chars() {
+        if c == ' ' {
+            live.tap(KbKey::Named(Named::Space), Some(" "));
+        } else {
+            live.type_char(c);
+        }
+    }
+}
+
+fn stored(a: &App) -> (Option<u32>, Option<i32>) {
+    let id = a.selection.rule.unwrap();
+    let extras = &a.snapshot.as_ref().unwrap().prototype.rule_extras;
+    extras
+        .get(&id)
+        .map_or((None, None), |p| (p.weight, p.priority))
+}
+
+fn problem(a: &App) -> Option<&str> {
+    a.last_problem.as_ref().map(|p| p.title.as_str())
+}
+
+/// A weighted-random rule whose weight field holds "3".
+fn weight_editor() -> Live {
+    let mut live = editor_on_rule(2);
+    assert_eq!(per_rule(&mut live).value, "3", "setup sanity");
+    live
+}
+
+/// The same rule under the priority strategy, its field emptied.
+fn emptied_priority_editor() -> Live {
+    let mut live = editor_on_rule(2);
+    live.app.update(Message::RuleSetSetStrategy(
+        apimokka_model::Strategy::Priority,
+    ));
+    clear_per_rule(&mut live);
+    live
+}
+
+#[test]
+fn the_weight_keeps_what_is_typed_and_the_value_already_there() {
+    let mut failures = Vec::new();
+    for (class, c) in [
+        ("letter", 'x'),
+        ("space", ' '),
+        ("point", '.'),
+        ("minus", '-'),
+    ] {
+        let mut live = weight_editor();
+        focus_per_rule(&mut live);
+        type_text(&mut live, &c.to_string());
+        let (text, weight) = (per_rule(&mut live).value, stored(&live.app).0);
+        if text != format!("3{c}") || weight != Some(3) {
+            failures.push(format!("{class}: field holds {text:?}, stored {weight:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "weight:\n  {}", failures.join("\n  "));
+}
+
+#[test]
+fn a_negative_priority_can_be_typed() {
+    let mut live = emptied_priority_editor();
+    type_text(&mut live, "-5");
+    assert_eq!(
+        (per_rule(&mut live).value.as_str(), stored(&live.app).1),
+        ("-5", Some(-5))
+    );
+    assert_eq!(problem(&live.app), None);
+}
+
+/// MK-043: empty is the default (weight 1, priority 0), stored as no value.
+/// Unchanged behaviour: this one holds before and after the fix.
+#[test]
+fn an_empty_field_means_the_default_and_raises_nothing() {
+    let mut live = weight_editor();
+    clear_per_rule(&mut live);
+    assert_eq!((stored(&live.app).0, problem(&live.app)), (None, None));
+
+    let mut live = emptied_priority_editor();
+    type_text(&mut live, "7");
+    backspace(&mut live);
+    assert_eq!((stored(&live.app).1, problem(&live.app)), (None, None));
+}
+
+#[test]
+fn text_that_does_not_parse_is_reported_until_it_does() {
+    for (mut live, title) in [
+        (weight_editor(), "Rule weight rejected"),
+        (
+            {
+                let mut live = emptied_priority_editor();
+                type_text(&mut live, "4");
+                live
+            },
+            "Rule priority rejected",
+        ),
+    ] {
+        focus_per_rule(&mut live);
+        type_text(&mut live, "x");
+        assert_eq!(problem(&live.app), Some(title));
+        assert!(live.shows(title), "{title}: not drawn");
+        backspace(&mut live);
+        assert_eq!(problem(&live.app), None, "{title}: not cleared");
+        assert!(!live.shows(title), "{title}: still drawn");
+    }
+}
+
+#[test]
+fn unparsed_text_survives_leaving_the_rule_and_asks_before_leaving_the_workspace() {
+    let mut live = weight_editor();
+    let id = live.app.selection.rule.unwrap();
+    let other = live.app.snapshot.as_ref().unwrap().rule_sets[0].rules[0].id;
+    assert!(!live.app.snapshot.as_ref().unwrap().has_pending_drafts());
+    focus_per_rule(&mut live);
+    type_text(&mut live, "x");
+    assert!(live.app.snapshot.as_ref().unwrap().has_pending_drafts());
+    live.app.update(Message::SelectRule(other));
+    live.app.update(Message::SelectRule(id));
+    assert_eq!(per_rule(&mut live).value, "3x");
+}
+
+#[test]
+fn undo_and_redo_show_the_value_they_restore() {
+    let mut live = weight_editor();
+    focus_per_rule(&mut live);
+    type_text(&mut live, "4x"); // stores 34, then holds unparsed "34x"
+    live.app.update(Message::Undo);
+    assert_eq!(per_rule(&mut live).value, "3");
+    assert_eq!((stored(&live.app).0, problem(&live.app)), (Some(3), None));
+    live.app.update(Message::Redo);
+    assert_eq!(per_rule(&mut live).value, "34");
+}
+
+/// One entry per change of the stored value: a keystroke that does not change
+/// it adds nothing.
+#[test]
+fn the_history_gains_an_entry_only_when_the_value_changes() {
+    let depth = |live: &Live| live.app.undo_stack().len();
+
+    let mut live = emptied_priority_editor();
+    let before = depth(&live);
+    type_text(&mut live, "-"); // no value yet
+    assert_eq!(depth(&live), before);
+    type_text(&mut live, "5");
+    assert_eq!(depth(&live), before + 1, "-5 is one entry");
+    type_text(&mut live, "x ."); // never parses
+    assert_eq!(depth(&live), before + 1);
+
+    // Each digit is a new number, so a new value: the same as the delay and
+    // port fields.
+    let mut live = emptied_priority_editor();
+    let before = depth(&live);
+    type_text(&mut live, "17");
+    assert_eq!(depth(&live), before + 2);
 }

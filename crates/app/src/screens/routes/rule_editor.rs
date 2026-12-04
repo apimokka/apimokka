@@ -86,6 +86,16 @@ pub(super) fn rule_editor<'a>(
         .as_ref()
         .and_then(|session| session.rule_draft(rule_id))
         .map(|draft| draft.response_delay.as_str());
+    let weight_text = app
+        .snapshot
+        .as_ref()
+        .and_then(|session| session.rule_draft(rule_id))
+        .and_then(|draft| draft.weight_text.as_deref());
+    let priority_text = app
+        .snapshot
+        .as_ref()
+        .and_then(|session| session.rule_draft(rule_id))
+        .and_then(|draft| draft.priority_text.as_deref());
     let rule_prototype = app
         .snapshot
         .as_ref()
@@ -337,10 +347,12 @@ pub(super) fn rule_editor<'a>(
         // Build each variant directly so the compiler has unambiguous types.
         let (label_key, hint_key, field_el): (Key, Key, Element<Message>) = match active_strategy {
             Strategy::WeightedRandom => {
-                let current = rule_prototype
-                    .and_then(|prototype| prototype.weight)
-                    .map(|w| w.to_string())
-                    .unwrap_or_default();
+                let current = weight_text.map(str::to_owned).unwrap_or_else(|| {
+                    rule_prototype
+                        .and_then(|prototype| prototype.weight)
+                        .map(|w| w.to_string())
+                        .unwrap_or_default()
+                });
                 let inp = text_input("", &current)
                     .id(editor_text_field_id(EditorField::PerRuleField).unwrap())
                     .on_input(Message::RuleWeightChanged)
@@ -355,10 +367,12 @@ pub(super) fn rule_editor<'a>(
                 )
             }
             Strategy::Priority => {
-                let current = rule_prototype
-                    .and_then(|prototype| prototype.priority)
-                    .map(|pr| pr.to_string())
-                    .unwrap_or_default();
+                let current = priority_text.map(str::to_owned).unwrap_or_else(|| {
+                    rule_prototype
+                        .and_then(|prototype| prototype.priority)
+                        .map(|pr| pr.to_string())
+                        .unwrap_or_default()
+                });
                 let inp = text_input("", &current)
                     .id(editor_text_field_id(EditorField::PerRuleField).unwrap())
                     .on_input(Message::RulePriorityChanged)

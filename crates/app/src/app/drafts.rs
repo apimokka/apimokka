@@ -9,13 +9,16 @@
 use super::{
     App, ConditionFamily, DraftBinding, HistoryEntry, RespondDraftField, RuleMatchDraftField,
     TransientOperation, workspace_session,
+    workspace_session::{PerRuleNumber, parse_per_rule},
 };
 use apimokka_model::workspace_port::{
-    map_body_condition, map_header_condition, map_response, map_root_setting, map_rule_match,
+    FieldErrorKind, map_body_condition, map_header_condition, map_response, map_root_setting,
+    map_rule_match,
 };
 use apimokka_model::{
-    BodyConditionPayload, CollectionEdit, EditIntent, HeaderConditionPayload, NodeId, ResponseMode,
-    RuleEditPayload, RuntimeEffect, WorkspaceEditValue, WorkspaceNodeKind, WorkspaceRootKey,
+    BodyConditionPayload, CollectionEdit, EditIntent, FieldError, HeaderConditionPayload, NodeId,
+    ResponseMode, RuleEditPayload, RuntimeEffect, WorkspaceEditValue, WorkspaceNodeKind,
+    WorkspaceRootKey,
 };
 
 impl App {
@@ -77,6 +80,46 @@ impl App {
             _ => return None,
         };
         map_root_setting(key, value).ok()
+    }
+
+    /// D-43: keep what was typed, store it only when it parses, and say so
+    /// when it does not, as the port and delay fields do.
+    pub(crate) fn update_per_rule_draft(&mut self, field: PerRuleNumber, value: String) {
+        let Some(rule_id) = self.selected_rule_id() else {
+            return;
+        };
+        let operation = TransientOperation::PerRule { rule_id, field };
+        let Some(draft) = self
+            .snapshot
+            .as_mut()
+            .and_then(|session| session.ensure_rule_draft(rule_id))
+        else {
+            return;
+        };
+        let (title, name, stored) = match field {
+            PerRuleNumber::Weight => {
+                draft.weight_text = Some(value.clone());
+                let stored = parse_per_rule::<u32>(&value).map(|weight| {
+                    self.update_rule_prototype(|prototype| prototype.weight = weight);
+                });
+                ("Rule weight rejected", "weight", stored)
+            }
+            PerRuleNumber::Priority => {
+                draft.priority_text = Some(value.clone());
+                let stored = parse_per_rule::<i32>(&value).map(|priority| {
+                    self.update_rule_prototype(|prototype| prototype.priority = priority);
+                });
+                ("Rule priority rejected", "priority", stored)
+            }
+        };
+        match stored {
+            Ok(()) => self.clear_operation_problem(operation),
+            Err(_) => self.present_operation_problem(
+                operation,
+                title,
+                FieldError::new(name, FieldErrorKind::InvalidInteger).to_string(),
+            ),
+        }
     }
 
     pub(crate) fn update_rule_prototype(
