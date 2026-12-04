@@ -148,11 +148,7 @@ fn rule_set_header_row<'a>(
     let rule_count = rs.rules.len();
     let chevron = if is_open { "▾" } else { "▸" };
 
-    let dirty_el: Element<Message> = if rs.file.dirty {
-        widgets::dirty_dot()
-    } else {
-        Space::new().width(0.0).into()
-    };
+    let dirty_el: Option<Element<Message>> = rs.file.dirty.then(widgets::dirty_dot);
 
     button(
         container(
@@ -164,8 +160,8 @@ fn rule_set_header_row<'a>(
                 text(format!("({})", rule_count))
                     .size(size::CAPTION)
                     .color(theme::muted(&app.theme())),
-                dirty_el,
             ]
+            .extend(dirty_el)
             .spacing(space::S2)
             .align_y(Alignment::Center),
         )
@@ -190,18 +186,22 @@ fn rule_row<'a>(
 ) -> Element<'a, Message> {
     let rule_selected = app.selection.rule == Some(rule.id);
     let has_issues = !rule.validation.issues.is_empty();
-    let status_glyph: Element<Message> = if has_issues {
-        text("⚠")
-            .size(size::LABEL)
-            .color(Color::from_rgb(0.85, 0.45, 0.0))
-            .into()
+    let status_glyph: Option<Element<Message>> = if has_issues {
+        Some(
+            text("⚠")
+                .size(size::LABEL)
+                .color(Color::from_rgb(0.85, 0.45, 0.0))
+                .into(),
+        )
     } else if rule.matched_by_latest_trace {
-        text("✓")
-            .size(size::LABEL)
-            .color(Color::from_rgb(0.10, 0.65, 0.10))
-            .into()
+        Some(
+            text("✓")
+                .size(size::LABEL)
+                .color(Color::from_rgb(0.10, 0.65, 0.10))
+                .into(),
+        )
     } else {
-        Space::new().width(0.0).into()
+        None
     };
 
     let summary = rule.summary();
@@ -212,8 +212,8 @@ fn rule_row<'a>(
                     .size(size::LABEL)
                     .color(theme::muted(&app.theme())),
                 text(summary).size(size::CAPTION).width(Length::Fill),
-                status_glyph,
             ]
+            .extend(status_glyph)
             .spacing(space::S2)
             .align_y(Alignment::Center),
         )
@@ -288,11 +288,7 @@ fn fallback_file_row<'a>(
     let sel = app.selection.file_route.as_deref() == Some(f.path.as_str());
     let hint = f.route_hint.as_deref().unwrap_or("");
     let fdirty = app.is_fallback_dirty(&f.path);
-    let dirty_el: Element<Message> = if fdirty {
-        widgets::dirty_dot()
-    } else {
-        Space::new().width(Length::Fixed(0.0)).into()
-    };
+    let dirty_el: Option<Element<Message>> = fdirty.then(widgets::dirty_dot);
     button(
         container(
             column![
@@ -301,8 +297,8 @@ fn fallback_file_row<'a>(
                         .size(size::LABEL)
                         .color(theme::muted(&app.theme())),
                     text(f.name.as_str()).size(size::BODY).width(Length::Fill),
-                    dirty_el,
                 ]
+                .extend(dirty_el)
                 .spacing(space::S2)
                 .align_y(Alignment::Center),
                 text(hint)

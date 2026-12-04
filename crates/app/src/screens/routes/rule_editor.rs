@@ -259,7 +259,7 @@ pub(super) fn rule_editor<'a>(
                 ));
             } else {
                 // Collapsed: show the "More" toggle + active-condition badge.
-                let badge: Element<Message> = if active_hidden > 0 {
+                let badge: Option<Element<Message>> = if active_hidden > 0 {
                     // Build a count string: "1 header · 2 body active"
                     let mut parts = Vec::new();
                     if header_count > 0 {
@@ -269,38 +269,38 @@ pub(super) fn rule_editor<'a>(
                         parts.push(format!("{} {}", body_count, t(Key::LayoutActiveBody)));
                     }
                     let count_str = parts.join(" · ") + " active";
-                    text(count_str)
-                        .size(size::CAPTION)
-                        .color(theme::muted(&app.theme()))
-                        .into()
+                    Some(
+                        text(count_str)
+                            .size(size::CAPTION)
+                            .color(theme::muted(&app.theme()))
+                            .into(),
+                    )
                 } else {
-                    Space::new().width(Length::Fixed(0.0)).into()
+                    None
                 };
 
                 cards.push(
-                    row![
-                        cursor_wrap(
-                            app,
-                            EditorField::MoreWhenToggle,
-                            button(
-                                row![
-                                    text("▸")
-                                        .size(size::LABEL)
-                                        .color(theme::muted(&app.theme())),
-                                    text(t(Key::LayoutMoreWhen))
-                                        .size(size::LABEL)
-                                        .color(theme::muted(&app.theme())),
-                                ]
-                                .spacing(space::S2)
-                                .align_y(Alignment::Center),
-                            )
-                            .on_press(Message::ToggleRuleWhenMore)
-                            .padding(Padding::from([space::S2, space::S3]))
-                            .style(iced::widget::button::text)
-                            .into(),
-                        ),
-                        badge,
-                    ]
+                    row![cursor_wrap(
+                        app,
+                        EditorField::MoreWhenToggle,
+                        button(
+                            row![
+                                text("▸")
+                                    .size(size::LABEL)
+                                    .color(theme::muted(&app.theme())),
+                                text(t(Key::LayoutMoreWhen))
+                                    .size(size::LABEL)
+                                    .color(theme::muted(&app.theme())),
+                            ]
+                            .spacing(space::S2)
+                            .align_y(Alignment::Center),
+                        )
+                        .on_press(Message::ToggleRuleWhenMore)
+                        .padding(Padding::from([space::S2, space::S3]))
+                        .style(iced::widget::button::text)
+                        .into(),
+                    ),]
+                    .extend(badge)
                     .spacing(space::S3)
                     .align_y(Alignment::Center)
                     .into(),
@@ -431,17 +431,20 @@ pub(super) fn rule_editor<'a>(
     // ── Recent trace activity (jump-links to Trace tab) ───────────────────
     let trace_section = trace_activity_section(app, rule);
 
-    let mut outer = column![];
-    if let Some(strip) = validation_strip {
-        outer = outer.push(strip);
-    }
-    outer = outer
-        .push(action_header)
-        .push(widgets::divider())
-        .push(editor_row)
-        .push(widgets::divider())
-        .push(trace_section);
-    outer.into()
+    // D-40: the strip's place is permanent, for the reason the banner's is
+    // (shell/view.rs). The first successful edit clears the rule's issues; a
+    // strip pushed only when present left on that keystroke, moved every
+    // sibling up one place and rebuilt the field being typed into.
+    let strip: Element<Message> = validation_strip.unwrap_or_else(|| Space::new().into());
+    column![
+        strip,
+        action_header,
+        widgets::divider(),
+        editor_row,
+        widgets::divider(),
+        trace_section,
+    ]
+    .into()
 }
 
 fn section_head(label: &str) -> Element<'_, Message> {
@@ -689,15 +692,13 @@ fn body_condition<'a>(
     b: &'a apimokka_model::BodyConditionPayload,
 ) -> Element<'a, Message> {
     let show_val = b.op != BodyOp::Exists && b.op != BodyOp::Absent;
-    let jsonpath_warn: Element<Message> = if b.path.starts_with("$.") {
+    let jsonpath_warn: Option<Element<Message>> = b.path.starts_with("$.").then(|| {
         text(app.t(Key::BodyJsonpathWarn))
             .size(size::BODY_SMALL)
             .line_height(theme::line_height::body_small())
             .color(Color::from_rgb(0.85, 0.45, 0.0))
             .into()
-    } else {
-        Space::new().height(0.0).into()
-    };
+    });
     let path_line = row![
         click_focus(
             EditorField::BodyPath(i),
@@ -756,7 +757,8 @@ fn body_condition<'a>(
     ]
     .spacing(space::S1)
     .align_y(Alignment::Center);
-    column![path_line, value_line, jsonpath_warn]
+    column![path_line, value_line]
+        .extend(jsonpath_warn)
         .spacing(space::S1)
         .into()
 }

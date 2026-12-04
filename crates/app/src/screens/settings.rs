@@ -318,7 +318,7 @@ fn push_logs_trace_sections<'a>(
     use crate::theme::{size, space};
     use crate::widgets;
     use apimokka_i18n::Key;
-    use iced::widget::{Space, checkbox, column, text_input};
+    use iced::widget::{checkbox, column, text_input};
     use iced::{Length, Padding};
     let trace = app
         .snapshot
@@ -384,7 +384,6 @@ fn push_logs_trace_sections<'a>(
                     )
                 )
             ),
-            Space::new().height(0.0),
         ]
         .spacing(space::S3)
         .into(),

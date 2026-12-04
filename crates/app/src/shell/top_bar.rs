@@ -101,7 +101,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     // the workspace switcher menu.
     let app_label = text(app.t(Key::AppName)).size(size::SECTION);
 
-    let ws_section: Element<Message> = if let Some(snap) = &app.snapshot {
+    let ws_section: Option<Element<Message>> = if let Some(snap) = &app.snapshot {
         let chevron = if app.workspace_menu_open {
             "▲"
         } else {
@@ -125,17 +125,19 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .style(iced::widget::button::text)
             .into(),
         );
-        row![
-            text("·")
-                .size(size::SECTION)
-                .color(theme::muted(&app.theme())),
-            ws_btn,
-        ]
-        .spacing(space::S2)
-        .align_y(Alignment::Center)
-        .into()
+        Some(
+            row![
+                text("·")
+                    .size(size::SECTION)
+                    .color(theme::muted(&app.theme())),
+                ws_btn,
+            ]
+            .spacing(space::S2)
+            .align_y(Alignment::Center)
+            .into(),
+        )
     } else {
-        Space::new().width(Length::Fixed(0.0)).into()
+        None
     };
 
     // ── Status chips ──────────────────────────────────────────────────────
@@ -149,9 +151,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let server_chip = chip(app.server_state.glyph().to_string(), server_label);
     let save_chip = chip(save_glyph.to_string(), save_label);
     let phase = app.runtime_phase();
-    let phase_chip: Element<'_, Message> = match phase {
-        apimokka_model::RuntimeEffect::None => Space::new().width(Length::Fixed(0.0)).into(),
-        apimokka_model::RuntimeEffect::Reload => chip(
+    let phase_chip: Option<Element<'_, Message>> = match phase {
+        apimokka_model::RuntimeEffect::None => None,
+        apimokka_model::RuntimeEffect::Reload => Some(chip(
             "↻".into(),
             app.t(if app.server_state == ServerState::Stopped {
                 Key::StatusReloadOnStart
@@ -159,8 +161,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 Key::StatusReloadPending
             })
             .into(),
-        ),
-        apimokka_model::RuntimeEffect::Restart => chip(
+        )),
+        apimokka_model::RuntimeEffect::Restart => Some(chip(
             "⏻".into(),
             app.t(if app.server_state == ServerState::Stopped {
                 Key::StatusRestartOnStart
@@ -168,7 +170,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 Key::StatusRestartRequired
             })
             .into(),
-        ),
+        )),
     };
 
     // ── Action buttons ────────────────────────────────────────────────────
@@ -177,14 +179,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
         TopBarField::SaveAll,
         action_btn(app.t(Key::BtnSaveAll), Message::Save, app.dirty_count > 0),
     );
-    let config_btn: Element<'_, Message> = match reload_or_restart(app) {
-        Some((key, msg)) => cursor_wrap(
+    let config_btn: Option<Element<'_, Message>> = reload_or_restart(app).map(|(key, msg)| {
+        cursor_wrap(
             app,
             TopBarField::ReloadOrRestart,
             action_btn(app.t(key), msg, true),
-        ),
-        None => Space::new().width(Length::Fixed(0.0)).into(),
-    };
+        )
+    });
     let srv_label = match app.server_state {
         ServerState::Running => app.t(Key::BtnStopServer),
         _ => app.t(Key::BtnStartServer),
@@ -199,20 +200,19 @@ pub fn view(app: &App) -> Element<'_, Message> {
         ),
     );
 
-    let bar = row![
-        app_label,
-        ws_section,
-        Space::new().width(space::S4),
-        server_chip,
-        phase_chip,
-        save_chip,
-        Space::new().width(Length::Fill),
-        save_btn,
-        config_btn,
-        server_btn,
-    ]
-    .spacing(space::S2)
-    .align_y(Alignment::Center);
+    // `extend` adds zero or one child: an absent chip or button leaves no gap.
+    let bar = row![app_label]
+        .extend(ws_section)
+        .push(Space::new().width(space::S4))
+        .push(server_chip)
+        .extend(phase_chip)
+        .push(save_chip)
+        .push(Space::new().width(Length::Fill))
+        .push(save_btn)
+        .extend(config_btn)
+        .push(server_btn)
+        .spacing(space::S2)
+        .align_y(Alignment::Center);
 
     container(bar)
         .width(Length::Fill)

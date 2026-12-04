@@ -6,9 +6,9 @@
 //!
 //! Boundary decision: single-responsibility — this file is one level of the
 //! verification model, the headless UI. The layout table, its rule engine and
-//! that engine's self-test are meant to be read together; the typing cases at
-//! the end (D-37) share the same harness and candidate collection, and
-//! splitting them would duplicate both.
+//! that engine's self-test are meant to be read together; the typing cases
+//! (D-37, D-40) and the banner's ✕ (D-41) at the end share the same candidate
+//! collection and live-tree harness, and splitting them would duplicate both.
 //!
 //! Three rules, all structural — never exact pixels, because the simulator
 //! draws bundled Fira Sans where the real window draws the system sans:
@@ -707,6 +707,27 @@ fn settings_page() -> Live {
     Live::new(a, TYPING_WINDOW)
 }
 
+/// D-40: a rule that shows a validation strip, which the first edit clears.
+fn editor_on_warned_rule() -> Live {
+    let mut a = setup(
+        RoutesEmpty,
+        Some(AudienceMode::Expert),
+        Locale::En,
+        ThemeChoice::Light,
+    );
+    let set = &a.snapshot.as_ref().unwrap().rule_sets[1];
+    let (set, id) = (set.id, set.rules[0].id);
+    a.update(Message::SelectRuleSet(set));
+    a.update(Message::SelectRule(id));
+    assert!(warning_shown(&a), "the case needs a warning to clear");
+    Live::new(a, TYPING_WINDOW)
+}
+
+fn warning_shown(a: &App) -> bool {
+    a.selected_rule()
+        .is_some_and(|rule| !rule.validation.issues.is_empty())
+}
+
 /// (field class, where it is, its current value, the two characters typed).
 type TypingCase = (&'static str, fn() -> Live, &'static str, [char; 2]);
 
@@ -758,10 +779,17 @@ const TYPING_CASES: &[TypingCase] = &[
     ),
     ("root setting: host", settings_page, "127.0.0.1", ['1', '2']),
     ("root setting: port", settings_page, "3000", ['1', '2']),
+    (
+        "URL path, rule showing a warning",
+        editor_on_warned_rule,
+        "/api/orders",
+        ['x', 'y'],
+    ),
 ];
 
-/// D-37: both characters must land, in order, where the caret was, although
-/// the first one raises the feedback banner.
+/// D-37, D-40: both characters must land, in order, where the caret was,
+/// although the first one raises the feedback banner and, on a rule with a
+/// warning, removes the validation strip.
 #[test]
 fn typing_survives_the_banner_it_raises() {
     let mut failures = Vec::new();
@@ -783,6 +811,9 @@ fn typing_survives_the_banner_it_raises() {
             failures.push(format!(
                 "{class}: banner raised={raised}; wanted {want:?}, field holds {got:?}"
             ));
+        }
+        if warning_shown(&live.app) {
+            failures.push(format!("{class}: the validation strip never left"));
         }
         if !raised {
             failures.push(format!("{class}: the first keystroke raised no banner"));
@@ -863,4 +894,149 @@ fn the_banner_does_not_reset_the_editor_scroll() {
     );
     live.type_char('y');
     assert!(live.probe().0.iter().any(|i| i.value == "xycontent-type"));
+}
+
+// ── The banner's ✕ (D-41) ─────────────────────────────────────────────────
+
+impl Live {
+    /// Every text drawn by the live tree, with its place.
+    fn texts(&mut self) -> Vec<(String, Rectangle)> {
+        let mut texts = Vec::new();
+        let mut ui = UserInterface::build(
+            self.app.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        {
+            let mut find = (|c: Candidate<'_>| -> Option<()> {
+                if let Candidate::Text {
+                    content, bounds, ..
+                } = c
+                {
+                    texts.push((content.to_owned(), bounds));
+                }
+                None
+            })
+            .find();
+            ui.operate(&self.renderer, &mut operation::black_box(&mut find));
+        }
+        self.cache = ui.into_cache();
+        texts
+    }
+
+    fn shows(&mut self, text: &str) -> bool {
+        self.texts().iter().any(|(t, _)| t == text)
+    }
+
+    /// Press the banner's ✕: the topmost one on a workspace screen.
+    fn press_banner_x(&mut self) {
+        assert!(self.banner_up(), "no banner to dismiss");
+        let at = self
+            .texts()
+            .into_iter()
+            .filter(|(t, _)| t == "✕")
+            .min_by(|a, b| a.1.y.total_cmp(&b.1.y))
+            .expect("the banner draws a ✕")
+            .1;
+        self.click(at.center());
+    }
+}
+
+const SAVED: &str = "a notice";
+
+fn edited_header() -> Live {
+    let mut live = editor_on_rule(2);
+    live.app.update(Message::HeaderSetName {
+        index: 0,
+        value: "x-env".into(),
+    });
+    live
+}
+
+#[test]
+fn dismissing_the_undo_banner_hides_it_and_keeps_the_way_back() {
+    let mut live = edited_header();
+    let label = Locale::En.t(apimokka_i18n::Key::UndoHeaderChanged);
+    assert!(live.shows(label), "setup sanity: the undo banner is up");
+
+    live.press_banner_x();
+    assert!(!live.shows(label), "the ✕ must remove the banner");
+    assert!(!live.banner_up());
+    assert_eq!(live.app.undo_stack().len(), 1, "dismiss never discards");
+
+    live.app.update(Message::Undo); // what ⌘Z / Ctrl+Z sends
+    assert!(live.app.undo_stack().is_empty(), "undo still works");
+    assert!(live.probe().0.iter().any(|i| i.value == "content-type"));
+
+    live.app.update(Message::Redo);
+    assert!(
+        live.shows(label),
+        "a redo pushes an entry, so it shows again"
+    );
+}
+
+#[test]
+fn the_next_edit_raises_a_dismissed_undo_banner() {
+    let mut live = editor_on_rule(2);
+    live.focus_start_of("content-type");
+    live.type_char('x');
+    live.press_banner_x();
+    assert!(!live.banner_up(), "setup sanity: dismissed");
+
+    live.focus_start_of("xcontent-type");
+    live.type_char('y');
+    assert!(live.banner_up(), "the next edit raises the banner again");
+    assert!(live.shows(Locale::En.t(apimokka_i18n::Key::UndoHeaderChanged)));
+}
+
+#[test]
+fn each_banner_dismisses_only_itself() {
+    let label = Locale::En.t(apimokka_i18n::Key::UndoHeaderChanged);
+
+    // An error over an undo entry and a notice: its ✕ leaves both.
+    let mut live = edited_header();
+    live.app.notice = Some(SAVED.into());
+    let problem = apimokka_model::FriendlyProblem::port_in_use(8080);
+    let title = problem.title.clone();
+    live.app.last_problem = Some(problem);
+    assert!(live.shows(&title) && !live.shows(label));
+
+    live.press_banner_x();
+    assert!(!live.shows(&title), "error dismissed");
+    assert!(live.shows(label), "the undo banner is still true");
+
+    // The undo banner's ✕ leaves the notice, which now shows.
+    live.press_banner_x();
+    assert!(!live.shows(label), "undo banner dismissed");
+    assert!(live.shows(SAVED), "the notice is still true");
+
+    // The notice's ✕ ends it, and does not touch the history.
+    live.press_banner_x();
+    assert!(!live.shows(SAVED) && !live.banner_up());
+    assert_eq!(live.app.undo_stack().len(), 1);
+
+    // An error after a dismissal does not bring the dismissed banner back.
+    live.app.last_problem = Some(apimokka_model::FriendlyProblem::port_in_use(8080));
+    live.press_banner_x();
+    assert!(!live.banner_up());
+}
+
+#[test]
+fn the_keyboard_dismisses_the_undo_banner_too() {
+    use crate::regions::{FeedbackBannerField, Region};
+    let mut live = edited_header();
+    let target = Region::FeedbackBanner(FeedbackBannerField::Dismiss);
+    for _ in 0..40 {
+        live.app.update(Message::TabPressed);
+        if live.app.focused_region == Some(target) {
+            break;
+        }
+    }
+    assert_eq!(live.app.focused_region, Some(target));
+    live.app.update(Message::EnterPressed);
+    assert!(!live.banner_up(), "Enter on ✕ dismisses");
+    assert_eq!(live.app.undo_stack().len(), 1);
+    live.app.update(Message::TabPressed);
+    assert_ne!(live.app.focused_region, Some(target));
 }

@@ -31,7 +31,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     .style(theme::chip_style)
                     .into()
             } else {
-                Space::new().width(0.0).into()
+                Space::new().into()
             };
             let selected = Some(pos) == app.command_palette.selected;
             button(

@@ -68,6 +68,47 @@ run_gate() {
     fi
 }
 
+# D-37 / D-40: iced's Column and Row silently drop a child whose width OR height
+# is Fixed(0) (`iced_core::Size::is_void`), macro or builder. A zero-size Space
+# therefore holds no slot: the siblings after it move when the real element
+# appears or leaves, iced rebuilds them, and a field being typed into loses its
+# focus and the input. Shell builtins only, and over the whole file, so a chain
+# rustfmt has split across lines is seen too.
+check_void_space() {
+    local chain='Space::new\(\)([[:space:]]*\.(width|height)\(([^()]|\([^()]*\))*\))+'
+    local zero='\.(width|height)\([[:space:]]*(([A-Za-z_]+::)*(Fixed|Pixels)\([[:space:]]*)?0(\.0*)?(_?(f32|u16|u32))?[[:space:]]*\)'
+    local file line source rest match before found=0
+    local -a lines
+    shopt -s globstar nullglob
+    for file in crates/**/*.rs; do
+        mapfile -t lines < "$file"
+        source=
+        for line in "${lines[@]}"; do
+            [[ "$line" =~ ^[[:space:]]*// ]] && line=
+            source+="$line"$'\n'
+        done
+        rest=$source
+        before=
+        while [[ "$rest" =~ $chain ]]; do
+            match=${BASH_REMATCH[0]}
+            before+=${rest%%"$match"*}
+            rest=${rest#*"$match"}
+            if [[ "$match" =~ $zero ]]; then
+                line=${before//[!$'\n']/}
+                printf 'zero-size Space: %s:%d\n' "$file" "$(( ${#line} + 1 ))" >&2
+                found=1
+            fi
+            before+=$match
+        done
+    done
+    shopt -u globstar nullglob
+    (( found == 0 )) && return 0
+    printf '%s\n' \
+        'iced drops a child whose width or height is Fixed(0): it holds no slot (D-37, D-40).' \
+        'To hold a slot, use Space::new(). If nothing is wanted there, add no child.' >&2
+    return 1
+}
+
 run_probe bash --version
 run_probe git --version
 run_probe rustc --version
@@ -80,6 +121,7 @@ run_probe cargo audit --version
 run_probe cargo deny --version
 run_probe mkdir -p "$TMPDIR"
 
+run_gate check_void_space || exit $?
 run_gate cargo fmt --all -- --check || exit $?
 run_gate cargo test --workspace --locked || exit $?
 run_gate cargo build --workspace --locked || exit $?

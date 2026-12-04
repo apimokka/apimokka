@@ -160,7 +160,7 @@ pub(crate) enum ActiveBanner<'a> {
 pub(crate) fn active_banner(app: &App) -> Option<ActiveBanner<'_>> {
     if let Some(p) = &app.last_problem {
         Some(ActiveBanner::Error(p))
-    } else if !app.undo_stack().is_empty() {
+    } else if !app.undo_stack().is_empty() && !app.undo_banner_dismissed {
         Some(ActiveBanner::Undo)
     } else if app.notice.is_some() {
         Some(ActiveBanner::Notice)
@@ -206,7 +206,7 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
     use crate::regions::FeedbackBannerField;
     use crate::theme::{self, size, space};
     use apimokka_i18n::Key;
-    use iced::widget::{Space, button, container, row, text};
+    use iced::widget::{button, container, row, text};
     use iced::{Alignment, Length, Padding};
 
     // 1. Friendly error (highest priority)
@@ -352,7 +352,6 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
         let r = row![
             text("✓").size(size::BODY),
             text(notice.as_str()).size(size::BODY).width(Length::Fill),
-            Space::new().width(Length::Fixed(0.0)),
             feedback_banner_cursor_wrap(
                 app,
                 FeedbackBannerField::Dismiss,

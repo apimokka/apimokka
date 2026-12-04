@@ -487,6 +487,9 @@ pub struct App {
     pub rule_set_config_more: bool,
     /// Transient success / info notice.
     pub notice: Option<String>,
+    /// D-41: the undo banner's ✕ was pressed. Hides that banner until the
+    /// next entry reaches the undo stack; the history itself is untouched.
+    pub undo_banner_dismissed: bool,
 }
 
 enum DiagnosticNavigation {
@@ -585,6 +588,7 @@ impl App {
             settings_advanced_more: false,
             rule_set_config_more: false,
             notice: None,
+            undo_banner_dismissed: false,
         };
         (app, iced::Task::none())
     }
@@ -659,10 +663,16 @@ impl App {
                 self.apply_redo();
             }
             Message::DismissNotice => {
-                // MK-049 audit: dismissing the banner clears the transient notice
-                // text only. The undo_stack is NOT cleared — ⌘Z still works after
-                // the user dismisses the "Deleted rule" banner.
-                self.notice = None;
+                // The ✕ of both the undo and the success banner: it dismisses
+                // the one on screen and nothing under it (D-41). The undo_stack
+                // is NOT cleared — ⌘Z still works after the user dismisses the
+                // "Deleted rule" banner (MK-049 audit).
+                use crate::shell::view::{ActiveBanner, active_banner};
+                if matches!(active_banner(self), Some(ActiveBanner::Undo)) {
+                    self.undo_banner_dismissed = true;
+                } else {
+                    self.notice = None;
+                }
             }
             Message::DismissProblem => {
                 self.clear_transient_problem();
@@ -2440,6 +2450,7 @@ impl App {
         if session.undo_stack.len() > UNDO_STACK_DEPTH {
             session.undo_stack.remove(0);
         }
+        self.undo_banner_dismissed = false;
     }
 
     fn apply_undo(&mut self) {
@@ -2762,6 +2773,7 @@ impl App {
         if let Some(session) = self.snapshot.as_mut() {
             if success {
                 session.undo_stack.push(command);
+                self.undo_banner_dismissed = false;
             } else if !session.faulted {
                 session.redo_stack.push(command);
             }

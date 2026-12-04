@@ -95,16 +95,21 @@ pub fn view(app: &App) -> Element<'_, Message> {
     };
 
     let limitation_el: Element<Message> = if limitations.is_empty() {
-        Space::new().height(0).into()
+        Space::new().into()
     } else {
+        // The gap above the notice is its own, because it shares the hint's
+        // place in the dialog's column (below).
         container(
-            text(app.t(Key::TestRuleUnableVerify))
-                .size(size::BODY_SMALL)
-                .line_height(theme::line_height::body_small()),
+            container(
+                text(app.t(Key::TestRuleUnableVerify))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small()),
+            )
+            .padding(Padding::from([space::S2, space::S3]))
+            .style(theme::banner_style)
+            .width(Length::Fill),
         )
-        .padding(Padding::from([space::S2, space::S3]))
-        .style(theme::banner_style)
-        .width(Length::Fill)
+        .padding(Padding::ZERO.top(space::S3))
         .into()
     };
 
@@ -142,11 +147,15 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 ),
             ]
             .align_y(Alignment::Center),
-            text(app.t(Key::TestRuleHint))
-                .size(size::BODY_SMALL)
-                .line_height(theme::line_height::body_small())
-                .color(theme::muted(&app.theme())),
-            limitation_el,
+            // One permanent child for the hint and the notice, so the fields
+            // below never move when the notice appears or goes.
+            column![
+                text(app.t(Key::TestRuleHint))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small())
+                    .color(theme::muted(&app.theme())),
+                limitation_el,
+            ],
             widgets::divider(),
             widgets::field(
                 app.t(Key::TestRuleMethod),

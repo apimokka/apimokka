@@ -100,15 +100,27 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .collect()
     };
 
-    let jsonpath_warn: Element<Message> = if pa.selected_path.starts_with("$.") {
+    let jsonpath_warn: Option<Element<Message>> = pa.selected_path.starts_with("$.").then(|| {
         text(app.t(Key::DottedPathJsonpathHint))
             .size(size::BODY_SMALL)
             .line_height(theme::line_height::body_small())
             .color(iced::Color::from_rgb(0.85, 0.45, 0.0))
             .into()
-    } else {
-        Space::new().height(0.0).into()
-    };
+    });
+
+    // Present only once a path is chosen; nothing below it holds typed input.
+    let selected_el: Option<Element<Message>> = (!pa.selected_path.is_empty()).then(|| {
+        column![
+            row![
+                text(app.t(Key::DottedPathSelectedLabel)).size(size::LABEL),
+                text(pa.selected_path.as_str()).size(size::CAPTION),
+            ]
+            .spacing(space::S2),
+        ]
+        .extend(jsonpath_warn)
+        .spacing(space::S1)
+        .into()
+    });
 
     container(
         column![
@@ -147,24 +159,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     .height(Length::Fixed(160.0)),
             )
             .padding(Padding::from([space::S2, 0.0])),
-            {
-                let selected_el: Element<Message> = if !pa.selected_path.is_empty() {
-                    column![
-                        row![
-                            text(app.t(Key::DottedPathSelectedLabel)).size(size::LABEL),
-                            text(pa.selected_path.as_str()).size(size::CAPTION),
-                        ]
-                        .spacing(space::S2),
-                        jsonpath_warn,
-                    ]
-                    .spacing(space::S1)
-                    .into()
-                } else {
-                    Space::new().height(Length::Fixed(0.0)).into()
-                };
-                selected_el
-            },
-            widgets::divider(),
+        ]
+        .extend(selected_el)
+        .push(widgets::divider())
+        .push(
             row![
                 cursor_wrap(
                     app,
@@ -180,7 +178,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             ]
             .spacing(space::S3)
             .align_y(Alignment::Center),
-        ]
+        )
         .spacing(space::S3)
         .padding(space::S5)
         .width(Length::Fixed(480.0)),

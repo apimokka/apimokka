@@ -65,7 +65,7 @@ pub(super) fn fallback_file_editor<'a>(
                 let dot: Element<Message> = if dirty {
                     widgets::dirty_dot()
                 } else {
-                    Space::new().width(Length::Fixed(0.0)).into()
+                    Space::new().into()
                 };
                 dot
             },
