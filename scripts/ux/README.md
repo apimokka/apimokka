@@ -142,6 +142,11 @@ that matters:
   injected, and the same frame is re-sent (task 044 §4).
 - Click coordinates are frame coordinates; `serve` fails if the X window and
   the PNG differ in size (task 022 found 30 rows of chrome between them).
+- **An X11 client is not told the nested output's scale.** `serve` sets
+  `WINIT_X11_SCALE_FACTOR`; without it the application lays out a window of the
+  physical size and every size check above still passes. The 2026-12-04 run was
+  made without it.
+- Frames show no pointer, so the subject never sees what it is hovering.
 - A frame byte-identical to an earlier one is not filed twice: `steps.tsv`
   names the frame of record. `tag` non-workspace frames `overlay` before
   `stop`, or the manifest compares their ground and fails.

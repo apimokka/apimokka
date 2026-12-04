@@ -74,8 +74,8 @@ def main():
         "",
         (root / "meta.md").read_text().rstrip(),
         "",
-        f"**Exchanges:** {len(sent) - 2} action replies after the briefing's "
-        f"first ({len(sent) - 1} frames or re-sends; the isolation check is extra).",
+        f"**Exchanges:** {len(sent) - 1} (each a frame, or a re-send, and one reply; "
+        "the isolation check is extra).",
         "",
         "## Steps",
         "",

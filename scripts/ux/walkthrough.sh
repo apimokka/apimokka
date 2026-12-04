@@ -178,7 +178,10 @@ EOF
 
     local xdg_env
     mapfile -t xdg_env < <(ux_isolation_env "$session/scratch")
-    app_pid=$(ux_launch_app "$repository_root/target/debug/apimokka" -u WAYLAND_DISPLAY "DISPLAY=$x_display" "${xdg_env[@]}")
+    # An X11 client is not told the nested output's scale: without this it draws
+    # at 1.0 and the "1280x800" window is laid out as the physical 1536x960,
+    # while every pixel-size check still passes (the 2026-12-04 run).
+    app_pid=$(ux_launch_app "$repository_root/target/debug/apimokka" -u WAYLAND_DISPLAY "DISPLAY=$x_display" "WINIT_X11_SCALE_FACTOR=$host_scale" "${xdg_env[@]}")
 
     # Chosen by pid on the X side; the compositor must then hold exactly one
     # window, which is therefore that one.
@@ -215,6 +218,7 @@ EOF
 | Platform | Linux, niri $(niri --version | awk '{print $2}'), nested |
 | Window size (requested, host-logical container) | ${width}x${height} |
 | Window size (measured, nested-logical) | ${logical_w}x${logical_h} @ scale ${logical_scale} |
+| Application scale factor (set by the rig, X11) | ${host_scale} |
 | Window size (measured, physical) | ${physical_w}x${physical_h} |
 | X window / PNG size | $x_geometry / $png (click offset 0) |
 | Input method | xdotool, keys and pointer, on the nested X server |
