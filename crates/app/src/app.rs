@@ -361,30 +361,45 @@ pub enum HistoryEntry {
 
 impl HistoryEntry {
     pub fn banner_key(&self) -> apimokka_i18n::Key {
+        use apimokka_i18n::Key;
+        use apimokka_model::RestorePlacement;
+        // D-28: the label names the edit Undo will reverse. No wildcard arm —
+        // a new variant cannot be added without choosing its sentence.
         match self {
-            Self::MoveRule { .. } => apimokka_i18n::Key::UndoRuleMoved,
-            Self::RuleMatch { .. } => apimokka_i18n::Key::UndoUrlPathEdited,
-            Self::Respond { .. } => apimokka_i18n::Key::UndoUrlPathEdited,
-            // D-25 (task 036): was `UndoRuleMoved`, shared with the actual
-            // move. `RootSetting` is the general root-setting editor (any
-            // `WorkspaceRootKey` — strategy, listener IP/port, TLS, log
-            // level: see every `update_root_setting` call site), not only
-            // the strategy edit the handoff names, so the new key names
-            // "a setting" generically rather than "strategy" specifically.
-            Self::RootSetting { .. } => apimokka_i18n::Key::UndoSettingChanged,
-            Self::RulePrototype { .. } | Self::TracePrototype { .. } => {
-                apimokka_i18n::Key::UndoRuleMoved
+            Self::MoveRule { .. } => Key::UndoRuleMoved,
+            Self::RuleMatch { field, .. } => match field {
+                RuleMatchDraftField::UrlPath | RuleMatchDraftField::UrlPathOp => {
+                    Key::UndoUrlPathEdited
+                }
+                RuleMatchDraftField::Method => Key::UndoMethodChanged,
+            },
+            Self::Respond { .. } => Key::UndoResponseChanged,
+            // Both are edited on the Settings screen.
+            Self::RootSetting { .. } | Self::TracePrototype { .. } => Key::UndoSettingChanged,
+            Self::RulePrototype { before, after, .. } => {
+                if before.weight != after.weight {
+                    Key::UndoWeightChanged
+                } else {
+                    Key::UndoPriorityChanged
+                }
             }
-            Self::HeaderAdd { .. }
-            | Self::HeaderUpdate { .. }
-            | Self::HeaderRemove { .. }
-            | Self::HeadersClear { .. }
-            | Self::BodyAdd { .. }
-            | Self::BodyUpdate { .. }
-            | Self::BodyRemove { .. }
-            | Self::BodiesClear { .. } => apimokka_i18n::Key::UndoRuleMoved,
-            Self::AddedSubtree { .. } => apimokka_i18n::Key::UndoRuleAdded,
-            Self::RemovedSubtree { .. } => apimokka_i18n::Key::UndoRuleDeleted,
+            Self::HeaderAdd { .. } => Key::UndoHeaderAdded,
+            Self::HeaderUpdate { .. } => Key::UndoHeaderChanged,
+            Self::HeaderRemove { .. } => Key::UndoHeaderDeleted,
+            Self::HeadersClear { .. } => Key::UndoHeadersCleared,
+            Self::BodyAdd { .. } => Key::UndoBodyAdded,
+            Self::BodyUpdate { .. } => Key::UndoBodyChanged,
+            Self::BodyRemove { .. } => Key::UndoBodyDeleted,
+            Self::BodiesClear { .. } => Key::UndoBodiesCleared,
+            // A subtree is one rule or a whole rule set.
+            Self::AddedSubtree { archive, .. } => match archive.placement() {
+                RestorePlacement::Rule { .. } => Key::UndoRuleAdded,
+                RestorePlacement::RuleSetRoot { .. } => Key::UndoRuleSetAdded,
+            },
+            Self::RemovedSubtree { archive, .. } => match archive.placement() {
+                RestorePlacement::Rule { .. } => Key::UndoRuleDeleted,
+                RestorePlacement::RuleSetRoot { .. } => Key::UndoRuleSetDeleted,
+            },
         }
     }
 }
@@ -4551,6 +4566,10 @@ mod tests_mk023_slice9;
 #[cfg(test)]
 #[path = "app/headless_matrix.rs"]
 mod tests_headless;
+
+#[cfg(test)]
+#[path = "app/banner_labels.rs"]
+mod tests_banner_labels;
 
 // ── App view / subscription (not in the impl block above) ─────────────────────
 

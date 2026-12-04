@@ -4,10 +4,11 @@
 //! `cargo test`. It replaces the step-1 spike; D-31 and D-33 are its
 //! regression anchors.
 //!
-//! Boundary decision: single-responsibility — one table, one rule engine, one
-//! self-test of that engine, for one level of the verification model; the
-//! table and the engine are meant to be read together, and splitting them
-//! would put the two halves of every added row in different files.
+//! Boundary decision: single-responsibility — this file is one level of the
+//! verification model, the headless UI. The layout table, its rule engine and
+//! that engine's self-test are meant to be read together; the typing cases at
+//! the end (D-37) share the same harness and candidate collection, and
+//! splitting them would duplicate both.
 //!
 //! Three rules, all structural — never exact pixels, because the simulator
 //! draws bundled Fira Sans where the real window draws the system sans:
@@ -517,4 +518,349 @@ fn the_rule_engine_flags_each_failure_shape_and_passes_a_clean_tree() {
         1,
         "clipped vertically outside a scrollable"
     );
+}
+
+// ── Typing across rebuilds (D-37) ─────────────────────────────────────────
+//
+// A `Simulator` is built from one view and cannot show what happens when the
+// application's state changes the view under a focused field. `Live` does what
+// the runtime does: build the view, deliver events, apply the produced
+// messages to the app, rebuild **with the same widget cache**. Widget state
+// (focus, cursor, selection, scroll offset) survives only if the rebuilt tree
+// keeps each widget at the same place, which is exactly what D-37 broke.
+
+use iced::keyboard::key::Named;
+use iced::keyboard::{self, Key as KbKey, Modifiers};
+use iced::{Event, Point, mouse};
+use iced_test::Selector as _;
+use iced_test::runtime::core::renderer::Headless as _;
+use iced_test::runtime::core::widget::operation;
+use iced_test::runtime::core::{Font, Pixels, clipboard};
+use iced_test::runtime::{UserInterface, user_interface};
+use iced_test::simulator::{press_key, release_key};
+
+struct Live {
+    app: App,
+    renderer: iced::Renderer,
+    cache: user_interface::Cache,
+    size: Size,
+    cursor: mouse::Cursor,
+}
+
+/// A text input as the live tree shows it.
+#[derive(Clone, Debug)]
+struct Input {
+    value: String,
+    bounds: Rectangle,
+}
+
+impl Live {
+    fn new(app: App, size: Size) -> Self {
+        let renderer = iced_test::futures::futures::executor::block_on(iced::Renderer::new(
+            Font::with_name("Fira Sans"),
+            Pixels(16.0),
+            Some("tiny-skia"),
+        ))
+        .expect("headless renderer");
+        Live {
+            app,
+            renderer,
+            cache: user_interface::Cache::default(),
+            size,
+            cursor: mouse::Cursor::Unavailable,
+        }
+    }
+
+    /// One event, then the app's messages, as the runtime does per event.
+    fn send(&mut self, event: Event) {
+        let mut messages = Vec::new();
+        let mut ui = UserInterface::build(
+            self.app.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let _ = ui.update(
+            &[event],
+            self.cursor,
+            &mut self.renderer,
+            &mut clipboard::Null,
+            &mut messages,
+        );
+        self.cache = ui.into_cache();
+        for message in messages {
+            self.app.update(message);
+        }
+    }
+
+    /// Every text input and every vertical scroll offset currently in the tree.
+    fn probe(&mut self) -> (Vec<Input>, Vec<f32>) {
+        let mut inputs = Vec::new();
+        let mut offsets = Vec::new();
+        let mut ui = UserInterface::build(
+            self.app.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        {
+            let mut find = (|c: Candidate<'_>| -> Option<()> {
+                match c {
+                    Candidate::TextInput { state, bounds, .. } => inputs.push(Input {
+                        value: state.text().to_owned(),
+                        bounds,
+                    }),
+                    Candidate::Scrollable { translation, .. } => offsets.push(translation.y),
+                    _ => {}
+                }
+                None
+            })
+            .find();
+            ui.operate(&self.renderer, &mut operation::black_box(&mut find));
+        }
+        self.cache = ui.into_cache();
+        (inputs, offsets)
+    }
+
+    fn input(&mut self, value: &str) -> Input {
+        let (inputs, _) = self.probe();
+        let mut found: Vec<_> = inputs.iter().filter(|i| i.value == value).collect();
+        assert_eq!(
+            found.len(),
+            1,
+            "exactly one input should hold {value:?}; inputs: {:?}",
+            inputs.iter().map(|i| &i.value).collect::<Vec<_>>()
+        );
+        found.remove(0).clone()
+    }
+
+    fn click(&mut self, at: Point) {
+        self.cursor = mouse::Cursor::Available(at);
+        self.send(Event::Mouse(mouse::Event::CursorMoved { position: at }));
+        self.send(Event::Mouse(mouse::Event::ButtonPressed(
+            mouse::Button::Left,
+        )));
+        self.send(Event::Mouse(mouse::Event::ButtonReleased(
+            mouse::Button::Left,
+        )));
+    }
+
+    fn tap(&mut self, key: KbKey, text: Option<&str>) {
+        self.send(press_key(key.clone(), text.map(Into::into)));
+        self.send(release_key(key));
+    }
+
+    fn type_char(&mut self, c: char) {
+        let s = c.to_string();
+        self.tap(KbKey::Character(s.as_str().into()), Some(&s));
+    }
+
+    /// Shift+End: select from the caret to the end of the field.
+    fn select_to_end(&mut self) {
+        let shift = Modifiers::SHIFT;
+        self.send(Event::Keyboard(keyboard::Event::ModifiersChanged(shift)));
+        let mut press = press_key(KbKey::Named(Named::End), None);
+        if let Event::Keyboard(keyboard::Event::KeyPressed { modifiers, .. }) = &mut press {
+            *modifiers = shift;
+        }
+        self.send(press);
+        self.send(release_key(KbKey::Named(Named::End)));
+        self.send(Event::Keyboard(keyboard::Event::ModifiersChanged(
+            Modifiers::empty(),
+        )));
+    }
+
+    fn banner_up(&self) -> bool {
+        crate::shell::view::active_banner(&self.app).is_some()
+    }
+
+    /// Click into the field holding `value` and put the caret at its start.
+    fn focus_start_of(&mut self, value: &str) {
+        let input = self.input(value);
+        self.click(input.bounds.center());
+        self.tap(KbKey::Named(Named::Home), None);
+    }
+}
+
+/// Tall enough that every editor and settings field is above the fold.
+const TYPING_WINDOW: Size = Size::new(1280.0, 2400.0);
+
+fn editor_on_rule(rule: usize) -> Live {
+    let mut a = setup(
+        RoutesEmpty,
+        Some(AudienceMode::Expert),
+        Locale::En,
+        ThemeChoice::Light,
+    );
+    let id = a.snapshot.as_ref().unwrap().rule_sets[0].rules[rule].id;
+    a.update(Message::SelectRule(id));
+    Live::new(a, TYPING_WINDOW)
+}
+
+fn settings_page() -> Live {
+    let a = setup(
+        Settings,
+        Some(AudienceMode::Expert),
+        Locale::En,
+        ThemeChoice::Light,
+    );
+    Live::new(a, TYPING_WINDOW)
+}
+
+/// (field class, where it is, its current value, the two characters typed).
+type TypingCase = (&'static str, fn() -> Live, &'static str, [char; 2]);
+
+/// One field per class that creates a `HistoryEntry` from a keystroke. Not
+/// here, because no keystroke can create one: Settings' log file and trace
+/// queue size (no `on_input`), the fallback editor's status, the trace filter,
+/// Test Rule's inputs, the dashboard search and the wizard (none writes
+/// history).
+const TYPING_CASES: &[TypingCase] = &[
+    (
+        "rule URL path",
+        || editor_on_rule(2),
+        "/api/orders",
+        ['x', 'y'],
+    ),
+    (
+        "header name",
+        || editor_on_rule(2),
+        "content-type",
+        ['x', 'y'],
+    ),
+    (
+        "header value",
+        || editor_on_rule(2),
+        "application/json",
+        ['x', 'y'],
+    ),
+    ("body path", || editor_on_rule(2), "action", ['x', 'y']),
+    ("body value", || editor_on_rule(2), "create", ['x', 'y']),
+    (
+        "respond file path",
+        || editor_on_rule(2),
+        "responses/order-created.json",
+        ['x', 'y'],
+    ),
+    (
+        "respond status",
+        || editor_on_rule(2),
+        "201 Created",
+        ['x', 'y'],
+    ),
+    ("respond delay", || editor_on_rule(2), "120", ['1', '2']),
+    ("per-rule weight", || editor_on_rule(2), "3", ['1', '2']),
+    (
+        "respond inline text",
+        || editor_on_rule(0),
+        "{\"status\":\"ok\"}",
+        ['x', 'y'],
+    ),
+    ("root setting: host", settings_page, "127.0.0.1", ['1', '2']),
+    ("root setting: port", settings_page, "3000", ['1', '2']),
+];
+
+/// D-37: both characters must land, in order, where the caret was, although
+/// the first one raises the feedback banner.
+#[test]
+fn typing_survives_the_banner_it_raises() {
+    let mut failures = Vec::new();
+    for &(class, build, original, [first, second]) in TYPING_CASES {
+        let mut live = build();
+        assert!(!live.banner_up(), "{class}: setup sanity — no banner yet");
+        live.focus_start_of(original);
+        live.type_char(first);
+        let raised = live.banner_up();
+        live.type_char(second);
+        let want = format!("{first}{second}{original}");
+        let (inputs, _) = live.probe();
+        if !inputs.iter().any(|i| i.value == want) {
+            let got: Vec<_> = inputs
+                .iter()
+                .filter(|i| i.value.contains(first) && i.value.contains(original))
+                .map(|i| i.value.clone())
+                .collect();
+            failures.push(format!(
+                "{class}: banner raised={raised}; wanted {want:?}, field holds {got:?}"
+            ));
+        }
+        if !raised {
+            failures.push(format!("{class}: the first keystroke raised no banner"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "typed input lost:\n  {}",
+        failures.join("\n  ")
+    );
+}
+
+/// Acceptance 3: a selection survives the banner appearing, and the field
+/// keeps focus when the banner goes away again.
+#[test]
+fn a_selection_and_focus_survive_the_banner_appearing_and_leaving() {
+    let mut live = editor_on_rule(2);
+    live.focus_start_of("content-type");
+    live.select_to_end();
+    live.app.notice = Some("saved".into());
+    assert!(live.banner_up(), "setup sanity: the notice is the banner");
+    live.type_char('z');
+    assert!(
+        live.probe().0.iter().any(|i| i.value == "z"),
+        "typing over a selection made before the banner appeared must replace it"
+    );
+
+    let mut live = editor_on_rule(2);
+    live.app.notice = Some("saved".into());
+    live.focus_start_of("content-type");
+    live.app.notice = None;
+    live.type_char('q');
+    assert!(
+        live.probe().0.iter().any(|i| i.value == "qcontent-type"),
+        "the field must keep focus and caret when the banner goes away"
+    );
+}
+
+/// The Wayland observation: the editor also jumped back to the top.
+#[test]
+fn the_banner_does_not_reset_the_editor_scroll() {
+    let mut a = setup(
+        RoutesEmpty,
+        Some(AudienceMode::Expert),
+        Locale::En,
+        ThemeChoice::Light,
+    );
+    let id = a.snapshot.as_ref().unwrap().rule_sets[0].rules[2].id;
+    a.update(Message::SelectRule(id));
+    let mut live = Live::new(a, Size::new(880.0, 700.0));
+    let over_when_column = Point::new(450.0, 400.0);
+    live.cursor = mouse::Cursor::Available(over_when_column);
+    live.send(Event::Mouse(mouse::Event::WheelScrolled {
+        delta: mouse::ScrollDelta::Pixels { x: 0.0, y: -250.0 },
+    }));
+    let (inputs, before) = live.probe();
+    assert!(
+        before.iter().any(|y| *y > 100.0),
+        "setup sanity: scrolled: {before:?}"
+    );
+    // The header name is on screen after scrolling (bounds are unscrolled).
+    let name = inputs.iter().find(|i| i.value == "content-type").unwrap();
+    let scrolled = before.iter().copied().fold(0.0, f32::max);
+    live.click(Point::new(
+        name.bounds.center_x(),
+        name.bounds.center_y() - scrolled,
+    ));
+    live.tap(KbKey::Named(Named::Home), None);
+    live.type_char('x');
+    assert!(
+        live.banner_up(),
+        "setup sanity: the keystroke raised the banner"
+    );
+    let (_, after) = live.probe();
+    assert_eq!(
+        before, after,
+        "scroll offsets must not move when the banner appears"
+    );
+    live.type_char('y');
+    assert!(live.probe().0.iter().any(|i| i.value == "xycontent-type"));
 }

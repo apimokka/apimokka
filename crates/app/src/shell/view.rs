@@ -37,10 +37,17 @@ pub fn view(app: &App) -> Element<'_, Message> {
     // MK-039 feedback banner: friendly error > undo > success notice.
     // Sits between the tab bar and the screen so it is always visible
     // without obscuring content.
-    let body: Element<Message> = match feedback_banner(app) {
-        Some(banner) => column![tab_bar, banner, screen].into(),
-        None => column![tab_bar, screen].into(),
-    };
+    //
+    // D-37: the banner's place is permanent. iced keys widget state by tree
+    // position, so adding the banner as an extra child moved `screen` and
+    // rebuilt it — focus, caret, selection and scroll offset gone on the
+    // keystroke that raised the banner, and the rest of the typing dropped.
+    // An empty `Space` holds the slot when there is nothing to say. It must
+    // stay `Shrink` (it lays out 0x0 anyway): iced's `Column::push` silently
+    // drops a child whose size is `Fixed(0)`, which would put the bug back.
+    let banner: Element<Message> =
+        feedback_banner(app).unwrap_or_else(|| iced::widget::Space::new().into());
+    let body: Element<Message> = column![tab_bar, banner, screen].into();
 
     let layout = AppLayout::new(body)
         .header(header)

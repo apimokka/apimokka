@@ -444,6 +444,21 @@ pub enum Key {
     // `UndoRuleMoved` with the actual move; generic, since the variant
     // covers more than strategy alone (see app.rs's `banner_key`).
     UndoUrlPathEdited, // "URL path changed"
+    // D-28 (task 046): one label per kind of edit the banner can undo.
+    UndoMethodChanged,
+    UndoResponseChanged,
+    UndoWeightChanged,
+    UndoPriorityChanged,
+    UndoHeaderAdded,
+    UndoHeaderChanged,
+    UndoHeaderDeleted,
+    UndoHeadersCleared,
+    UndoBodyAdded,
+    UndoBodyChanged,
+    UndoBodyDeleted,
+    UndoBodiesCleared,
+    UndoRuleSetAdded,
+    UndoRuleSetDeleted,
     UndoRedoAvailable, // "Redo available"
     PaletteCmdUndo,    // "Undo"
     PaletteCmdRedo,    // "Redo"
