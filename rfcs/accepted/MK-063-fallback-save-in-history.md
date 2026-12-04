@@ -1,6 +1,6 @@
-# RFC MK-061 — The fallback save joins the history
+# RFC MK-063 — The fallback save joins the history
 
-**Status.** Proposed
+**Status.** Accepted (authorized 2026-12-04)
 **Tracks.** One step back from committing a fallback `.json` file: the
 `HistoryEntry` it has never had, and the banner that already exists.
 **Touches.** `app.rs` (`HistoryEntry`, the save path, `banner_key`),
@@ -9,6 +9,10 @@ every locale), `screens/routes/fallback_editor.rs` (the footer sentence only).
 **Refines.** [MK-038](../done/MK-038-fallback-editor-lifecycle.md) (the
 two-buffer lifecycle) and [MK-045](../done/MK-045-undo-redo.md) (the history
 and its banner).
+**Renumbered 2026-12-04, before acceptance.** Issued as MK-061 in `6897f68`;
+**MK-061 and MK-062 were already reserved** in ROADMAP's cycle table — for C6
+(publication readiness) and C7 (snora adoption beyond 0.42), both drafted
+later by design. Those reservations hold; this RFC took the next free number.
 **Does not supersede either.** MK-038's non-goal on **undo stacks inside the
 buffer stands**; this RFC does not touch it.
 
@@ -195,9 +199,21 @@ instead of rediscovering it.
   requirement above.
 - Creating, renaming or deleting files.
 
-## Open for the owner
+## Accepted, 2026-12-04 — and what still comes back
 
-1. **The two labels**, and the footer sentence's new wording.
-2. **Scheduling.** This lands after M6's sessions; it is not an M6 blocker.
-   The programme is dependency-ordered, so it takes its place behind the open
-   S1 work rather than a date.
+The project owner accepted this design the day it was written. Two things are
+**not** settled by that acceptance, and neither may be decided alone:
+
+1. **The labels above are a proposal inside an accepted design**, which is how
+   D-28's labels were handled in task 046. They are taken as accepted **as
+   tabled** unless the owner says otherwise; the implementation presents them
+   once more in its review request, in both locales, with the noun each one
+   uses.
+2. **The footer sentence has no wording yet.** MK-038's *"Saved — changes take
+   effect on the next request."* must agree with whatever the banner says, and
+   this RFC deliberately tabled no replacement. It comes back as a proposal
+   with the implementation (MK-036 is the territory).
+
+**Scheduling.** This lands after M6's sessions; it is not an M6 blocker. The
+programme is dependency-ordered, so it queues behind the open S1 work — task
+047 — rather than against a date.
