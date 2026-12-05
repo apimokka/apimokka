@@ -16,10 +16,20 @@ measured before being proposed.
 
 ## 0. Why now, and why this is the right next task
 
-**It is the only item on the board that cannot disturb M6.** It changes no
-behaviour: no message arm, no view, no model. M6's remaining gate is the L3
-sessions, whose subject is the application, so every behaviour change from here
-is a change to the thing being measured. This is a test.
+**Correction, 2026-12-05, the same day this was issued.** This section opened
+by arguing that the task was chosen because *"it is the only item on the board
+that cannot disturb M6"* — a behaviour change landing mid-session would mean the
+sessions measured a build we had moved past. **The owner answered that the
+concern does not arise:** a testing team is temporary and serialised against
+dev-team work, and *"I will manage no concurrent jobs among you and the other
+teams."* So that was not a live reason, and it is struck. It stays visible
+because a handoff that quietly loses its stated reason is worse than one that
+records a wrong one.
+
+**The reason that stands is the second one, and it was always the stronger.**
+Four tasks have paid for this task's case list. It also happens to change no
+behaviour — no message arm, no view, no model — which remains true and remains
+convenient, but it is a property of the work, not an argument for its order.
 
 **And four tasks have now paid for its case list.** Task 047's review said the
 derived matrix *"would not catch D-43 — it needs particular characters"*, and
