@@ -38,8 +38,21 @@ asked to write is written, faithfully, and the canonical workspace is exactly
 what it was before Save. What is wrong is narrower and has no name in the code
 today:
 
-> **An unapplied field** is a draft whose text does not map to a canonical
-> value, so the value the user is looking at is not the value that was saved.
+> **An unapplied field** is a draft whose mapped value disagrees with what is
+> stored — including a draft whose text maps to nothing at all — so the value
+> the user is looking at is not the value that was saved.
+
+**Amended 2026-12-05, in task 050's review.** This read *"a draft whose text
+does not map"* when the RFC was accepted. Failure to map is the **narrower**
+condition and it misses a real case: after an undo of a grouped respond edit,
+the status field can show `404` over a stored `201 Created` — and `404` maps
+perfectly well (**D-51**). Keying on disagreement catches it, catches D-50, and
+**dissolves a limitation of §3 that would otherwise have had to be confessed**:
+the respond fields map as one group, so *failure to map* is group-wide and
+cannot name which field, where *disagreement* is per field —
+`draft.payload.respond.status` against `canonical.respond().status()` is a
+comparison that exists today. The trigger widens; the owner's decision, the
+sentence in §5 and the standing line's shape are untouched.
 
 Three properties follow, and they are why this is not `Partial`:
 
@@ -68,7 +81,15 @@ enums already in the tree — `RespondDraftField`, `RuleMatchDraftField`,
 `PerRuleNumber`, `WorkspaceRootKey`, and the header and body condition indices
 — are the vocabulary; this RFC does not invent a parallel one.
 
-**Field set.** Every draft that can fail to map: the root settings (listener
+**Granularity.** Because the condition is disagreement rather than failure to
+map, every field in the list below is comparable **on its own**, even where the
+mapping that commits it is shared. The respond fields are the case that proves
+it: `map_response` maps mode, text, file path, status and delay as one group,
+so one bad delay blocks the other four — but each of the four can still be
+compared with its own canonical value and named. Do not report a group where a
+field can be named.
+
+**Field set.** Every draft that can disagree with what is stored: the root settings (listener
 IP, listener port), the rule match (URL path, method), the respond fields
 (status, delay, inline text, file path), each header condition, each body
 condition, and the per-rule weight and priority. Fallback files are covered by
