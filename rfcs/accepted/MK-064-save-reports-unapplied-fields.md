@@ -245,7 +245,26 @@ compose:
 | The field's standing line (§4c) | Not applied. The saved value is 7000. | 未適用。保存されている値は 7000 です。 |
 
 The reason clause is **the rejection's own wording**, not a second phrasing of
-it, so the user reads the same sentence they already saw. MK-036 binds: every
+it, so the user reads the same sentence they already saw.
+
+**Amended 2026-12-05, after task 054 — the rejection has no wording.**
+`FieldErrorKind`'s `Display` is `write!(f, "{self:?}")`, so the rejection's own
+words are `root_value: ValueOutOfRange`, not *"the field does not hold a
+number"*. This section was written from what the sentence ought to be rather
+than from what the rejection says; **the architect's error, and §9 was right
+that only the implementation could settle it.** The same identifier is already
+on screen today — inline in Expert mode — which is now **D-52 (S3)**.
+
+**Interim, decided at review: the banner withholds the clause.** `{reason}` is
+dropped from the banner sentence and the reason stays in the drawer, because a
+Rust identifier in the most prominent sentence after a save is not a content
+choice MK-036 permits, and in Japanese it would be a Japanese sentence with an
+untranslated identifier in it. The field line is unaffected: it names the
+**stored value**, which was always the half that carries §4c.
+
+**The settled form is the owner's**, and it is one edit rather than two: a
+sentence per `FieldErrorKind` variant, in both locales, fills this clause and
+closes D-52 together. MK-036 binds: every
 locale moves together, and the field names are the nouns the screen uses.
 
 ## 6. Non-goals
