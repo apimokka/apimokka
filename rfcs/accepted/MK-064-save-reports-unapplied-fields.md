@@ -77,9 +77,26 @@ tested, with one caller today and two after this.
 
 A field identity must carry enough to be named on screen without the view
 guessing: which screen, which rule if any, and which field. The draft-field
-enums already in the tree — `RespondDraftField`, `RuleMatchDraftField`,
-`PerRuleNumber`, `WorkspaceRootKey`, and the header and body condition indices
-— are the vocabulary; this RFC does not invent a parallel one.
+enums already in the tree — `RuleMatchDraftField`, `PerRuleNumber`,
+`WorkspaceRootKey`, and the header and body condition indices — are the
+vocabulary; this RFC does not invent a parallel one.
+
+**Amended 2026-12-05, after task 052.** This paragraph named
+`RespondDraftField` as well. **That enum is gone**: task 052 closed D-51 by
+making the respond operation one key per rule, because `map_response` commits
+the five fields together, and nothing then read the enum — keeping it would
+have meant an `allow(dead_code)` and an invitation to re-key the operation to
+it. So this RFC does introduce a respond field identity, and the distinction
+that task established is the reason it may:
+
+> **The operation key is as wide as the mapping that commits it. The report
+> identity is as narrow as the field.**
+
+Two granularities, two purposes. The key decides whose rejection a commit
+clears, and keying it per field is what produced D-51. The identity decides
+what a report can name, and the *Granularity* paragraph below requires it be
+per field precisely where the mapping is shared. **An implementation of this
+RFC must not key a `TransientOperation` to the identity it introduces.**
 
 **Granularity.** Because the condition is disagreement rather than failure to
 map, every field in the list below is comparable **on its own**, even where the

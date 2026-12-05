@@ -146,3 +146,36 @@ run of typing should coalesce into one entry is **this RFC's question, not a
 per-field fix**: it needs a rule for when a run ends (a focus change, a
 non-text action, an idle interval) and it applies to every text field at once.
 Deferred past M6; the register row carries the measurement.
+
+## Amendment — 2026-12-05, what an undo discards, and why that is right
+
+Task 052 closed **D-51** by making the two grouped operations — the rule match
+and the respond group — as wide as the mappings that commit them, so an undo
+re-renders **every** field of the group it restores and clears that group's
+rejection. A consequence worth stating here, because it is this RFC's
+semantics rather than that task's: **an undo discards draft text in the group
+it restores.**
+
+Only two kinds of text can be there to lose, because a valid edit commits on
+the keystroke:
+
+- **Text that does not map** (a delay of `-1`, a status of `12x`). Losing it is
+  the rule *Undo and redo restore a stored number, so the text typed over it
+  goes*, set in task 048 and accepted. The alternative leaves an unstorable
+  value on screen with its rejection already cleared, which misstates in a
+  second way.
+- **Text that maps, whose sibling does not** — a status of `404` typed while
+  the delay is `12x`, so the group never committed. This is the only genuine
+  loss. The window exists only while another field of the group is invalid,
+  the undo banner names what it undid, and the fields visibly snap back.
+
+Retaining one field while re-rendering the others is mixed granularity, which
+is D-51 itself. **This is not deferred and no decision is requested**: the
+behaviour is the best of the available ones. If an M6 session participant
+trips on it, that is a finding with evidence, and evidence is the right
+trigger for revisiting it.
+
+It is **not** [MK-064](../accepted/MK-064-save-reports-unapplied-fields.md)'s
+business. That RFC reports, at Save, a draft that disagrees with what is
+stored; after this undo every field of the group agrees with the store, so
+there is nothing for it to report.
