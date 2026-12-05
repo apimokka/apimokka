@@ -216,6 +216,16 @@ pub fn muted(t: &Theme) -> Color {
     to_iced_color(tokens_for(t).palette.text_muted)
 }
 
+/// MK-064 §4c: the standing line on a field that does not hold what is
+/// stored. The theme's own `text_primary` token — the foreground every preset
+/// guarantees on the surfaces a field sits on — at full strength, not the
+/// muted role the hints beside it use. It is the wording, not the colour,
+/// that carries the fact (D-36); the colour only keeps it from reading as a
+/// hint. The inline JSONPath warning's hard-coded orange is not copied.
+pub fn unapplied_text(t: &Theme) -> Color {
+    to_iced_color(tokens_for(t).palette.text_primary)
+}
+
 #[allow(dead_code)]
 pub fn severity_color(t: &Theme, sev: apimokka_model::Severity) -> Color {
     let ep = t.extended_palette();

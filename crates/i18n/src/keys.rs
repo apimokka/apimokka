@@ -503,4 +503,19 @@ pub enum Key {
     SettingsLocale,
     LocaleEn,
     LocaleJa,
+
+    // ── MK-064: fields the save did not apply ────────────────────────────
+    UnappliedLabel,
+    UnappliedBannerOne,
+    UnappliedBannerMany,
+    UnappliedFieldLine,
+    UnappliedFieldLineNothing,
+    UnappliedReasonStored,
+    UnappliedReasonNothing,
+    UnappliedFieldUrlPathOp,
+    UnappliedFieldRespondMode,
+    UnappliedFieldRespondFile,
+    UnappliedFieldHeader,
+    UnappliedFieldBody,
+    UnappliedFieldRule,
 }

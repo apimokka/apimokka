@@ -4,6 +4,8 @@ use apimokka_model::Severity;
 use iced::widget::{Space, button, container, row, text};
 use iced::{Color, Element, Length, Padding};
 
+use crate::app::App;
+use crate::app::{Unapplied, UnappliedField};
 use crate::message::Message;
 use crate::theme::{self, pad, size, space};
 
@@ -207,3 +209,40 @@ pub fn field_row<'a>(label: &'a str, value: &'a str) -> Element<'a, Message> {
 
 #[cfg(test)]
 mod tests;
+
+// ── MK-064 §4c: the field says what is stored ─────────────────────────────────
+
+/// The standing lines for the fields `pick` chooses among `found` (`named`:
+/// each says which field it is about): text, derived
+/// from the draft and the store, never dismissed because it is still true.
+///
+/// **Append these below the field, with `.extend(...)`, never insert above
+/// it.** A conditional child above a focused `text_input` rebuilds it and the
+/// next keystroke is lost (D-37, D-40). An empty `Vec` adds no child at all,
+/// which is the treatment task 047 blessed.
+pub fn unapplied_lines<'a>(
+    app: &App,
+    found: &[Unapplied],
+    named: bool,
+    pick: impl Fn(&UnappliedField) -> bool,
+) -> Vec<Element<'a, Message>> {
+    found
+        .iter()
+        .filter(|unapplied| pick(&unapplied.field))
+        .map(|unapplied| {
+            // Where one card holds several fields the line says whose it is;
+            // under a field that has its own label it does not need to.
+            let line = app.unapplied_field_line(unapplied);
+            let line = if named {
+                format!("{}: {line}", app.unapplied_name(&unapplied.field))
+            } else {
+                line
+            };
+            text(line)
+                .size(size::BODY_SMALL)
+                .line_height(theme::line_height::body_small())
+                .color(theme::unapplied_text(&app.theme()))
+                .into()
+        })
+        .collect()
+}

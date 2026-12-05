@@ -225,16 +225,27 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 ),
             ]
             .align_y(Alignment::End),
-            cursor_wrap(
-                app,
-                SettingsField::Tls,
-                checkbox(s.tls_enabled)
-                    .label(app.t(Key::SettingsTls))
-                    .on_toggle(Message::SettingsSetTls)
-                    .size(size::BODY)
-                    .into()
-            ),
         ]
+        // MK-064 §4c: below the Host/Port row, before the TLS checkbox, so
+        // nothing is inserted above either input. Each line names its field.
+        .extend(widgets::unapplied_lines(
+            app,
+            &app.snapshot
+                .as_ref()
+                .map(|session| session.unapplied_root())
+                .unwrap_or_default(),
+            true,
+            |_| true,
+        ))
+        .push(cursor_wrap(
+            app,
+            SettingsField::Tls,
+            checkbox(s.tls_enabled)
+                .label(app.t(Key::SettingsTls))
+                .on_toggle(Message::SettingsSetTls)
+                .size(size::BODY)
+                .into(),
+        ))
         .spacing(space::S3)
         .into(),
     ));

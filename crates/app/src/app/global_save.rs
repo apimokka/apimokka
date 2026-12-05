@@ -1,3 +1,4 @@
+use super::workspace_session::Unapplied;
 use apimokka_model::{FileDiff, RuntimeEffect, SaveError, WorkspaceRelativePath};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +13,14 @@ pub enum GlobalSaveCompletion {
 pub struct GlobalSaveReport {
     pub workspace: WorkspaceSaveReport,
     pub fallback: FallbackSaveReport,
+    /// MK-064: the fields whose draft disagreed with what is stored when the
+    /// save ran. A statement about fields, not files: the save wrote
+    /// everything it was asked to, so `completion()` does not read this.
+    pub unapplied: Vec<Unapplied>,
+    /// Whether this save pushed a history entry. The save path says so; the
+    /// caller does not infer it from the stack's length, which stops growing
+    /// at `UNDO_STACK_DEPTH` (D-44, task 053's review).
+    pub entry_pushed: bool,
 }
 
 impl GlobalSaveReport {

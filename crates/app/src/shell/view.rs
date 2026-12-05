@@ -158,7 +158,13 @@ pub(crate) enum ActiveBanner<'a> {
 }
 
 pub(crate) fn active_banner(app: &App) -> Option<ActiveBanner<'_>> {
-    if let Some(p) = &app.last_problem {
+    // MK-064 §4b: a save outcome that names the field a standing rejection is
+    // about takes that rejection's place — one statement per subject — and so
+    // keeps the rejection's rank. Dismissed, it returns the rejection, which
+    // is still true.
+    if app.notice.is_some() && app.notice_replaces_rejection {
+        Some(ActiveBanner::Notice)
+    } else if let Some(p) = &app.last_problem {
         Some(ActiveBanner::Error(p))
     } else if !app.undo_stack().is_empty() && !app.undo_banner_dismissed {
         Some(ActiveBanner::Undo)

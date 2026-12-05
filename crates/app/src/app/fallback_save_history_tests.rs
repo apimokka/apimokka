@@ -294,3 +294,62 @@ fn the_banner_names_one_file_or_counts_several_in_both_locales() {
         }
     }
 }
+
+// ── Task 054 §6: the save says whether it pushed an entry ─────────────────
+//
+// `push_undo` drops the front entry at `UNDO_STACK_DEPTH`, so at the cap the
+// stack's length does not grow. A save that *inferred* its entry from the
+// length set the success notice beside the entry, the banner hid it, and ✕
+// revealed it (D-44's second half). The save path now reports it.
+
+fn fill_history_to_the_cap(a: &mut App) {
+    let rule_id = a.snapshot.as_ref().unwrap().rule_sets[0].rules[0].id;
+    for n in 0..UNDO_STACK_DEPTH {
+        a.push_undo(HistoryEntry::RulePrototype {
+            rule_id,
+            before: Default::default(),
+            after: workspace_session::RulePrototype {
+                weight: Some(n as u32),
+                priority: None,
+            },
+        });
+    }
+    assert_eq!(a.undo_stack().len(), UNDO_STACK_DEPTH);
+}
+
+#[test]
+fn a_save_at_the_undo_cap_sets_no_notice_and_reveals_nothing_on_dismiss() {
+    let mut a = workspace();
+    fill_history_to_the_cap(&mut a);
+    dirty_three(&mut a);
+    a.update(Message::SaveAll);
+
+    assert_eq!(a.undo_stack().len(), UNDO_STACK_DEPTH, "the cap holds");
+    assert!(
+        matches!(
+            a.undo_stack().last(),
+            Some(HistoryEntry::FallbackSave { files }) if files.len() == 3
+        ),
+        "the save pushed its entry, and the cap dropped the oldest"
+    );
+    assert!(a.last_save_report.as_ref().unwrap().entry_pushed);
+    assert!(banner_is_undo(&a), "the entry is the statement");
+    assert!(
+        a.notice.is_none(),
+        "no second statement is parked behind it"
+    );
+    a.update(Message::DismissNotice);
+    assert!(
+        active_banner(&a).is_none(),
+        "one dismiss, and nothing is revealed"
+    );
+}
+
+#[test]
+fn a_save_that_wrote_no_fallback_says_it_did_not_push_an_entry() {
+    let mut a = workspace();
+    fill_history_to_the_cap(&mut a);
+    a.update(Message::SaveAll);
+    assert!(!a.last_save_report.as_ref().unwrap().entry_pushed);
+    assert!(a.notice.is_some(), "it confirms itself through the notice");
+}

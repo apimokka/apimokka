@@ -465,5 +465,20 @@ pub fn t(key: Key) -> &'static str {
         Key::FallbackUnsavedHint => "未保存の変更があります。",
         Key::ConfirmRevertFile => "ファイルを元に戻しますか？",
         Key::ConfirmRevertFileBody => "このファイルの未保存の編集が破棄されます。",
+        Key::UnappliedLabel => "未適用",
+        Key::UnappliedBannerOne => "保存しました。「{field}」は適用されていません — {reason}。",
+        Key::UnappliedBannerMany => "保存しました。{count} 件のフィールドが適用されていません。",
+        Key::UnappliedFieldLine => "未適用。保存されている値は {value} です。",
+        Key::UnappliedFieldLineNothing => {
+            "未適用。このフィールドには保存されている値がありません。"
+        }
+        Key::UnappliedReasonStored => "保存されている値は {value} です",
+        Key::UnappliedReasonNothing => "保存されている値はありません",
+        Key::UnappliedFieldUrlPathOp => "URLパスの演算子",
+        Key::UnappliedFieldRespondMode => "応答モード",
+        Key::UnappliedFieldRespondFile => "応答ファイル",
+        Key::UnappliedFieldHeader => "ヘッダー条件 {n}",
+        Key::UnappliedFieldBody => "ボディ条件 {n}",
+        Key::UnappliedFieldRule => "このルール",
     }
 }

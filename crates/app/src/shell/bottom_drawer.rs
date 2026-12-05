@@ -620,6 +620,14 @@ pub(crate) fn last_save_report_lines(app: &App) -> Vec<String> {
         }
     }
 
+    // MK-064 §4a: one line per field the save did not apply; none when none.
+    lines.extend(
+        report
+            .unapplied
+            .iter()
+            .map(|unapplied| app.unapplied_drawer_line(unapplied)),
+    );
+
     lines.push(format!(
         "{}: {}={}, {}={}",
         app.t(Key::SaveAttemptPhases),

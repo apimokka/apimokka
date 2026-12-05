@@ -6,7 +6,7 @@
 //! step by slice 4's review.
 
 use super::trace_activity::trace_activity_section;
-use crate::app::App;
+use crate::app::{App, PerRuleNumber, RuleMatchDraftField, UnappliedField};
 use crate::message::Message;
 use crate::regions::{Cursor, EditorField, Region, editor_text_field_id};
 use crate::theme::{self, pad, size, space};
@@ -388,12 +388,32 @@ pub(super) fn rule_editor<'a>(
             }
             _ => unreachable!(),
         };
+        let per_rule_lines =
+            widgets::unapplied_lines(app, &app.selected_rule_unapplied(), false, |field| {
+                matches!(
+                    (field, active_strategy),
+                    (
+                        UnappliedField::PerRule {
+                            field: PerRuleNumber::Weight,
+                            ..
+                        },
+                        Strategy::WeightedRandom
+                    ) | (
+                        UnappliedField::PerRule {
+                            field: PerRuleNumber::Priority,
+                            ..
+                        },
+                        Strategy::Priority
+                    )
+                )
+            });
         Some(
             container(
                 column![
                     widgets::label_with_hint(&app.theme(), t(label_key), t(hint_key)),
                     field_el,
                 ]
+                .extend(per_rule_lines)
                 .spacing(space::S2),
             )
             .padding(Padding::from(pad::CARD))
@@ -549,6 +569,21 @@ fn url_path_card<'a>(app: &'a App, p: &'a apimokka_model::RulePayload) -> Elemen
                 .line_height(theme::line_height::body_small())
                 .color(theme::muted(&app.theme())),
         ]
+        // MK-064 §4c: appended below, never inserted above the input.
+        .extend(widgets::unapplied_lines(
+            app,
+            &app.selected_rule_unapplied(),
+            true,
+            |field| {
+                matches!(
+                    field,
+                    UnappliedField::RuleMatch {
+                        field: RuleMatchDraftField::UrlPath | RuleMatchDraftField::UrlPathOp,
+                        ..
+                    }
+                )
+            },
+        ))
         .spacing(space::S2)
         .into(),
     )
@@ -600,7 +635,27 @@ fn method_group<'a>(app: &'a App, method: &'a str) -> Element<'a, Message> {
 }
 
 fn method_card<'a>(app: &'a App, method: &'a str) -> Element<'a, Message> {
-    card(app.t(Key::MethodCardTitle), method_group(app, method))
+    card(
+        app.t(Key::MethodCardTitle),
+        column![method_group(app, method)]
+            // MK-064 §4c: below the group, which keeps its own position.
+            .extend(widgets::unapplied_lines(
+                app,
+                &app.selected_rule_unapplied(),
+                false,
+                |field| {
+                    matches!(
+                        field,
+                        UnappliedField::RuleMatch {
+                            field: RuleMatchDraftField::Method,
+                            ..
+                        }
+                    )
+                },
+            ))
+            .spacing(space::S2)
+            .into(),
+    )
 }
 
 /// D-33: one header condition as two lines, at every width — line 1
@@ -668,7 +723,16 @@ fn header_condition<'a>(
     ]
     .spacing(space::S1)
     .align_y(Alignment::Center);
-    column![name_op, value_remove].spacing(space::S1).into()
+    column![name_op, value_remove]
+        // MK-064 §4c: below both lines, the way the JSONPath warning is.
+        .extend(widgets::unapplied_lines(
+            app,
+            &app.selected_rule_unapplied(),
+            false,
+            |field| matches!(field, UnappliedField::Header { index, .. } if *index == i),
+        ))
+        .spacing(space::S1)
+        .into()
 }
 
 fn headers_card<'a>(app: &'a App, p: &'a apimokka_model::RulePayload) -> Element<'a, Message> {
@@ -773,6 +837,12 @@ fn body_condition<'a>(
     .align_y(Alignment::Center);
     column![path_line, value_line]
         .extend(jsonpath_warn)
+        .extend(widgets::unapplied_lines(
+            app,
+            &app.selected_rule_unapplied(),
+            false,
+            |field| matches!(field, UnappliedField::Body { index, .. } if *index == i),
+        ))
         .spacing(space::S1)
         .into()
 }
@@ -927,11 +997,22 @@ fn respond_card<'a>(
             .align_y(Alignment::End)
             .wrap()
             .vertical_spacing(space::S3),
+        ]
+        // MK-064 §4c: below the fields, after the last input and before the
+        // hint, so nothing is inserted above a field. Each line says whose it
+        // is: five fields share this card.
+        .extend(widgets::unapplied_lines(
+            app,
+            &app.selected_rule_unapplied(),
+            true,
+            |field| matches!(field, UnappliedField::Respond { .. }),
+        ))
+        .push(
             text(app.t(Key::RespondMutexHint))
                 .size(size::BODY_SMALL)
                 .line_height(theme::line_height::body_small())
                 .color(theme::muted(&app.theme())),
-        ]
+        )
         .spacing(space::S3)
         .into(),
     )

@@ -28,6 +28,7 @@ use crate::shell::top_bar::ServerState;
 
 mod workspace_session;
 pub use workspace_session::{ConditionFamily, DraftBinding, WorkspaceSession};
+pub(crate) use workspace_session::{PerRuleNumber, Unapplied, UnappliedField};
 mod global_save;
 pub use global_save::{
     FallbackSaveError, FallbackSaveFailure, FallbackSaveReport, FallbackSkipReason,
@@ -37,8 +38,9 @@ pub use global_save::{
 mod runtime;
 use runtime::SessionGeneration;
 pub use runtime::{RuntimeAction, RuntimeInFlight, RuntimeRequestToken};
-use workspace_session::{PerRuleNumber, RulePrototype};
+use workspace_session::RulePrototype;
 mod drafts;
+mod unapplied_text;
 
 // ── Theme choice ──────────────────────────────────────────────────────────────
 
@@ -516,6 +518,11 @@ pub struct App {
     /// D-41: the undo banner's ✕ was pressed. Hides that banner until the
     /// next entry reaches the undo stack; the history itself is untouched.
     pub undo_banner_dismissed: bool,
+    /// MK-064 §4b: the notice standing now is a save outcome that names the
+    /// field a standing rejection is about, so it takes that rejection's
+    /// place (one statement per subject). It is only read while `notice` is
+    /// set: when the notice goes, the rejection, still true, is back.
+    pub notice_replaces_rejection: bool,
 }
 
 enum DiagnosticNavigation {
@@ -619,6 +626,7 @@ impl App {
             settings_advanced_more: false,
             rule_set_config_more: false,
             notice: None,
+            notice_replaces_rejection: false,
             undo_banner_dismissed: false,
         };
         (app, iced::Task::none())
@@ -703,6 +711,7 @@ impl App {
                     self.undo_banner_dismissed = true;
                 } else {
                     self.notice = None;
+                    self.notice_replaces_rejection = false;
                 }
             }
             Message::DismissProblem => {
@@ -1034,19 +1043,8 @@ impl App {
 
             // Save
             Message::Save | Message::SaveAll => {
-                let undo_before = self.undo_stack().len();
                 if self.save_workspace_and_fallbacks() == Some(GlobalSaveCompletion::Complete) {
-                    // One statement per save (MK-063, D-44): a save that wrote
-                    // fallback files has pushed an entry, and the undo banner
-                    // is its statement. Only a save that wrote none needs the
-                    // notice to confirm it happened.
-                    let wrote_fallbacks = matches!(
-                        self.undo_stack().last(),
-                        Some(HistoryEntry::FallbackSave { .. })
-                    ) && self.undo_stack().len() > undo_before;
-                    if !wrote_fallbacks {
-                        self.notice = Some(self.t(Key::FallbackSavedHint).to_string());
-                    }
+                    self.present_save_outcome();
                 }
             }
             Message::DiscardChanges => {
@@ -3579,6 +3577,7 @@ impl App {
             return None;
         }
         self.notice = None;
+        self.notice_replaces_rejection = false;
         let mut dirty_fallback_keys: Vec<String> = self
             .fallback_drafts
             .keys()
@@ -3588,6 +3587,11 @@ impl App {
         dirty_fallback_keys.sort_by(|left, right| left.as_bytes().cmp(right.as_bytes()));
         let selection_target = self.capture_selection_target();
         let session = self.snapshot.as_mut()?;
+        // MK-064: read before the save, from the one predicate. The save
+        // writes what is stored and leaves every draft alone, so the list is
+        // the same after it.
+        let unapplied = session.unapplied_fields();
+        let mut entry_pushed = false;
         let result = session.save();
         let (workspace, fallback) = match result {
             workspace_session::SessionSaveResult::Saved(workspace) => {
@@ -3617,7 +3621,8 @@ impl App {
                     }
                 }
                 // One entry for the whole save, and only for what was written.
-                if !commits.is_empty() {
+                entry_pushed = !commits.is_empty();
+                if entry_pushed {
                     self.push_undo(HistoryEntry::FallbackSave { files: commits });
                 }
                 let fallback = if let Some((index, cause)) = fallback_failure {
@@ -3663,6 +3668,8 @@ impl App {
         let report = GlobalSaveReport {
             workspace,
             fallback,
+            unapplied,
+            entry_pushed,
         };
         let completion = report.completion();
         let integrity_fault = matches!(
@@ -3900,6 +3907,7 @@ impl App {
         self.view = AppView::Workspace;
         self.tab = WorkspaceTab::Routes;
         self.server_state = ServerState::Stopped;
+        self.notice_replaces_rejection = false;
         self.notice = Some(format!(
             "Workspace \"{name}\" created. {}",
             match self.wizard.starter {

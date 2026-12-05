@@ -1528,3 +1528,6 @@ fn the_other_operations_are_as_wide_as_their_mappings() {
 
 #[path = "headless_derived.rs"]
 mod derived;
+
+#[path = "headless_unapplied.rs"]
+mod unapplied;

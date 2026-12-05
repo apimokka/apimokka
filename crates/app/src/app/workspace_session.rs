@@ -16,6 +16,9 @@
 use std::collections::HashMap;
 use std::ops::Deref;
 
+mod unapplied;
+pub use unapplied::{RespondField, StoredValue, Unapplied, UnappliedField};
+
 use super::HistoryEntry;
 use super::runtime::{
     RuntimeAction, RuntimeRequestId, RuntimeRequestToken, SavedConfigRevision, SessionGeneration,
@@ -23,13 +26,13 @@ use super::runtime::{
 use super::{ProgressTrust, SaveIntegrity, WorkspaceSaveProgress, WorkspaceSaveReport};
 
 use apimokka_model::workspace_port::{
-    map_body_condition, map_header_condition, map_response, map_root_setting, map_rule_match,
+    map_body_condition, map_header_condition, map_response, map_rule_match,
 };
 use apimokka_model::{
     ApplyFailure, BodyConditionPayload, CollectionEdit, ConditionEdit, EditIntent, EditOutcome,
     EditTransaction, HeaderConditionPayload, MemoryWorkspace, NodeId, PortSnapshot, RulePayload,
-    SemanticCreationKey, ValidationIssue, ValidationReport, WorkspaceEditValue, WorkspaceNodeKind,
-    WorkspacePort, WorkspaceRootKey, WorkspaceSnapshot,
+    SemanticCreationKey, ValidationIssue, ValidationReport, WorkspaceNodeKind, WorkspacePort,
+    WorkspaceSnapshot,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,13 +109,6 @@ impl RuleEditorDraft {
                 .map(|condition| DraftBinding::Existing(condition.id))
                 .collect(),
         })
-    }
-
-    fn holds_unparsed_per_rule_text(&self) -> bool {
-        let typed_weight = self.weight_text.as_deref();
-        let typed_priority = self.priority_text.as_deref();
-        typed_weight.is_some_and(|text| parse_per_rule::<u32>(text).is_err())
-            || typed_priority.is_some_and(|text| parse_per_rule::<i32>(text).is_err())
     }
 
     pub fn push_header(&mut self, key: SemanticCreationKey) {
@@ -342,113 +338,6 @@ impl WorkspaceSession {
         {
             self.condition_focus = None;
         }
-    }
-
-    pub fn has_pending_drafts(&self) -> bool {
-        self.root_draft_is_pending(WorkspaceRootKey::ListenerIpAddress)
-            || self.root_draft_is_pending(WorkspaceRootKey::ListenerPort)
-            || self
-                .rule_drafts
-                .iter()
-                .any(|(rule_id, draft)| self.rule_draft_is_pending(*rule_id, draft))
-    }
-
-    /// As for the rule drafts: what the typed text means against what is
-    /// stored, not how it was typed (D-49). Text that means nothing is pending.
-    fn root_draft_is_pending(&self, key: WorkspaceRootKey) -> bool {
-        use WorkspaceEditValue as V;
-        let drafts = &self.root_drafts;
-        let (typed, stored) = match key {
-            WorkspaceRootKey::ListenerIpAddress => (
-                Some(V::String(drafts.listener_ip.clone())),
-                V::String(self.root_settings.listener_ip.clone()),
-            ),
-            WorkspaceRootKey::ListenerPort => (
-                drafts.listener_port.parse().ok().map(V::Integer),
-                V::Integer(self.root_settings.listener_port.into()),
-            ),
-            // No other root setting has a typed draft.
-            _ => return false,
-        };
-        let meant = typed.and_then(|value| map_root_setting(key, value).ok());
-        meant.is_none() || meant != map_root_setting(key, stored).ok()
-    }
-
-    fn rule_draft_is_pending(&self, rule_id: NodeId, draft: &RuleEditorDraft) -> bool {
-        let Some(canonical) = self.latest.rule(rule_id) else {
-            return true;
-        };
-        if draft.holds_unparsed_per_rule_text() {
-            return true;
-        }
-        let Ok(rule_match) = map_rule_match(
-            &draft.payload.url_path,
-            draft.payload.url_path_op,
-            &draft.payload.method,
-        ) else {
-            return true;
-        };
-        if &rule_match != canonical.rule_match() {
-            return true;
-        }
-        let mode = match draft.payload.respond.mode {
-            apimokka_model::snapshot::RespondMode::InlineText => {
-                apimokka_model::ResponseMode::Inline
-            }
-            apimokka_model::snapshot::RespondMode::ServeFile => apimokka_model::ResponseMode::File,
-        };
-        let Ok(respond) = map_response(
-            mode,
-            &draft.payload.respond.text,
-            &draft.payload.respond.file_path,
-            &draft.payload.respond.status,
-            &draft.response_delay,
-        ) else {
-            return true;
-        };
-        if &respond != canonical.respond()
-            || draft.payload.headers.len() != draft.header_bindings.len()
-            || draft.payload.body.len() != draft.body_bindings.len()
-            || draft.header_bindings.len() != canonical.conditions().headers.len()
-            || draft.body_bindings.len() != canonical.conditions().body.len()
-        {
-            return true;
-        }
-        for (payload, binding) in draft.payload.headers.iter().zip(&draft.header_bindings) {
-            let DraftBinding::Existing(id) = binding else {
-                return true;
-            };
-            let Ok(mapped) = map_header_condition(&payload.name, payload.op, &payload.value) else {
-                return true;
-            };
-            if canonical
-                .conditions()
-                .headers
-                .iter()
-                .find(|condition| condition.id == *id)
-                .is_none_or(|condition| condition.condition != mapped)
-            {
-                return true;
-            }
-        }
-        for (payload, binding) in draft.payload.body.iter().zip(&draft.body_bindings) {
-            let DraftBinding::Existing(id) = binding else {
-                return true;
-            };
-            let Ok(mapped) = map_body_condition(&payload.path, payload.op, &payload.value) else {
-                return true;
-            };
-            if canonical
-                .conditions()
-                .body
-                .iter()
-                .find(|condition| condition.id == *id)
-                .is_none_or(|condition| condition.condition != mapped)
-            {
-                return true;
-            }
-        }
-        false
     }
 
     pub fn creation_key(&mut self, family: &str) -> SemanticCreationKey {

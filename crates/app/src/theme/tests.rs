@@ -107,6 +107,27 @@ fn page_of(t: &Theme) -> Color {
     t.extended_palette().background.base.color
 }
 
+/// MK-064 §4c: the standing line sits on a card (the editor) and on a
+/// settings section; its colour is a token with a guarantee on that fill, and
+/// this measures it rather than trusting the token's own doc.
+#[test]
+fn the_unapplied_line_meets_aa_on_every_surface_a_field_sits_on() {
+    let mut failures = Vec::new();
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let page = page_of(&t);
+        let text = unapplied_text(&t);
+        for (name, style) in muted_surfaces(&t) {
+            let r = ratio(text, over(fill(&style), page));
+            println!("unapplied line {} on {name}: {r:.2}:1", p.name);
+            if r < 4.5 {
+                failures.push(format!("{} {name} {r:.2}:1", p.name));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "below AA 4.5:1: {failures:?}");
+}
+
 #[test]
 fn muted_text_meets_aa_on_every_muted_surface_in_all_presets() {
     let mut failures = Vec::new();

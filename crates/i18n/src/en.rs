@@ -1,3 +1,9 @@
+//! English strings: one exhaustive `match` over `Key`.
+//!
+//! Boundary decision: single-responsibility — the one table of English
+//! strings; the compiler's exhaustiveness check against `keys.rs` and `ja.rs`
+//! is the guarantee, and splitting the match would end it.
+
 use super::Key;
 
 pub fn t(key: Key) -> &'static str {
@@ -485,5 +491,18 @@ pub fn t(key: Key) -> &'static str {
         Key::FallbackUnsavedHint => "Unsaved changes.",
         Key::ConfirmRevertFile => "Revert file?",
         Key::ConfirmRevertFileBody => "Unsaved edits to this file will be discarded.",
+        Key::UnappliedLabel => "Not applied",
+        Key::UnappliedBannerOne => "Saved. The {field} field was not applied — {reason}.",
+        Key::UnappliedBannerMany => "Saved. {count} fields were not applied.",
+        Key::UnappliedFieldLine => "Not applied. The saved value is {value}.",
+        Key::UnappliedFieldLineNothing => "Not applied. Nothing is saved for this field.",
+        Key::UnappliedReasonStored => "the saved value is {value}",
+        Key::UnappliedReasonNothing => "nothing is saved for it",
+        Key::UnappliedFieldUrlPathOp => "URL path operator",
+        Key::UnappliedFieldRespondMode => "Response mode",
+        Key::UnappliedFieldRespondFile => "Response file",
+        Key::UnappliedFieldHeader => "Header condition {n}",
+        Key::UnappliedFieldBody => "Body condition {n}",
+        Key::UnappliedFieldRule => "This rule",
     }
 }

@@ -1,0 +1,500 @@
+//! Task 054 (MK-064): a save reports the fields it did not apply, and the
+//! field itself says what is stored.
+//!
+//! Boundary decision: single-responsibility — every case reads one thing: what
+//! the user can see and do about a field whose draft disagrees with the
+//! store. It is a child of `headless_typing` because the keystroke cases (§5b)
+//! must run on the `Live` harness: `iced_test::Simulator` does not rebuild
+//! the way the runtime does and cannot see D-37 or D-40.
+//!
+//! Harness per case: **`Live`** for everything that reads drawn text or types
+//! (the standing line, its walk, its keystrokes); **`App::update`** alone for
+//! what is a statement about state (the report, the banner's rank, the
+//! predicate's list).
+
+use super::*;
+use crate::app::workspace_session::{RespondField, StoredValue, UnappliedField};
+use crate::app::{PerRuleNumber, RuleMatchDraftField};
+use crate::selection::WorkspaceTab;
+use apimokka_i18n::Key;
+
+fn rule_id(a: &App) -> apimokka_model::NodeId {
+    a.selection.rule.expect("a rule is selected")
+}
+
+fn found(a: &App) -> Vec<crate::app::Unapplied> {
+    a.snapshot.as_ref().unwrap().unapplied_fields()
+}
+
+fn port_rejected() -> Live {
+    let mut live = settings_page();
+    live.app.update(Message::SettingsSetPort("7000".into()));
+    live.app.update(Message::SettingsSetPort("70000".into()));
+    assert_eq!(problem(&live.app), Some("Workspace setting rejected"));
+    live
+}
+
+/// The sentence a field's standing line says, from the locale table.
+fn line(a: &App, name: Option<&str>, value: &str) -> String {
+    let sentence = a.t(Key::UnappliedFieldLine).replace("{value}", value);
+    match name {
+        Some(name) => format!("{name}: {sentence}"),
+        None => sentence,
+    }
+}
+
+fn banner_is(a: &App, want: &str) -> bool {
+    use crate::shell::view::{ActiveBanner, active_banner};
+    matches!(
+        (active_banner(a), want),
+        (Some(ActiveBanner::Error(_)), "error")
+            | (Some(ActiveBanner::Undo), "undo")
+            | (Some(ActiveBanner::Notice), "notice")
+            | (None, "none")
+    )
+}
+
+// ── §7.1 The save still writes everything; completion is unchanged ────────
+
+#[test]
+fn a_save_with_an_unapplied_field_writes_what_a_save_without_one_writes() {
+    let save = |with_unapplied: bool| {
+        let mut live = editor_on_rule(2);
+        live.app.update(Message::RespondSetDelay("130".into()));
+        if with_unapplied {
+            live.app.update(Message::RespondSetStatus("abc".into()));
+        }
+        live.app.update(Message::SaveAll);
+        live.app.last_save_report.clone().expect("a save report")
+    };
+    let (plain, unapplied) = (save(false), save(true));
+    assert_eq!(plain.completion(), unapplied.completion());
+    assert_eq!(
+        plain.workspace.progress.written_files(),
+        unapplied.workspace.progress.written_files(),
+        "every file it was asked to write is written"
+    );
+    assert!(!plain.workspace.progress.written_files().is_empty());
+    assert!(plain.unapplied.is_empty());
+    assert_eq!(unapplied.unapplied.len(), 1);
+}
+
+// ── §7.2 The drawer ───────────────────────────────────────────────────────
+
+#[test]
+fn the_drawer_names_each_unapplied_field_in_both_locales_and_is_silent_without() {
+    use crate::shell::bottom_drawer::last_save_report_lines;
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = port_rejected();
+        live.app.update(Message::ChangeLocale(locale));
+        let rejection = live
+            .app
+            .last_problem
+            .as_ref()
+            .and_then(|p| p.technical_detail.clone())
+            .expect("the rejection carries its wording");
+        live.app.update(Message::SaveAll);
+        let lines = last_save_report_lines(&live.app);
+        let label = live.app.t(Key::UnappliedLabel);
+        let ours: Vec<_> = lines.iter().filter(|l| l.starts_with(label)).collect();
+        assert_eq!(ours.len(), 1, "{locale:?}: one line per field: {lines:?}");
+        assert!(
+            ours[0].contains(live.app.t(Key::SettingsPort)),
+            "{locale:?}: named as the screen names it: {}",
+            ours[0]
+        );
+        assert!(
+            ours[0].contains(&rejection),
+            "{locale:?}: the reason is the rejection's own wording: {}",
+            ours[0]
+        );
+    }
+    // With none, the line is absent — not "none".
+    let mut live = settings_page();
+    live.app.update(Message::SettingsSetPort("7000".into()));
+    live.app.update(Message::SaveAll);
+    let label = live.app.t(Key::UnappliedLabel);
+    assert!(
+        last_save_report_lines(&live.app)
+            .iter()
+            .all(|l| !l.contains(label)),
+        "no unapplied field, no line"
+    );
+}
+
+// ── §7.3 / §7.4 The banner ───────────────────────────────────────────────
+
+#[test]
+fn the_banner_states_the_save_and_the_field_in_one_sentence_over_a_standing_rejection() {
+    let mut live = port_rejected();
+    assert!(banner_is(&live.app, "error"), "the rejection is up");
+    live.app.update(Message::SaveAll);
+    assert!(
+        banner_is(&live.app, "notice"),
+        "the save outcome took the rejection's place, so it is seen"
+    );
+    let a = &live.app;
+    let text = a.notice.clone().expect("a notice");
+    let expected = a
+        .t(Key::UnappliedBannerOne)
+        .replace("{field}", a.t(Key::SettingsPort))
+        .replace(
+            "{reason}",
+            a.last_problem
+                .as_ref()
+                .and_then(|p| p.technical_detail.as_deref())
+                .unwrap(),
+        );
+    assert_eq!(text, expected, "one sentence: the save, and the field");
+}
+
+#[test]
+fn the_rejection_returns_when_the_outcome_goes_and_is_then_dismissed_on_its_own() {
+    let mut live = port_rejected();
+    live.app.update(Message::SaveAll);
+    assert!(banner_is(&live.app, "notice"));
+    live.app.update(Message::DismissNotice);
+    assert!(
+        banner_is(&live.app, "error"),
+        "the field still does not hold a number, so the rejection is back"
+    );
+    live.app.update(Message::DismissProblem);
+    assert!(live.app.last_problem.is_none(), "now it is discarded");
+    assert!(
+        banner_is(&live.app, "undo"),
+        "what stands under it is the undo of typing 7000"
+    );
+}
+
+// ── §7.5 A standing undo banner is a different subject ───────────────────
+
+#[test]
+fn a_standing_undo_banner_is_not_replaced_by_the_outcome() {
+    // (a) Rejection standing over an undo entry: the outcome takes the
+    // rejection's place; the undo banner is where it was, behind both.
+    let mut live = port_rejected();
+    let depth = live.app.undo_stack().len();
+    assert!(depth > 0, "typing 7000 left an undo entry");
+    live.app.update(Message::SaveAll);
+    assert_eq!(
+        live.app.undo_stack().len(),
+        depth,
+        "the history is untouched"
+    );
+    assert!(!live.app.undo_banner_dismissed);
+    live.app.update(Message::DismissNotice);
+    live.app.update(Message::DismissProblem);
+    assert!(
+        banner_is(&live.app, "undo"),
+        "the undo banner kept its place under both"
+    );
+
+    // (b) No rejection standing, an undo banner is: the outcome does not
+    // outrank it, and is not parked behind it to appear on a later dismissal.
+    let mut live = port_rejected();
+    live.app.update(Message::DismissProblem);
+    assert!(banner_is(&live.app, "undo"));
+    live.app.update(Message::SaveAll);
+    assert!(banner_is(&live.app, "undo"), "the undo banner stands");
+    assert!(live.app.notice.is_none(), "nothing is queued behind it");
+    live.app.update(Message::DismissNotice);
+    assert!(banner_is(&live.app, "none"), "nothing is revealed by ✕");
+}
+
+// ── §7.6 One predicate, two consumers ────────────────────────────────────
+
+#[test]
+fn the_leave_prompt_and_the_report_read_one_list() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RespondSetStatus("abc".into()));
+    a.update(Message::RuleWeightChanged("x".into()));
+    a.update(Message::HeaderSetName {
+        index: 0,
+        value: "bad name".into(),
+    });
+    a.update(Message::SettingsSetPort("70000".into()));
+    let list = found(a);
+    let id = rule_id(a);
+    let fields: Vec<_> = list.iter().map(|u| u.field).collect();
+    assert_eq!(
+        fields.len(),
+        4,
+        "exactly the four, no group named where a field can be: {fields:?}"
+    );
+    for want in [
+        UnappliedField::Root(apimokka_model::WorkspaceRootKey::ListenerPort),
+        UnappliedField::Respond {
+            rule_id: id,
+            field: RespondField::Status,
+        },
+        UnappliedField::PerRule {
+            rule_id: id,
+            field: PerRuleNumber::Weight,
+        },
+        UnappliedField::Header {
+            rule_id: id,
+            index: 0,
+        },
+    ] {
+        assert!(fields.contains(&want), "{want:?} is in {fields:?}");
+    }
+    // The leave prompt asks whether this list is empty…
+    assert!(a.snapshot.as_ref().unwrap().has_pending_drafts());
+    assert!(a.requires_workspace_confirmation());
+    // …and the report names what is in it: the same list, in the same order.
+    a.update(Message::SaveAll);
+    assert_eq!(a.last_save_report.as_ref().unwrap().unapplied, list);
+    // Emptying it is what stops the prompt.
+    for message in [
+        Message::RespondSetStatus("201 Created".into()),
+        Message::RuleWeightChanged("3".into()),
+        Message::HeaderSetName {
+            index: 0,
+            value: "content-type".into(),
+        },
+        Message::SettingsSetPort("7000".into()),
+    ] {
+        a.update(message);
+    }
+    assert!(found(a).is_empty());
+    assert!(!a.snapshot.as_ref().unwrap().has_pending_drafts());
+}
+
+#[test]
+fn the_predicate_has_one_definition_and_no_operation_is_keyed_to_an_identity() {
+    let session = include_str!("workspace_session.rs");
+    let predicate = include_str!("workspace_session/unapplied.rs");
+    assert!(!session.contains("fn has_pending_drafts"));
+    assert!(!session.contains("fn rule_draft_is_pending"));
+    assert!(!session.contains("fn root_draft_is_pending"));
+    assert_eq!(predicate.matches("fn has_pending_drafts").count(), 1);
+    // D-51: the operation key is as wide as the mapping that commits it.
+    let app = include_str!("../app.rs");
+    let start = app.find("enum TransientOperation").expect("the enum");
+    let enum_text = &app[start..start + app[start..].find("\n}\n").unwrap()];
+    for name in ["UnappliedField", "RespondField", "Unapplied"] {
+        assert!(
+            !enum_text.contains(name),
+            "TransientOperation must not be keyed to {name}"
+        );
+    }
+}
+
+// ── Identity: as narrow as the field ─────────────────────────────────────
+
+fn draft_mut(a: &mut App) -> &mut crate::app::workspace_session::RuleEditorDraft {
+    let id = rule_id(a);
+    a.snapshot.as_mut().unwrap().ensure_rule_draft(id).unwrap()
+}
+
+#[test]
+fn a_shared_mapping_is_taken_apart_and_each_field_is_named_alone() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    let id = rule_id(a);
+
+    // The respond group commits as one, so one bad delay blocks the status.
+    // Each of the five is compared with its own stored value.
+    draft_mut(a).payload.respond.status = "404 Not Found".into();
+    let one = found(a);
+    assert_eq!(one.len(), 1, "status alone: {one:?}");
+    assert_eq!(
+        one[0].field,
+        UnappliedField::Respond {
+            rule_id: id,
+            field: RespondField::Status
+        }
+    );
+    assert_eq!(one[0].stored, StoredValue::Text("201 Created".into()));
+    assert_eq!(one[0].reason, None, "it maps; it only disagrees (D-51)");
+
+    draft_mut(a).response_delay = "12x".into();
+    let two = found(a);
+    let names: Vec<_> = two.iter().map(|u| u.field).collect();
+    assert_eq!(two.len(), 2, "status and delay, nothing else: {names:?}");
+    let delay = two
+        .iter()
+        .find(|u| {
+            matches!(
+                u.field,
+                UnappliedField::Respond {
+                    field: RespondField::Delay,
+                    ..
+                }
+            )
+        })
+        .expect("the delay");
+    assert_eq!(delay.stored, StoredValue::Text("120".into()));
+    assert!(delay.reason.as_deref().unwrap().contains("InvalidDelay"));
+
+    // The match group: method alone.
+    draft_mut(a).payload.respond.status = "201 Created".into();
+    draft_mut(a).response_delay = "120".into();
+    draft_mut(a).payload.method = "PATCH".into();
+    let method = found(a);
+    assert_eq!(method.len(), 1, "{method:?}");
+    assert_eq!(
+        method[0].field,
+        UnappliedField::RuleMatch {
+            rule_id: id,
+            field: RuleMatchDraftField::Method
+        }
+    );
+    assert!(matches!(method[0].stored, StoredValue::Text(_)));
+}
+
+#[test]
+fn many_fields_are_counted_in_the_banner_and_named_in_the_drawer() {
+    use crate::shell::bottom_drawer::last_save_report_lines;
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = editor_on_rule(2);
+        live.app.update(Message::ChangeLocale(locale));
+        draft_mut(&mut live.app).payload.respond.status = "404 Not Found".into();
+        draft_mut(&mut live.app).response_delay = "12x".into();
+        live.app.update(Message::SaveAll);
+        let a = &live.app;
+        assert_eq!(
+            a.notice.as_deref(),
+            Some(
+                a.t(Key::UnappliedBannerMany)
+                    .replace("{count}", "2")
+                    .as_str()
+            ),
+            "{locale:?}: a count, not a list"
+        );
+        let label = a.t(Key::UnappliedLabel);
+        let lines = last_save_report_lines(a);
+        assert_eq!(lines.iter().filter(|l| l.starts_with(label)).count(), 2);
+    }
+}
+
+// ── §4c The field says what is stored ────────────────────────────────────
+
+#[test]
+fn the_field_line_names_the_stored_value_and_leaves_when_the_field_agrees() {
+    let mut live = port_rejected();
+    let want = line(&live.app, Some("Port"), "7000");
+    assert!(live.shows(&want), "line under the field: {want}");
+    live.app.update(Message::SettingsSetPort("7001".into()));
+    assert!(!live.shows(&want), "stale line gone");
+    assert!(
+        !live.shows(&line(&live.app, Some("Port"), "7001")),
+        "and none while the field agrees"
+    );
+}
+
+/// 5a's walk, as written: dismiss every banner twice, change screen, reselect;
+/// the line is still there and still names the stored value. Each step prints
+/// what it saw, so the walk can be read in full with `--nocapture`.
+#[test]
+fn the_field_line_survives_two_dismissals_a_screen_change_and_a_reselection() {
+    fn still(live: &mut Live, want: &str, step: &str) {
+        assert!(live.shows(want), "{step}: the line is gone");
+        println!("5a walk — {step}: drawn: {want:?}");
+    }
+    fn dismiss_everything_twice(live: &mut Live, want: &str) {
+        for round in 1..=2 {
+            let mut pressed = 0;
+            while live.banner_up() {
+                live.press_banner_x();
+                pressed += 1;
+            }
+            still(
+                live,
+                want,
+                &format!("every banner dismissed, round {round} ({pressed} ✕)"),
+            );
+        }
+    }
+
+    // The Settings port.
+    let mut live = port_rejected();
+    let want = line(&live.app, Some("Port"), "7000");
+    still(&mut live, &want, "port 70000 typed, rejection up");
+    live.app.update(Message::SaveAll);
+    still(&mut live, &want, "saved, the outcome up");
+    dismiss_everything_twice(&mut live, &want);
+    live.app.update(Message::SwitchTab(WorkspaceTab::Routes));
+    live.app.update(Message::SwitchTab(WorkspaceTab::Settings));
+    still(&mut live, &want, "left Settings and came back");
+
+    // A rule field: reselection.
+    let mut live = editor_on_rule(2);
+    live.app.update(Message::RespondSetStatus("abc".into()));
+    let want = line(&live.app, Some("Status"), "201 Created");
+    still(&mut live, &want, "status abc typed, rejection up");
+    live.app.update(Message::SaveAll);
+    still(&mut live, &want, "saved, the outcome up");
+    dismiss_everything_twice(&mut live, &want);
+    let id = rule_id(&live.app);
+    let other = live.app.snapshot.as_ref().unwrap().rule_sets[0].rules[0].id;
+    live.app.update(Message::SelectRule(other));
+    assert!(!live.shows(&want), "another rule is not this rule's field");
+    live.app.update(Message::SelectRule(id));
+    still(
+        &mut live,
+        &want,
+        "another rule selected and this one reselected",
+    );
+    live.app.update(Message::SwitchTab(WorkspaceTab::Settings));
+    live.app.update(Message::SwitchTab(WorkspaceTab::Routes));
+    still(&mut live, &want, "left Routes and came back");
+}
+
+// ── §5b Typing into a field that carries its line, on `Live` ─────────────
+
+type LineCase = (&'static str, fn() -> Live, &'static str, [char; 2]);
+
+/// One field per place the line is drawn. The first character is refused and
+/// raises the line (and the banner); the second is typed while it is there.
+const LINE_CASES: &[LineCase] = &[
+    (
+        "respond status",
+        || editor_on_rule(2),
+        "201 Created",
+        ['x', 'y'],
+    ),
+    ("respond delay", || editor_on_rule(2), "120", ['x', 'y']),
+    ("per-rule weight", || editor_on_rule(2), "3", ['x', 'y']),
+    (
+        "header name",
+        || editor_on_rule(2),
+        "content-type",
+        ['(', ')'],
+    ),
+    ("settings port", settings_page, "3000", ['x', 'y']),
+];
+
+/// Whether the one unapplied field's line is drawn, as its own sentence.
+fn line_drawn(live: &mut Live) -> bool {
+    let list = found(&live.app);
+    if list.len() != 1 {
+        return false;
+    }
+    let sentence = live.app.unapplied_field_line(&list[0]);
+    live.texts().iter().any(|(t, _)| t.ends_with(&sentence))
+}
+
+#[test]
+fn typing_into_a_field_with_its_line_present_loses_no_character() {
+    let mut failures = Vec::new();
+    for &(class, build, original, [first, second]) in LINE_CASES {
+        let mut live = build();
+        live.focus_start_of(original);
+        live.type_char(first);
+        if !line_drawn(&mut live) {
+            failures.push(format!("{class}: no line after the first character"));
+        }
+        live.type_char(second);
+        let want = format!("{first}{second}{original}");
+        let values: Vec<_> = live.probe().0.iter().map(|i| i.value.clone()).collect();
+        if !values.contains(&want) {
+            failures.push(format!("{class}: expected {want:?}; inputs: {values:?}"));
+        }
+        if !line_drawn(&mut live) {
+            failures.push(format!("{class}: the line is gone after the second"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
