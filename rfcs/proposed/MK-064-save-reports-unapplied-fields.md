@@ -77,7 +77,7 @@ fail to.
 
 ## 4. Where the user learns it
 
-### 4a. The drawer — the record
+### 4a. The drawer — the detail
 
 `last_save_report_lines` gains one labelled line in the shape of the lines
 already there:
@@ -91,7 +91,7 @@ and the reason as the rejection already words it. When there are none, the
 line is **absent**, not *"none"* — the drawer's `SaveNone` is for an empty list
 that was asked for, and this list is not asked for.
 
-### 4b. The banner — the part that decides whether reporting works
+### 4b. The banner — the announcement
 
 A drawer the user does not open reports nothing. So the save's outcome must
 reach the banner, and today it cannot: the rejection outranks it.
@@ -127,7 +127,63 @@ hold a number — so it returns. A dismissal of the save outcome is not a
 dismissal of the rejection: they are one statement on screen and two facts
 underneath, and only the newer one was dismissed.
 
-### 4c. What is *not* changed
+### 4c. The field says so itself — the part that makes the announcement safe to miss
+
+**Revision, 2026-12-05, on the owner's question: is a report safe enough if the
+user misses it?** As §4a and §4b stood, no. The path to silence is short and a
+user walks it reflexively:
+
+- the merged statement appears in the **error** banner, whose ✕ sends
+  `DismissProblem` → `clear_transient_problem()`, which **discards** the
+  problem rather than hiding it. **One click and both the save report and the
+  rejection are gone for good**;
+- or it appears in the **notice**, whose ✕ clears it, the rejection returns
+  because it is still true, and a second ✕ discards that. **Two clicks.**
+
+And underneath either path lies the asymmetry that makes this worse than an
+ordinary missed message: **the announcement is transient and the misstatement
+is permanent.** The field goes on showing `70000` for the rest of the session.
+Every later glance at that screen asserts a port the file does not hold, with
+nothing to contradict it.
+
+**The taxonomy we already have decides this.** Task 047 settled that a banner
+carries *transient statements*, and that a thing **still true** keeps its place
+because it describes something still the case. An unapplied field is a thing
+still true. **So it does not belong in a dismissible banner at all** — the
+banner is the announcement; the field is the record.
+
+**Requirement.** A field whose draft does not map carries its own standing
+line, derived from §3's predicate, **not dismissible**, text and not colour
+alone (D-36):
+
+```
+Not applied. The saved value is 7000.
+```
+
+**It names the stored value.** That is the fact the user actually needs and the
+one thing nothing in this application shows today: once a field diverges from
+the store, the store becomes invisible. *"Rejected"* tells the user their
+typing was refused; *"the saved value is 7000"* tells them what is true.
+
+**The precedent is in the tree**, and it is the right shape already:
+`screens/routes/rule_editor.rs:709` draws an inline warning under a body path
+that starts with `$.` — per field, derived from state, persistent while true,
+appended with `.extend(Option)`. Two constraints come with it:
+
+- **Append below the field, never insert above it.** A conditional child above
+  a focused `text_input` rebuilds it and the next keystroke is lost — D-37 and
+  D-40, paid for twice. Appending leaves the earlier children's indices alone;
+  `.extend(Option)` is also the treatment task 047 blessed, since it adds no
+  child at all when there is nothing to say.
+- **Use a theme token.** The existing warning hard-codes
+  `Color::from_rgb(0.85, 0.45, 0.0)`. Do not copy that.
+
+With the standing line present, the banner may be missed, dismissed, or
+outranked and the user still cannot look at the field without being told. That
+is what makes *report* sound rather than hopeful — and it is why this section,
+not §4b, is the one that answers the owner's question.
+
+### 4d. What is *not* changed
 
 - **The unsaved count.** The canonical was written faithfully, so the count
   drops, and that is correct. The disagreement is between the draft and the
@@ -148,6 +204,7 @@ compose:
 | Banner, one field | Saved. The listener port was not applied — the field does not hold a number. | 保存しました。リスナーポートは適用されていません — 数値ではありません。 |
 | Banner, more than one | Saved. 2 fields were not applied. | 保存しました。2 件のフィールドが適用されていません。 |
 | Drawer label | Not applied | 未適用 |
+| The field's standing line (§4c) | Not applied. The saved value is 7000. | 未適用。保存されている値は 7000 です。 |
 
 The reason clause is **the rejection's own wording**, not a second phrasing of
 it, so the user reads the same sentence they already saw. MK-036 binds: every
@@ -163,6 +220,10 @@ locale moves together, and the field names are the nouns the screen uses.
   navigate. *Less is more*; if the sessions show the name is not enough, it
   becomes its own item.
 - **Multi-level undo**, still deferred beyond this roadmap.
+- **A validation-display redesign.** §4c adds one line to the fields that can
+  diverge, in the shape already drawn at `rule_editor.rs:709`. It does not
+  unify the strip, the banner and the inline hints — MK-039 and MK-028 own
+  those, and that is a larger question than this one.
 
 ## 7. Acceptance criteria
 
@@ -176,6 +237,11 @@ locale moves together, and the field names are the nouns the screen uses.
    still true.
 5. A standing **undo** banner is **not** replaced by a save outcome — different
    subjects.
+5a. **The standing line is on the field and cannot be dismissed**, names the
+   stored value, and survives dismissing every banner twice, a screen change
+   and a reselection — proved by a case that walks exactly that path.
+5b. **It is appended below the field**, and typing into that field with the
+   line present loses no character — the D-37 case, re-run here.
 6. The leave prompt and the save report read the **same** list, and the
    predicate has exactly one definition.
 7. Every case fails on the tree before its fix. Headless throughout; no
@@ -188,3 +254,8 @@ locale moves together, and the field names are the nouns the screen uses.
    unapplied, with the names in the drawer, or should the banner name them? The
    recommendation is the count: naming three fields in a banner makes a
    paragraph of a strip.
+3. **Nothing further is asked about safety.** §4c answers the owner's question
+   of 2026-12-05 by moving the lasting half of the report off the banner and
+   onto the field. If that is not the answer wanted, the alternative is to
+   refuse the save after all, which §6 records as decided against — so this is
+   the point to say so.
