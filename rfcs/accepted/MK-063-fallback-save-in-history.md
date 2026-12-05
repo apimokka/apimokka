@@ -132,13 +132,39 @@ effect on the next request."* is where the user learns what a save did; with
 this RFC it is also where they learn a way back exists for one step. The
 wording is the owner's call; the requirement is that the two statements agree.
 
-## Revert and Undo are disjoint, and must look it
+## Revert and Undo are disjoint in meaning, not in availability
 
 MK-038's **Revert** discards a draft (`draft ← saved`, confirmed, destructive).
-This RFC's **Undo** reverses a commit. They never apply to the same state: a
-file with a draft to discard is Dirty, a just-saved file is Clean. After this
-RFC, a Clean file offers Undo through the banner and Revert stays disabled —
-which is correct, and is the first time that greyed control has told the truth.
+This RFC's **Undo** reverses a commit. After this RFC, a Clean file offers Undo
+through the banner and Revert stays disabled — which is correct, and is the
+first time that greyed control has told the truth.
+
+**Amended 2026-12-05, task 053 — this section said they *never apply to the
+same state*, and that was reasoned from a false premise.** The premise was *a
+file with a draft to discard is Dirty, a just-saved file is Clean*; it ignores
+that **a Clean file can be typed into while its save entry is still on the
+stack.** The dev team measured it: save, then type, and Revert is live while
+the banner still offers Undo.
+
+**Decided: the behaviour stands, and this criterion changes.** Both may be
+live, and that is correct, because:
+
+1. **Dismissing the banner on the first keystroke would remove the recovery
+   path exactly when it is most wanted.** Task 044's unprimed subject typed,
+   saved, and then wanted back; a user who types after saving is the likeliest
+   person in the application to need that Undo.
+2. **The two are different actions and both honest.** Revert discards the
+   typing; Undo reverses the commit and **keeps** it. Simultaneous
+   availability is therefore not ambiguity.
+3. Their statements have **different subjects** — the banner names the last
+   committed action, the footer names the file's current state — so
+   [MK-064](./MK-064-save-reports-unapplied-fields.md) §4b's *one statement
+   per subject* is satisfied.
+
+A fourth reason was considered and **dropped as wrong**: that dismissing the
+banner on a keystroke would eat it, D-37's class. It would not —
+`shell/view.rs` keeps the banner's place permanent, filling the slot with
+`Space::new()`, which is D-37's own fix.
 
 This is also the answer to the honest-minimum fallback recorded in MK-038: it
 is no longer needed, because the thing it was going to apologise for exists.
@@ -181,7 +207,10 @@ instead of rediscovering it.
 - Redo re-commits the content the entry recorded, not the current draft.
 - The banner names the save, and for a multi-file save does not imply the
   workspace save is included.
-- Revert and Undo are never both live for the same file.
+- **Amended 2026-12-05:** Revert and Undo are disjoint **in meaning**. Both
+  may be live for one file — a file saved and then typed into — and that is
+  correct; see the section above for why the original *never both live* was
+  derived from a false premise.
 - The footer sentence and the banner agree about what a save did.
 - Every new i18n key exists in every locale; `banner_key` keeps its exhaustive
   match with no wildcard arm (task 046).
