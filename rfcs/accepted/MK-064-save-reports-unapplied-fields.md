@@ -1,11 +1,11 @@
 # RFC MK-064 — Save reports the fields it did not apply
 
-**Status.** Proposed
+**Status.** Accepted (authorized 2026-12-05)
 **Tracks.** What Save does, and says, when a field's draft does not parse.
 **Touches.** `app/global_save.rs`, `app/workspace_session.rs`,
 `shell/bottom_drawer.rs`, the banner in `shell/view.rs`, `crates/i18n`.
 **Follows.** MK-039 (the feedback banner), MK-045 (its priority order),
-[MK-063](../accepted/MK-063-fallback-save-in-history.md) (the fallback save as
+[MK-063](./MK-063-fallback-save-in-history.md) (the fallback save as
 a history entry). **Answers** the owner's decision of 2026-12-05 on **D-50**:
 *report, do not refuse.* **Absorbs the remaining half of D-44.**
 
@@ -256,6 +256,25 @@ locale moves together, and the field names are the nouns the screen uses.
    paragraph of a strip.
 3. **Nothing further is asked about safety.** §4c answers the owner's question
    of 2026-12-05 by moving the lasting half of the report off the banner and
-   onto the field. If that is not the answer wanted, the alternative is to
-   refuse the save after all, which §6 records as decided against — so this is
-   the point to say so.
+   onto the field.
+
+## 9. Acceptance — 2026-12-05
+
+**Accepted by the project owner on 2026-12-05**, with §4c's revision in it, on
+the same day the *report, not refuse* decision was made and the safety question
+asked.
+
+**The two questions in §8 are accepted as tabled.** The wording in §5 — three
+sentences, both locales — and the plural banner carrying a **count** rather
+than a list stand as proposed. **They come back with the implementation**, not
+before it: §5's reason clause is the rejection's own wording, so it cannot be
+settled until the implementation shows which rejection each field raises, and
+MK-036 binds every locale to move together when it is. If a sentence reads
+wrongly on screen, it is changed then, as content, not re-opened as design.
+
+**What acceptance does not authorize.** This RFC is scheduled **after M6**:
+D-50 is S2 and M6's gate is no unresolved S1. The implementation is authorized
+in order, not in position — and it has one dependency that is not a schedule
+item but a fact: **§3's single predicate must be the one the leave prompt uses.**
+If an implementation grows a second definition of *"this field does not map"*,
+it has failed §7.6 whatever else it passes.

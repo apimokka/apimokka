@@ -13,7 +13,6 @@ record. The lifecycle policy is the MK-000 entry below.
 |---|---|---|
 | [MK-024](./proposed/MK-024-responsive-behaviour.md) | Responsive and window behaviour | Returned from `done/` 2026-08-12 — never implemented; blocked on a snora design-path gap (see its 2026-08-15 correction) |
 | [MK-033](./proposed/MK-033-command-palette.md) | Command palette | Returned from `done/` 2026-08-15. Keyboard requirements built by M9/M10; **context-aware disabled commands remain unimplemented**, so it stays here |
-| [MK-064](./proposed/MK-064-save-reports-unapplied-fields.md) | Save reports the fields it did not apply | Proposed 2026-12-05 — the owner decided *report, not refuse* on D-50 the same day; this is the design that decision needs, and it absorbs the remaining half of D-44 |
 
 ---
 
@@ -31,6 +30,7 @@ in `proposed/` saying the opposite.
 |---|---|---|
 | [MK-056](./accepted/MK-056-ux-acceptance-protocol.md) | UX and accessibility acceptance protocol | Stabilization roadmap M6 — design accepted and implementation authorized 2026-08-02 |
 | [MK-063](./accepted/MK-063-fallback-save-in-history.md) | The fallback save joins the history | After M6 — the owner decided 2026-12-04 that a fallback save gets a history entry, and accepted this design the same day; full undo stacks stay deferred |
+| [MK-064](./accepted/MK-064-save-reports-unapplied-fields.md) | Save reports the fields it did not apply | After M6 — the owner decided *report, not refuse* on D-50 on 2026-12-05, asked the same day whether the user could miss the report, and accepted the design once the lasting half of it moved off the banner and onto the field; absorbs the remaining half of D-44 |
 
 ---
 
