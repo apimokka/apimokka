@@ -1247,3 +1247,6 @@ fn undo_and_redo_render_the_restored_number() {
     live.app.update(Message::Redo);
     assert_eq!(field(&mut live, index), "7");
 }
+
+#[path = "headless_derived.rs"]
+mod derived;

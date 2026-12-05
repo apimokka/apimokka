@@ -137,7 +137,7 @@ fn absent_delay_remains_absent_when_an_unrelated_response_field_changes() {
 }
 
 #[test]
-fn semantic_noop_projects_the_accepted_root_value_without_history_or_dirty_change() {
+fn semantic_noop_keeps_the_typed_text_without_history_or_dirty_change() {
     let mut app = expert();
     let history = app.undo_stack().len();
     let dirty = app.dirty_count;

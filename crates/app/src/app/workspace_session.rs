@@ -109,10 +109,10 @@ impl RuleEditorDraft {
     }
 
     fn holds_unparsed_per_rule_text(&self) -> bool {
-        let unparsed_weight = self.weight_text.as_deref();
-        let unparsed_priority = self.priority_text.as_deref();
-        unparsed_weight.is_some_and(|text| parse_per_rule::<u32>(text).is_err())
-            || unparsed_priority.is_some_and(|text| parse_per_rule::<i32>(text).is_err())
+        let typed_weight = self.weight_text.as_deref();
+        let typed_priority = self.priority_text.as_deref();
+        typed_weight.is_some_and(|text| parse_per_rule::<u32>(text).is_err())
+            || typed_priority.is_some_and(|text| parse_per_rule::<i32>(text).is_err())
     }
 
     pub fn push_header(&mut self, key: SemanticCreationKey) {
