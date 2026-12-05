@@ -1248,5 +1248,283 @@ fn undo_and_redo_render_the_restored_number() {
     assert_eq!(field(&mut live, index), "7");
 }
 
+// ── Task 052: an operation is as wide as the mapping that commits it (D-51) ──
+
+/// What the selected rule's draft shows for the respond group, as
+/// (status, delay, text, file path), beside what the workspace stores.
+fn respond_draft_and_stored(a: &App) -> ([String; 4], [String; 4]) {
+    let id = a.selection.rule.unwrap();
+    let session = a.snapshot.as_ref().unwrap();
+    let stored = session.latest().rule(id).unwrap().respond().clone();
+    let stored = [
+        stored.status().unwrap_or_default().to_owned(),
+        stored
+            .delay_milliseconds()
+            .map_or_else(String::new, |ms| ms.to_string()),
+        stored.text().unwrap_or_default().to_owned(),
+        stored
+            .file_path()
+            .map_or_else(String::new, |path| path.as_str().to_owned()),
+    ];
+    let shown = match session.rule_draft(id) {
+        Some(draft) => [
+            draft.payload.respond.status.clone(),
+            draft.response_delay.clone(),
+            draft.payload.respond.text.clone(),
+            draft.payload.respond.file_path.clone(),
+        ],
+        None => stored.clone(),
+    };
+    (shown, stored)
+}
+
+/// The same for the match group: (URL path, operator, method).
+fn match_draft_and_stored(a: &App) -> ([String; 3], [String; 3]) {
+    let id = a.selection.rule.unwrap();
+    let session = a.snapshot.as_ref().unwrap();
+    let stored = session.latest().rule(id).unwrap().rule_match().clone();
+    let stored = [
+        stored.url_path().unwrap_or_default().to_owned(),
+        format!("{:?}", stored.url_path_op()),
+        stored.method().unwrap_or_default().to_owned(),
+    ];
+    let shown = match session.rule_draft(id) {
+        Some(draft) => [
+            draft.payload.url_path.clone(),
+            format!("{:?}", draft.payload.url_path_op),
+            draft.payload.method.clone(),
+        ],
+        None => stored.clone(),
+    };
+    (shown, stored)
+}
+
+fn nothing_pending(a: &App) -> bool {
+    !a.snapshot.as_ref().unwrap().has_pending_drafts()
+}
+
+#[test]
+fn a_respond_group_commit_clears_a_rejection_keyed_to_another_of_its_fields() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RespondSetDelay("12x".into()));
+    assert!(problem(a).is_some(), "the delay does not parse");
+    a.update(Message::RespondSetStatus("404".into()));
+    assert!(problem(a).is_some(), "the delay still does not parse");
+    a.update(Message::RespondSetDelay("12".into()));
+    assert_eq!(
+        problem(a),
+        None,
+        "the group committed, so nothing is rejected"
+    );
+    assert!(nothing_pending(a));
+    let (shown, stored) = respond_draft_and_stored(a);
+    assert_eq!(shown, stored);
+    assert_eq!((stored[0].as_str(), stored[1].as_str()), ("404", "12"));
+}
+
+#[test]
+fn undoing_a_respond_group_commit_restores_every_field_of_the_group() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    let (_, before) = respond_draft_and_stored(a);
+    a.update(Message::RespondSetDelay("12x".into()));
+    a.update(Message::RespondSetStatus("404".into()));
+    a.update(Message::RespondSetDelay("12".into()));
+    a.update(Message::Undo);
+    let (shown, stored) = respond_draft_and_stored(a);
+    assert_eq!(stored, before, "one undo restores the whole group");
+    assert_eq!(shown, stored, "and every field of the group shows it");
+    assert_eq!(problem(a), None);
+    assert!(nothing_pending(a));
+    a.update(Message::Redo);
+    let (shown, stored) = respond_draft_and_stored(a);
+    assert_eq!(shown, stored);
+    assert_eq!((stored[0].as_str(), stored[1].as_str()), ("404", "12"));
+}
+
+#[test]
+fn a_match_group_commit_clears_a_rejection_keyed_to_another_of_its_fields() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RuleSetMethod("PATCH".into()));
+    assert!(problem(a).is_some(), "PATCH is not a method the rule takes");
+    a.update(Message::RuleSetUrlPath("/y".into()));
+    assert!(problem(a).is_some(), "the method still does not map");
+    a.update(Message::RuleSetMethod("GET".into()));
+    assert_eq!(
+        problem(a),
+        None,
+        "the group committed, so nothing is rejected"
+    );
+    assert!(nothing_pending(a));
+    let (shown, stored) = match_draft_and_stored(a);
+    assert_eq!(shown, stored);
+    assert_eq!((stored[0].as_str(), stored[2].as_str()), ("/y", "GET"));
+}
+
+#[test]
+fn undoing_a_match_group_commit_restores_every_field_of_the_group() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    let (_, before) = match_draft_and_stored(a);
+    a.update(Message::RuleSetMethod("PATCH".into()));
+    a.update(Message::RuleSetUrlPath("/y".into()));
+    a.update(Message::RuleSetMethod("GET".into()));
+    a.update(Message::Undo);
+    let (shown, stored) = match_draft_and_stored(a);
+    assert_eq!(stored, before, "one undo restores the whole group");
+    assert_eq!(shown, stored, "and every field of the group shows it");
+    assert_eq!(problem(a), None);
+    assert!(nothing_pending(a));
+    a.update(Message::Redo);
+    let (shown, stored) = match_draft_and_stored(a);
+    assert_eq!(shown, stored);
+    assert_eq!((stored[0].as_str(), stored[2].as_str()), ("/y", "GET"));
+}
+
+/// The clear is the group's and no wider: the same rule's other group, another
+/// rule, and the Settings screen each keep a rejection that is theirs.
+#[test]
+fn a_group_commit_clears_its_own_rejection_and_no_other() {
+    // Another group of the same rule.
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RespondSetDelay("12x".into()));
+    let title = problem(a).map(str::to_owned);
+    assert!(title.is_some());
+    a.update(Message::RuleSetUrlPath("/z".into()));
+    assert_eq!(
+        problem(a).map(str::to_owned),
+        title,
+        "the match commit left the respond rejection"
+    );
+    a.update(Message::Undo);
+    assert_eq!(
+        problem(a).map(str::to_owned),
+        title,
+        "and so did undoing it"
+    );
+
+    // The same group of another rule.
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RespondSetDelay("12x".into()));
+    let title = problem(a).map(str::to_owned);
+    let other = a.snapshot.as_ref().unwrap().rule_sets[0].rules[1].id;
+    a.update(Message::SelectRule(other));
+    a.update(Message::RespondSetStatus("418".into()));
+    assert_eq!(
+        problem(a).map(str::to_owned),
+        title,
+        "another rule's commit left it"
+    );
+    a.update(Message::Undo);
+    assert_eq!(problem(a).map(str::to_owned), title, "and so did its undo");
+
+    // Another domain: a Settings rejection survives a respond commit.
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::SettingsSetPort("70000x".into()));
+    let title = problem(a).map(str::to_owned);
+    assert!(title.is_some());
+    a.update(Message::RespondSetStatus("418".into()));
+    a.update(Message::RuleSetUrlPath("/z".into()));
+    assert_eq!(problem(a).map(str::to_owned), title);
+    a.update(Message::Undo);
+    a.update(Message::Undo);
+    assert_eq!(problem(a).map(str::to_owned), title);
+}
+
+/// §5 of task 052: the operations that were already as wide as their mapping.
+/// Each is probed both ways. A rejection keyed to unit A survives a commit in
+/// unit B, and is cleared by the commit that makes A map: so the key is neither
+/// wider nor narrower than what `map_*` reads.
+#[test]
+fn the_other_operations_are_as_wide_as_their_mappings() {
+    let title = |a: &App| problem(a).map(str::to_owned);
+
+    // Header: `map_header_condition` reads one condition (name, op, value).
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::HeaderAdd);
+    a.update(Message::HeaderSetName {
+        index: 1,
+        value: "x-two".into(),
+    });
+    a.update(Message::HeaderSetValue {
+        index: 1,
+        value: "v".into(),
+    });
+    assert_eq!(title(a), None, "setup: both headers map");
+    a.update(Message::HeaderSetName {
+        index: 0,
+        value: "bad name".into(),
+    });
+    let rejected = title(a);
+    assert!(rejected.is_some(), "a space is not a header name");
+    a.update(Message::HeaderSetValue {
+        index: 1,
+        value: "w".into(),
+    });
+    assert_eq!(title(a), rejected, "header 1 committed; header 0 stands");
+    a.update(Message::HeaderSetValue {
+        index: 0,
+        value: "other".into(),
+    });
+    assert_eq!(title(a), rejected, "its own value does not fix its name");
+    a.update(Message::HeaderSetName {
+        index: 0,
+        value: "x-one".into(),
+    });
+    assert_eq!(title(a), None, "its own commit clears it");
+
+    // Body: `map_body_condition` reads one condition (path, op, value).
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::BodySetPath {
+        index: 0,
+        value: "".into(),
+    });
+    let rejected = title(a);
+    assert!(rejected.is_some(), "an empty path is not a path");
+    a.update(Message::BodySetValue {
+        index: 1,
+        value: "7".into(),
+    });
+    assert_eq!(title(a), rejected, "body 1 committed; body 0 stands");
+    a.update(Message::BodySetPath {
+        index: 0,
+        value: "action".into(),
+    });
+    assert_eq!(title(a), None);
+
+    // Root: `map_root_setting` reads one key.
+    let mut live = settings_page();
+    let a = &mut live.app;
+    a.update(Message::SettingsSetPort("70000".into()));
+    let rejected = title(a);
+    assert!(rejected.is_some());
+    a.update(Message::SettingsSetHost("127.0.0.2".into()));
+    assert_eq!(title(a), rejected, "the host committed; the port stands");
+    a.update(Message::SettingsSetPort("8081".into()));
+    assert_eq!(title(a), None);
+
+    // Per rule: weight and priority are parsed alone.
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RuleSetWeight("x".into()));
+    let rejected = title(a);
+    assert!(rejected.is_some());
+    a.update(Message::RuleSetPriority("4".into()));
+    assert_eq!(
+        title(a),
+        rejected,
+        "the priority committed; the weight stands"
+    );
+    a.update(Message::RuleSetWeight("5".into()));
+    assert_eq!(title(a), None);
+}
+
 #[path = "headless_derived.rs"]
 mod derived;

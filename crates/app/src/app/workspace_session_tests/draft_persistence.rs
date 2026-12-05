@@ -167,7 +167,7 @@ fn semantic_noop_keeps_the_typed_text_without_history_or_dirty_change() {
 }
 
 #[test]
-fn undo_and_redo_preserve_unrelated_invalid_rule_and_root_drafts() {
+fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
     let mut app = expert();
     let rule_id = app.selection.rule.unwrap();
     app.update(Message::RuleSetMethod("PATCH".into()));
@@ -176,6 +176,19 @@ fn undo_and_redo_preserve_unrelated_invalid_rule_and_root_drafts() {
     app.update(Message::RespondSetDelay("-1".into()));
 
     app.update(Message::Undo);
+    // D-51: the undo restored the respond group whole, and the rejected delay
+    // text was part of that group, so it goes with it. The match group and
+    // the root setting are other operations and keep theirs.
+    let stored_delay = app
+        .snapshot
+        .as_ref()
+        .unwrap()
+        .latest()
+        .rule(rule_id)
+        .unwrap()
+        .respond()
+        .delay_milliseconds()
+        .map_or_else(String::new, |ms| ms.to_string());
     assert_eq!(
         app.snapshot
             .as_ref()
@@ -197,7 +210,7 @@ fn undo_and_redo_preserve_unrelated_invalid_rule_and_root_drafts() {
             .rule_draft(rule_id)
             .unwrap()
             .response_delay,
-        "-1"
+        stored_delay
     );
 
     app.update(Message::Redo);
@@ -222,7 +235,7 @@ fn undo_and_redo_preserve_unrelated_invalid_rule_and_root_drafts() {
             .rule_draft(rule_id)
             .unwrap()
             .response_delay,
-        "-1"
+        stored_delay
     );
 
     let mut rule_app = expert();
@@ -230,17 +243,28 @@ fn undo_and_redo_preserve_unrelated_invalid_rule_and_root_drafts() {
     rule_app.update(Message::RuleSetUrlPath("/field-scoped".into()));
     rule_app.update(Message::RuleSetMethod("PATCH".into()));
     rule_app.update(Message::Undo);
-    assert_eq!(
-        rule_app
-            .snapshot
-            .as_ref()
-            .unwrap()
-            .rule_draft(rule_id)
-            .unwrap()
-            .payload
-            .method,
-        "PATCH"
-    );
+    // D-51: URL path and method are one group, so undoing the path restores
+    // the method text too, and the rejection about it goes.
+    let draft = rule_app
+        .snapshot
+        .as_ref()
+        .unwrap()
+        .rule_draft(rule_id)
+        .unwrap()
+        .payload
+        .clone();
+    let stored = rule_app
+        .snapshot
+        .as_ref()
+        .unwrap()
+        .latest()
+        .rule(rule_id)
+        .unwrap()
+        .rule_match()
+        .clone();
+    assert_eq!(draft.method, stored.method().unwrap_or_default());
+    assert_ne!(draft.method, "PATCH");
+    assert!(rule_app.last_problem.is_none());
 }
 
 #[test]

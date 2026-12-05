@@ -9,6 +9,18 @@
 //! `headless_typing.rs`, and those stay. A green run here does **not** say
 //! that what is typed is what is stored.
 //!
+//! The screen half divides again, three ways:
+//! - this matrix guards the *mechanism*: a rewrite of what was typed, whatever
+//!   its cause;
+//! - its caret edit guards *caret stability*. It does **not** cover D-49 on
+//!   these fixtures: deleting the first digit of `120` or `3000` leaves
+//!   nothing for a re-render to shorten. The leading zero is what sees D-49;
+//! - the hand-written cases guard D-49's exact shape (`100`, `1000`, `105`,
+//!   `8080`) and the store.
+//!
+//! The fixtures are not changed to make a shape go red: they are what a
+//! session participant and every capture frame show.
+//!
 //! | Shape | Strokes | First seen in |
 //! |---|---|---|
 //! | two characters | Home, `1`, `2` | D-37, D-40 |
@@ -40,6 +52,40 @@ const LOWER_CASED: &[(&str, &str)] = &[(
     "editor-header-name-0",
     "header names are case-insensitive; not a defect (task 047)",
 )];
+
+/// Every input id the surfaces below show, exactly. A new `text_input` has to
+/// be added here, and one that has gone fails. It cannot see a new *surface*,
+/// or a row no fixture shows: those are the list in `surfaces()`.
+const RECORDED_IDS: &[&str] = &[
+    "editor-body-path-0",
+    "editor-body-path-1",
+    "editor-body-value-0",
+    "editor-body-value-1",
+    "editor-header-name-0",
+    "editor-header-value-0",
+    "editor-per-rule-field",
+    "editor-respond-body",
+    "editor-respond-delay",
+    "editor-respond-status",
+    "editor-url-path",
+    "mk023-dashboard-search",
+    "mk023-fallback-status",
+    "mk023-path-assistant-json",
+    "mk023-settings-host",
+    "mk023-settings-log-file",
+    "mk023-settings-port",
+    "mk023-settings-queue-size",
+    "mk023-test-rule-body",
+    "mk023-test-rule-headers",
+    "mk023-test-rule-path",
+    "mk023-trace-filter",
+    "mk023-wizard-folder",
+    "mk023-wizard-host",
+    "mk023-wizard-name",
+    "mk023-wizard-port",
+    "mk023-wizard-queue-size",
+    "mk033-palette-search",
+];
 
 /// Fields that take no typing at all.
 const UNTYPABLE: &[(&str, &str)] = &[
@@ -553,12 +599,25 @@ fn a_leading_zero() {
 #[test]
 fn the_lists_are_exact_and_the_matrix_is_not_empty() {
     let matrix = matrix();
-    assert!(
-        matrix.fields.len() >= 90,
-        "only {} inputs found",
-        matrix.fields.len()
-    );
     let mut failures = Vec::new();
+    let found: std::collections::BTreeSet<String> = matrix
+        .fields
+        .iter()
+        .map(|f| match &f.id {
+            Some(id) => format!("{id:?}"),
+            None => format!("(no id) {}", name(matrix, f)),
+        })
+        .collect();
+    let recorded: std::collections::BTreeSet<String> = RECORDED_IDS
+        .iter()
+        .map(|id| format!("{:?}", Id::from(String::from(*id))))
+        .collect();
+    for id in found.difference(&recorded) {
+        failures.push(format!("{id} is on a surface and not in RECORDED_IDS"));
+    }
+    for id in recorded.difference(&found) {
+        failures.push(format!("{id} is in RECORDED_IDS and on no surface"));
+    }
     // A listed field must still do what its entry says, on the first surface
     // that has it, when `X` is typed at its end.
     let mut check = |list: &[(&str, &str)], suffix: &str| {

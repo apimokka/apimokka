@@ -248,15 +248,6 @@ pub enum RuleMatchDraftField {
     Method,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RespondDraftField {
-    Mode,
-    Text,
-    FilePath,
-    Status,
-    Delay,
-}
-
 /// A reversible operation. Pushed to undo_stack before each edit; applied
 /// in reverse on undo; pushed to redo_stack so redo re-applies it.
 #[derive(Debug, Clone)]
@@ -275,7 +266,6 @@ pub enum HistoryEntry {
     },
     Respond {
         rule_id: NodeId,
-        field: RespondDraftField,
         before: apimokka_model::RespondDefinition,
         after: apimokka_model::RespondDefinition,
     },
@@ -520,13 +510,14 @@ pub enum TransientProblemKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TransientOperation {
     Root(WorkspaceRootKey),
+    /// One per rule: `map_rule_match` reads URL path, operator and method
+    /// together, so a rejection belongs to the group, not to a field of it.
     RuleMatch {
         rule_id: NodeId,
-        field: RuleMatchDraftField,
     },
+    /// One per rule, for the same reason: `map_response` reads all five.
     Respond {
         rule_id: NodeId,
-        field: RespondDraftField,
     },
     Header {
         rule_id: NodeId,
@@ -1433,18 +1424,18 @@ impl App {
                 self.path_assistant.selected_path = String::new();
             }
             Message::RespondSetMode(m) => {
-                self.update_response_draft(RespondDraftField::Mode, |respond| respond.mode = m);
+                self.update_response_draft(|respond| respond.mode = m);
             }
             Message::RespondSetText(v) => {
-                self.update_response_draft(RespondDraftField::Text, |respond| respond.text = v);
+                self.update_response_draft(|respond| respond.text = v);
             }
             Message::RespondSetFilePath(v) => {
-                self.update_response_draft(RespondDraftField::FilePath, |respond| {
+                self.update_response_draft(|respond| {
                     respond.file_path = v;
                 });
             }
             Message::RespondSetStatus(v) => {
-                self.update_response_draft(RespondDraftField::Status, |respond| respond.status = v);
+                self.update_response_draft(|respond| respond.status = v);
             }
             Message::RespondSetDelay(v) => {
                 self.update_response_delay_draft(v);
@@ -2813,7 +2804,11 @@ impl App {
         }
     }
 
-    fn sync_rule_match_draft(&mut self, rule_id: NodeId, field: RuleMatchDraftField) {
+    /// Undo and redo restore the whole group the entry carries, so every field
+    /// of it is re-rendered and the group's rejection goes with the text it
+    /// was about. It takes no field: a re-render that cannot be narrowed
+    /// cannot leave a sibling stale (task 052, D-51).
+    fn sync_rule_match_draft(&mut self, rule_id: NodeId) {
         let projected = self.snapshot.as_ref().and_then(|session| {
             let canonical = session.latest().rule(rule_id)?.rule_match();
             Some((
@@ -2828,18 +2823,15 @@ impl App {
                 .as_mut()
                 .and_then(|session| session.rule_drafts.get_mut(&rule_id)),
         ) {
-            match field {
-                RuleMatchDraftField::UrlPath => {
-                    draft.payload.url_path = url_path;
-                    draft.payload.url_path_op = url_path_op;
-                }
-                RuleMatchDraftField::UrlPathOp => draft.payload.url_path_op = url_path_op,
-                RuleMatchDraftField::Method => draft.payload.method = method,
-            }
+            draft.payload.url_path = url_path;
+            draft.payload.url_path_op = url_path_op;
+            draft.payload.method = method;
         }
+        self.clear_operation_problem(TransientOperation::RuleMatch { rule_id });
     }
 
-    fn sync_respond_draft(&mut self, rule_id: NodeId, field: RespondDraftField) {
+    /// The respond group, whole, for the reason `sync_rule_match_draft` gives.
+    fn sync_respond_draft(&mut self, rule_id: NodeId) {
         let projected = self.snapshot.as_ref().and_then(|session| {
             let respond = session.latest().rule(rule_id)?.respond();
             let mode = if respond.file_path().is_some() {
@@ -2870,19 +2862,14 @@ impl App {
                 .as_mut()
                 .and_then(|session| session.rule_drafts.get_mut(&rule_id)),
         ) {
-            match field {
-                RespondDraftField::Mode => draft.payload.respond.mode = respond.mode,
-                RespondDraftField::Text => draft.payload.respond.text = respond.text,
-                RespondDraftField::FilePath => {
-                    draft.payload.respond.file_path = respond.file_path;
-                }
-                RespondDraftField::Status => draft.payload.respond.status = respond.status,
-                RespondDraftField::Delay => {
-                    draft.payload.respond.delay_milliseconds = respond.delay_milliseconds;
-                    draft.response_delay = delay;
-                }
-            }
+            draft.payload.respond.mode = respond.mode;
+            draft.payload.respond.text = respond.text;
+            draft.payload.respond.file_path = respond.file_path;
+            draft.payload.respond.status = respond.status;
+            draft.payload.respond.delay_milliseconds = respond.delay_milliseconds;
+            draft.response_delay = delay;
         }
+        self.clear_operation_problem(TransientOperation::Respond { rule_id });
     }
 
     /// Undo and redo restore a stored number, so the text typed over it goes,
@@ -3047,11 +3034,11 @@ impl App {
 
     fn sync_history_drafts(&mut self, command: &HistoryEntry) {
         match command {
-            HistoryEntry::RuleMatch { rule_id, field, .. } => {
-                self.sync_rule_match_draft(*rule_id, *field);
+            HistoryEntry::RuleMatch { rule_id, .. } => {
+                self.sync_rule_match_draft(*rule_id);
             }
-            HistoryEntry::Respond { rule_id, field, .. } => {
-                self.sync_respond_draft(*rule_id, *field);
+            HistoryEntry::Respond { rule_id, .. } => {
+                self.sync_respond_draft(*rule_id);
             }
             HistoryEntry::RootSetting { before, .. } => {
                 self.sync_root_setting_draft(before.key());

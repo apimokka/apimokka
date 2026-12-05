@@ -12,8 +12,8 @@
 //! `app.rs`.
 
 use super::{
-    App, ConditionFamily, DraftBinding, HistoryEntry, RespondDraftField, RuleMatchDraftField,
-    TransientOperation, workspace_session,
+    App, ConditionFamily, DraftBinding, HistoryEntry, RuleMatchDraftField, TransientOperation,
+    workspace_session,
     workspace_session::{PerRuleNumber, parse_per_rule},
 };
 use apimokka_model::workspace_port::{
@@ -170,7 +170,7 @@ impl App {
         let Some(id) = self.selected_rule_id() else {
             return;
         };
-        let operation = TransientOperation::RuleMatch { rule_id: id, field };
+        let operation = TransientOperation::RuleMatch { rule_id: id };
         let before = self
             .snapshot
             .as_ref()
@@ -217,13 +217,12 @@ impl App {
 
     pub(crate) fn update_response_draft(
         &mut self,
-        field: RespondDraftField,
         mutate: impl FnOnce(&mut apimokka_model::respond::RespondPayload),
     ) {
         let Some(id) = self.selected_rule_id() else {
             return;
         };
-        let operation = TransientOperation::Respond { rule_id: id, field };
+        let operation = TransientOperation::Respond { rule_id: id };
         let before = self
             .snapshot
             .as_ref()
@@ -282,7 +281,6 @@ impl App {
             if let Some(before) = before {
                 self.push_undo(HistoryEntry::Respond {
                     rule_id: id,
-                    field,
                     before,
                     after: mapped,
                 });
@@ -294,10 +292,7 @@ impl App {
         let Some(id) = self.selected_rule_id() else {
             return;
         };
-        let operation = TransientOperation::Respond {
-            rule_id: id,
-            field: RespondDraftField::Delay,
-        };
+        let operation = TransientOperation::Respond { rule_id: id };
         let before = self
             .snapshot
             .as_ref()
@@ -351,7 +346,6 @@ impl App {
             if let Some(before) = before {
                 self.push_undo(HistoryEntry::Respond {
                     rule_id: id,
-                    field: RespondDraftField::Delay,
                     before,
                     after: mapped,
                 });
