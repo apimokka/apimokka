@@ -23,13 +23,13 @@ use super::runtime::{
 use super::{ProgressTrust, SaveIntegrity, WorkspaceSaveProgress, WorkspaceSaveReport};
 
 use apimokka_model::workspace_port::{
-    map_body_condition, map_header_condition, map_response, map_rule_match,
+    map_body_condition, map_header_condition, map_response, map_root_setting, map_rule_match,
 };
 use apimokka_model::{
     ApplyFailure, BodyConditionPayload, CollectionEdit, ConditionEdit, EditIntent, EditOutcome,
     EditTransaction, HeaderConditionPayload, MemoryWorkspace, NodeId, PortSnapshot, RulePayload,
-    SemanticCreationKey, ValidationIssue, ValidationReport, WorkspaceNodeKind, WorkspacePort,
-    WorkspaceSnapshot,
+    SemanticCreationKey, ValidationIssue, ValidationReport, WorkspaceEditValue, WorkspaceNodeKind,
+    WorkspacePort, WorkspaceRootKey, WorkspaceSnapshot,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -345,14 +345,33 @@ impl WorkspaceSession {
     }
 
     pub fn has_pending_drafts(&self) -> bool {
-        if self.root_drafts.listener_ip != self.root_settings.listener_ip
-            || self.root_drafts.listener_port != self.root_settings.listener_port.to_string()
-        {
-            return true;
-        }
-        self.rule_drafts
-            .iter()
-            .any(|(rule_id, draft)| self.rule_draft_is_pending(*rule_id, draft))
+        self.root_draft_is_pending(WorkspaceRootKey::ListenerIpAddress)
+            || self.root_draft_is_pending(WorkspaceRootKey::ListenerPort)
+            || self
+                .rule_drafts
+                .iter()
+                .any(|(rule_id, draft)| self.rule_draft_is_pending(*rule_id, draft))
+    }
+
+    /// As for the rule drafts: what the typed text means against what is
+    /// stored, not how it was typed (D-49). Text that means nothing is pending.
+    fn root_draft_is_pending(&self, key: WorkspaceRootKey) -> bool {
+        use WorkspaceEditValue as V;
+        let drafts = &self.root_drafts;
+        let (typed, stored) = match key {
+            WorkspaceRootKey::ListenerIpAddress => (
+                Some(V::String(drafts.listener_ip.clone())),
+                V::String(self.root_settings.listener_ip.clone()),
+            ),
+            WorkspaceRootKey::ListenerPort => (
+                drafts.listener_port.parse().ok().map(V::Integer),
+                V::Integer(self.root_settings.listener_port.into()),
+            ),
+            // No other root setting has a typed draft.
+            _ => return false,
+        };
+        let meant = typed.and_then(|value| map_root_setting(key, value).ok());
+        meant.is_none() || meant != map_root_setting(key, stored).ok()
     }
 
     fn rule_draft_is_pending(&self, rule_id: NodeId, draft: &RuleEditorDraft) -> bool {

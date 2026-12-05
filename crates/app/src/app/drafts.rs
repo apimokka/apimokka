@@ -1,10 +1,15 @@
 //! Boundary decision: single-responsibility — draft editing. Every method
 //! here mutates an in-progress edit before it is committed to the canonical
 //! workspace, following one repeated shape (parse, diff against current,
-//! apply, push an undo entry, sync the draft back) across all six editable
-//! domains (root settings, rule prototype, rule core, response, headers,
-//! body). Splitting would separate six instances of the same concern
-//! rather than separate different concerns.
+//! apply, push an undo entry) across all six editable domains (root settings,
+//! rule prototype, rule core, response, headers, body). Splitting would
+//! separate six instances of the same concern rather than separate different
+//! concerns.
+//!
+//! The typed draft is not rendered back from the stored value (D-46, D-49): a
+//! re-render is safe only when it keeps the length and the caret, which holds
+//! for header names and for a new body operator. Undo and redo re-render, in
+//! `app.rs`.
 
 use super::{
     App, ConditionFamily, DraftBinding, HistoryEntry, RespondDraftField, RuleMatchDraftField,
@@ -37,7 +42,6 @@ impl App {
             }
         };
         if before.as_ref().is_some_and(|before| before == &edit) {
-            self.sync_root_setting_draft(key);
             self.clear_operation_problem(operation);
             return;
         }
@@ -48,7 +52,6 @@ impl App {
             .is_some()
         {
             self.clear_operation_problem(operation);
-            self.sync_root_setting_draft(key);
             if let Some(before) = before {
                 self.push_undo(HistoryEntry::RootSetting {
                     before,
@@ -192,7 +195,6 @@ impl App {
             return;
         };
         if rule.rule_match == rule_match {
-            self.sync_rule_match_draft(id, field);
             self.clear_operation_problem(operation);
             return;
         }
@@ -202,7 +204,6 @@ impl App {
             .is_some()
         {
             self.clear_operation_problem(operation);
-            self.sync_rule_match_draft(id, field);
             if let Some(before) = before {
                 self.push_undo(HistoryEntry::RuleMatch {
                     rule_id: id,
@@ -264,7 +265,6 @@ impl App {
             .and_then(|session| session.latest().rule(id))
             .is_some_and(|rule| rule.respond() == &mapped)
         {
-            self.sync_respond_draft(id, field);
             self.clear_operation_problem(operation);
             return;
         }
@@ -279,7 +279,6 @@ impl App {
             .is_some()
         {
             self.clear_operation_problem(operation);
-            self.sync_respond_draft(id, field);
             if let Some(before) = before {
                 self.push_undo(HistoryEntry::Respond {
                     rule_id: id,
@@ -335,7 +334,6 @@ impl App {
             }
         };
         if before.as_ref().is_some_and(|before| before == &mapped) {
-            self.sync_respond_draft(id, RespondDraftField::Delay);
             self.clear_operation_problem(operation);
             return;
         }
@@ -350,7 +348,6 @@ impl App {
             .is_some()
         {
             self.clear_operation_problem(operation);
-            self.sync_respond_draft(id, RespondDraftField::Delay);
             if let Some(before) = before {
                 self.push_undo(HistoryEntry::Respond {
                     rule_id: id,

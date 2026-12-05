@@ -147,10 +147,13 @@ fn semantic_noop_projects_the_accepted_root_value_without_history_or_dirty_chang
 
     app.update(Message::SettingsSetPort(format!("0{port}")));
 
+    // D-49: the field keeps what was typed, and `0{port}` is not pending
+    // because it means the same number.
     assert_eq!(
         app.snapshot.as_ref().unwrap().root_drafts.listener_port,
-        port.to_string()
+        format!("0{port}")
     );
+    assert!(!app.snapshot.as_ref().unwrap().has_pending_drafts());
     assert_eq!(app.undo_stack().len(), history);
     assert_eq!(app.dirty_count, dirty);
     assert_eq!(

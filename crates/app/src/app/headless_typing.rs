@@ -953,3 +953,297 @@ fn a_header_name_is_still_shown_in_lower_case() {
     retype(&mut live, index, "X-Env");
     assert_eq!(field(&mut live, index), "x-env");
 }
+
+// ── A caret edit inside existing text (D-49) ──────────────────────────────
+//
+// After a keystroke that parsed, the delay and the port were rewritten from
+// the number: `100` with its `1` deleted is `00`, shown as `0`, and the zero
+// the user still needed was gone. Nothing on the typing path rewrites now.
+
+fn respond_of(a: &App) -> apimokka_model::workspace_port::RespondDefinition {
+    let id = a.selection.rule.unwrap();
+    let rule = a.snapshot.as_ref().unwrap().latest().rule(id).unwrap();
+    rule.respond().clone()
+}
+
+fn match_of(a: &App) -> apimokka_model::workspace_port::RuleMatch {
+    let id = a.selection.rule.unwrap();
+    let rule = a.snapshot.as_ref().unwrap().latest().rule(id).unwrap();
+    rule.rule_match().clone()
+}
+
+fn stored_port(a: &App) -> String {
+    let session = a.snapshot.as_ref().unwrap();
+    session.root_settings.listener_port.to_string()
+}
+
+fn stored_delay(a: &App) -> String {
+    respond_of(a)
+        .delay_milliseconds()
+        .map_or_else(String::new, |ms| ms.to_string())
+}
+
+fn delay_editor(ms: &str) -> Live {
+    let mut live = editor_on_rule(2);
+    live.app.update(Message::RespondSetDelay(ms.into()));
+    live
+}
+
+fn port_page(port: &str) -> Live {
+    let mut live = settings_page();
+    live.app.update(Message::SettingsSetPort(port.into()));
+    live
+}
+
+/// Click into the field holding `original`, delete its first character and
+/// type `c` in its place. Returns what the field then holds.
+fn replace_first(live: &mut Live, original: &str, c: char) -> String {
+    let (inputs, _) = live.probe();
+    let index = inputs
+        .iter()
+        .position(|i| i.value == original)
+        .unwrap_or_else(|| panic!("no field holds {original:?}"));
+    live.click(inputs[index].bounds.center());
+    live.tap(KbKey::Named(Named::Home), None);
+    live.tap(KbKey::Named(Named::Delete), None);
+    live.type_char(c);
+    field(live, index)
+}
+
+#[test]
+fn replacing_a_digit_keeps_the_others() {
+    type Case = (
+        &'static str,
+        Live,
+        &'static str,
+        char,
+        &'static str,
+        fn(&App) -> String,
+    );
+    let cases: [Case; 4] = [
+        (
+            "delay",
+            delay_editor("100"),
+            "100",
+            '5',
+            "500",
+            stored_delay,
+        ),
+        (
+            "delay",
+            delay_editor("1000"),
+            "1000",
+            '5',
+            "5000",
+            stored_delay,
+        ),
+        (
+            "delay",
+            delay_editor("105"),
+            "105",
+            '5',
+            "505",
+            stored_delay,
+        ),
+        ("port", port_page("8080"), "8080", '4', "4080", stored_port),
+    ];
+    let mut failures = Vec::new();
+    for (name, mut live, original, c, want, stored) in cases {
+        let shown = replace_first(&mut live, original, c);
+        let stored = stored(&live.app);
+        if shown != want || stored != want {
+            failures.push(format!(
+                "{name} {original}: wanted {want}, field {shown:?}, stored {stored:?}"
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "\n  {}", failures.join("\n  "));
+}
+
+/// A number typed with a leading zero stays as typed, and is not pending:
+/// it means the same number.
+#[test]
+fn a_leading_zero_stays_as_typed() {
+    let mut live = editor_on_rule(2);
+    let index = live
+        .probe()
+        .0
+        .iter()
+        .position(|i| i.value == "120")
+        .unwrap();
+    retype(&mut live, index, "007");
+    assert_eq!(
+        (field(&mut live, index), stored_delay(&live.app)),
+        ("007".into(), "7".into())
+    );
+    assert!(!live.app.snapshot.as_ref().unwrap().has_pending_drafts());
+
+    let mut live = settings_page();
+    let index = live
+        .probe()
+        .0
+        .iter()
+        .position(|i| i.value == "3000")
+        .unwrap();
+    retype(&mut live, index, "08080");
+    assert_eq!(
+        (field(&mut live, index), stored_port(&live.app)),
+        ("08080".into(), "8080".into())
+    );
+    assert!(!live.app.snapshot.as_ref().unwrap().has_pending_drafts());
+}
+
+/// The rest of the three syncs' fields. Their mappings return the text as
+/// typed, so these hold before and after; they fail if a mapping stops doing
+/// so *and* the typing path rewrites again.
+#[test]
+fn a_caret_edit_keeps_every_other_field_as_typed() {
+    type Case = (&'static str, Live, &'static str, char, fn(&App) -> String);
+    let cases: [Case; 5] = [
+        ("status", editor_on_rule(2), "201 Created", '4', |a| {
+            respond_of(a).status().unwrap_or_default().to_owned()
+        }),
+        (
+            "inline text",
+            editor_on_rule(0),
+            "{\"status\":\"ok\"}",
+            '[',
+            |a| respond_of(a).text().unwrap_or_default().to_owned(),
+        ),
+        (
+            "file path",
+            editor_on_rule(2),
+            "responses/order-created.json",
+            'x',
+            |a| {
+                respond_of(a)
+                    .file_path()
+                    .map_or_else(String::new, |p| p.as_str().to_owned())
+            },
+        ),
+        ("URL path", editor_on_rule(2), "/api/orders", 'x', |a| {
+            match_of(a).url_path().unwrap_or_default().to_owned()
+        }),
+        ("listener IP", settings_page(), "127.0.0.1", '2', |a| {
+            a.snapshot
+                .as_ref()
+                .unwrap()
+                .root_settings
+                .listener_ip
+                .clone()
+        }),
+    ];
+    let mut failures = Vec::new();
+    for (name, mut live, original, c, stored) in cases {
+        let want = format!("{c}{}", &original[1..]);
+        let shown = replace_first(&mut live, original, c);
+        let stored = stored(&live.app);
+        if shown != want || stored != want {
+            failures.push(format!(
+                "{name}: wanted {want:?}, field {shown:?}, stored {stored:?}"
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "\n  {}", failures.join("\n  "));
+}
+
+/// The leave prompt settles after a committed edit, on every kind of draft,
+/// and stays up while a draft does not map.
+#[test]
+fn nothing_is_pending_after_a_committed_edit() {
+    let edits = [
+        ("listener IP", Message::SettingsSetHost("10.0.0.1".into())),
+        ("listener port", Message::SettingsSetPort("08080".into())),
+        ("URL path", Message::RuleSetUrlPath("/x".into())),
+        (
+            "URL operator",
+            Message::RuleSetUrlPathOp(apimokka_model::UrlPathOp::Contains),
+        ),
+        ("URL path emptied", Message::RuleSetUrlPath(String::new())),
+        ("method", Message::RuleSetMethod("PUT".into())),
+        ("respond status", Message::RespondSetStatus("404".into())),
+        ("respond delay", Message::RespondSetDelay("007".into())),
+        (
+            "respond file path",
+            Message::RespondSetFilePath("a/b.json".into()),
+        ),
+        (
+            "respond mode",
+            Message::RespondSetMode(apimokka_model::snapshot::RespondMode::InlineText),
+        ),
+        ("respond text", Message::RespondSetText("hello".into())),
+        (
+            "header",
+            Message::HeaderSetValue {
+                index: 0,
+                value: "v".into(),
+            },
+        ),
+        (
+            "body",
+            Message::BodySetValue {
+                index: 0,
+                value: "v".into(),
+            },
+        ),
+        ("weight", Message::RuleWeightChanged("007".into())),
+        ("priority", Message::RulePriorityChanged("-0".into())),
+    ];
+    let mut live = editor_on_rule(2);
+    let mut failures = Vec::new();
+    for (name, edit) in edits {
+        live.app.update(edit);
+        if let Some(title) = problem(&live.app) {
+            failures.push(format!("{name}: rejected ({title})"));
+        }
+        if live.app.snapshot.as_ref().unwrap().has_pending_drafts() {
+            failures.push(format!("{name}: still pending"));
+        }
+    }
+    assert!(failures.is_empty(), "\n  {}", failures.join("\n  "));
+
+    for unmapped in [
+        Message::SettingsSetHost("10.0.".into()),
+        Message::SettingsSetPort("70000".into()),
+        Message::SettingsSetPort("80x".into()),
+        Message::SettingsSetPort(String::new()),
+    ] {
+        let mut live = settings_page();
+        let name = format!("{unmapped:?}");
+        live.app.update(unmapped);
+        assert!(
+            live.app.snapshot.as_ref().unwrap().has_pending_drafts(),
+            "{name}"
+        );
+    }
+}
+
+/// Undo and redo are not typing: they still render the value they restore.
+#[test]
+fn undo_and_redo_render_the_restored_number() {
+    let mut live = settings_page();
+    let index = live
+        .probe()
+        .0
+        .iter()
+        .position(|i| i.value == "3000")
+        .unwrap();
+    live.app.update(Message::SettingsSetPort("08080".into()));
+    live.app.update(Message::Undo);
+    assert_eq!(field(&mut live, index), "3000");
+    live.app.update(Message::Redo);
+    assert_eq!(field(&mut live, index), "8080");
+
+    let mut live = editor_on_rule(2);
+    let index = live
+        .probe()
+        .0
+        .iter()
+        .position(|i| i.value == "120")
+        .unwrap();
+    live.app.update(Message::RespondSetDelay("007".into()));
+    live.app.update(Message::Undo);
+    assert_eq!(field(&mut live, index), "120");
+    live.app.update(Message::Redo);
+    assert_eq!(field(&mut live, index), "7");
+}
