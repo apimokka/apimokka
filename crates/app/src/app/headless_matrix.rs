@@ -1239,3 +1239,229 @@ fn the_history_gains_an_entry_only_when_the_value_changes() {
     type_text(&mut live, "17");
     assert_eq!(depth(&live), before + 2);
 }
+
+// ── Body values (D-46) ────────────────────────────────────────────────────
+//
+// Every keystroke that parsed rewrote the field from the stored value, so a
+// `5` became `5.0` under the caret and `0.5` stored `0.0`.
+
+use apimokka_model::BodyOp;
+use serde_json::{Value, json};
+
+const NUMBER_OPS: [BodyOp; 5] = [
+    BodyOp::EqualNumber,
+    BodyOp::GreaterThan,
+    BodyOp::LessThan,
+    BodyOp::GreaterOrEqual,
+    BodyOp::LessOrEqual,
+];
+
+/// The first body condition's value field, found while it still holds its
+/// seeded text; its place among the inputs does not change afterwards.
+fn body_value_editor() -> (Live, usize) {
+    let mut live = editor_on_rule(2);
+    let (inputs, _) = live.probe();
+    let index = inputs
+        .iter()
+        .position(|i| i.value == "create")
+        .expect("setup sanity: the seeded body value");
+    (live, index)
+}
+
+fn field(live: &mut Live, index: usize) -> String {
+    live.probe().0[index].value.clone()
+}
+
+/// Empty the field at `index` from the keyboard, then type `text`.
+fn retype(live: &mut Live, index: usize, text: &str) {
+    let at = live.probe().0[index].bounds.center();
+    live.click(at);
+    live.tap(KbKey::Named(Named::End), None);
+    for _ in 0..field(live, index).chars().count() {
+        backspace(live);
+    }
+    type_text(live, text);
+}
+
+fn choose(live: &mut Live, op: BodyOp) {
+    live.app.update(Message::BodySetOp { index: 0, op });
+}
+
+/// What the workspace stores for body condition `n` of the selected rule.
+fn body_stored(a: &App, n: usize) -> Option<Value> {
+    let id = a.selection.rule.unwrap();
+    let rule = a.snapshot.as_ref().unwrap().latest().rule(id).unwrap();
+    rule.conditions().body[n].condition.expected().cloned()
+}
+
+fn typed_under(op: BodyOp, text: &str) -> (String, Option<Value>, bool) {
+    let (mut live, index) = body_value_editor();
+    choose(&mut live, op);
+    retype(&mut live, index, text);
+    let shown = field(&mut live, index);
+    let pending = live.app.snapshot.as_ref().unwrap().has_pending_drafts();
+    (shown, body_stored(&live.app, 0), pending)
+}
+
+/// Each case: the operator, the text typed, and the value it must store. The
+/// field must still hold the text, and nothing may be left pending.
+fn assert_typed(cases: &[(BodyOp, &str, Value)]) {
+    let mut failures = Vec::new();
+    for (op, text, want) in cases {
+        let (shown, stored, pending) = typed_under(*op, text);
+        if shown != *text || stored.as_ref() != Some(want) || pending {
+            failures.push(format!(
+                "{op:?} {text:?}: field {shown:?}, stored {stored:?}, pending {pending}"
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {}:\n  {}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n  ")
+    );
+}
+
+#[test]
+fn a_decimal_can_be_typed_under_every_numeric_operator() {
+    let values = [
+        ("0.5", json!(0.5)),
+        ("1.05", json!(1.05)),
+        ("2.00", json!(2.0)),
+        ("-2.5", json!(-2.5)),
+        ("1.5e2", json!(150.0)),
+    ];
+    let cases: Vec<_> = NUMBER_OPS
+        .iter()
+        .flat_map(|op| values.iter().map(|(t, v)| (*op, *t, v.clone())))
+        .collect();
+    assert_typed(&cases);
+}
+
+/// The same rewrite ran for typed JSON: `1.501` stored `1.51`.
+#[test]
+fn typed_json_is_stored_as_typed() {
+    assert_typed(&[
+        (BodyOp::EqualTyped, "1.501", json!(1.501)),
+        (BodyOp::EqualTyped, "2.00", json!(2.0)),
+        (BodyOp::EqualTyped, "1e3", json!(1000.0)),
+        (BodyOp::EqualTyped, "{\"a\": 1}", json!({"a": 1})),
+        (BodyOp::ArrayContains, "1.501", json!(1.501)),
+    ]);
+}
+
+/// Unchanged behaviour: these hold before and after the fix.
+#[test]
+fn the_other_operators_store_what_they_stored() {
+    assert_typed(&[
+        (BodyOp::Equal, " a b ", json!(" a b ")),
+        (BodyOp::EqualString, "007", json!("007")),
+        (BodyOp::Contains, "1.50", json!("1.50")),
+        (BodyOp::StartsWith, "x", json!("x")),
+        (BodyOp::EndsWith, "x", json!("x")),
+        (BodyOp::Regex, "^a+$", json!("^a+$")),
+        (BodyOp::EqualInteger, "-5", json!(-5)),
+        (BodyOp::ArrayLengthEqual, "100", json!(100)),
+        (BodyOp::ArrayLengthAtLeast, "17", json!(17)),
+    ]);
+    for op in [BodyOp::Exists, BodyOp::Absent] {
+        let (mut live, index) = body_value_editor();
+        retype(&mut live, index, "");
+        choose(&mut live, op);
+        assert_eq!(body_stored(&live.app, 0), None, "{op:?}");
+        assert!(live.probe().0.iter().all(|i| i.value != "create"), "{op:?}");
+    }
+}
+
+/// An empty or unfinished number is still the existing rejection.
+#[test]
+fn an_unfinished_number_is_reported_and_kept() {
+    let (mut live, index) = body_value_editor();
+    choose(&mut live, BodyOp::GreaterThan);
+    retype(&mut live, index, "7");
+    backspace(&mut live);
+    assert_eq!(problem(&live.app), Some("Body condition rejected"));
+    type_text(&mut live, "1.");
+    assert_eq!(field(&mut live, index), "1.");
+    assert_eq!(problem(&live.app), Some("Body condition rejected"));
+    type_text(&mut live, "5");
+    assert_eq!(problem(&live.app), None);
+    assert_eq!(body_stored(&live.app, 0), Some(json!(1.5)));
+}
+
+/// Unchanged behaviour: a new operator re-renders the value.
+#[test]
+fn changing_the_operator_re_renders_the_value() {
+    let (mut live, index) = body_value_editor();
+    retype(&mut live, index, "2");
+    choose(&mut live, BodyOp::EqualNumber);
+    assert_eq!(field(&mut live, index), "2.0");
+    assert_eq!(body_stored(&live.app, 0), Some(json!(2.0)));
+}
+
+/// Editing the path of a condition leaves its value text alone.
+#[test]
+fn editing_the_path_does_not_rewrite_the_value() {
+    let (mut live, index) = body_value_editor();
+    choose(&mut live, BodyOp::GreaterThan);
+    retype(&mut live, index, "2.00");
+    live.focus_start_of("action");
+    live.type_char('x');
+    assert_eq!(field(&mut live, index), "2.00");
+    assert_eq!(body_stored(&live.app, 0), Some(json!(2.0)));
+}
+
+/// A condition that does not exist yet takes a decimal too.
+#[test]
+fn a_new_condition_takes_a_decimal() {
+    let mut live = editor_on_rule(2);
+    live.app.update(Message::BodyAdd);
+    live.app.update(Message::BodySetOp {
+        index: 2,
+        op: BodyOp::GreaterThan,
+    });
+    live.app.update(Message::BodySetPath {
+        index: 2,
+        value: "price".into(),
+    });
+    let (inputs, _) = live.probe();
+    let path = inputs.iter().position(|i| i.value == "price").unwrap();
+    retype(&mut live, path + 1, "0.5");
+    assert_eq!(field(&mut live, path + 1), "0.5");
+    assert_eq!(body_stored(&live.app, 2), Some(json!(0.5)));
+}
+
+/// Unchanged behaviour: undo and redo show the value they restore.
+#[test]
+fn undo_and_redo_show_the_restored_body_value() {
+    let (mut live, index) = body_value_editor();
+    retype(&mut live, index, "ab");
+    live.app.update(Message::Undo);
+    assert_eq!(field(&mut live, index), "a");
+    live.app.update(Message::Redo);
+    assert_eq!(field(&mut live, index), "ab");
+
+    let (mut live, index) = body_value_editor();
+    choose(&mut live, BodyOp::GreaterThan);
+    retype(&mut live, index, "5");
+    type_text(&mut live, "5");
+    live.app.update(Message::Undo);
+    assert_eq!(field(&mut live, index), "5.0");
+    assert_eq!(body_stored(&live.app, 0), Some(json!(5.0)));
+}
+
+/// Unchanged behaviour, and not this task's to change: header names are
+/// case-insensitive and shown in lower case.
+#[test]
+fn a_header_name_is_still_shown_in_lower_case() {
+    let mut live = editor_on_rule(2);
+    let (inputs, _) = live.probe();
+    let index = inputs
+        .iter()
+        .position(|i| i.value == "content-type")
+        .unwrap();
+    retype(&mut live, index, "X-Env");
+    assert_eq!(field(&mut live, index), "x-env");
+}

@@ -669,7 +669,11 @@ impl App {
         ) else {
             return;
         };
+        let op = condition.op;
         mutate(condition);
+        // D-46: the draft holds what is being typed. It is re-rendered from
+        // the stored value only for a new operator, never for typed text.
+        let op_changed = condition.op != op;
         let condition = condition.clone();
         session.focus_condition(id, ConditionFamily::Body, binding.clone());
         let mapped = match map_body_condition(&condition.path, condition.op, &condition.value) {
@@ -698,7 +702,9 @@ impl App {
             DraftBinding::Pending(_) => None,
         };
         if before.as_ref().is_some_and(|before| before == &mapped) {
-            if let DraftBinding::Existing(condition_id) = binding {
+            if let DraftBinding::Existing(condition_id) = binding
+                && op_changed
+            {
                 self.sync_body_draft_condition(id, index, condition_id);
             }
             self.clear_operation_problem(operation);
@@ -732,7 +738,9 @@ impl App {
                 {
                     draft.body_bindings[index] = DraftBinding::Existing(receipt.new_id);
                 }
-                self.sync_body_draft_condition(id, index, receipt.new_id);
+                if op_changed {
+                    self.sync_body_draft_condition(id, index, receipt.new_id);
+                }
                 if let DraftBinding::Pending(key) = binding {
                     self.push_undo(HistoryEntry::BodyAdd {
                         rule_id: id,
@@ -743,7 +751,9 @@ impl App {
                 }
             }
         } else if let (DraftBinding::Existing(current_id), Some(before)) = (binding, before) {
-            self.sync_body_draft_condition(id, index, current_id);
+            if op_changed {
+                self.sync_body_draft_condition(id, index, current_id);
+            }
             self.push_undo(HistoryEntry::BodyUpdate {
                 current_id,
                 before,
