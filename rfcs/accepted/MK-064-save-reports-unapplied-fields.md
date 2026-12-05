@@ -267,6 +267,18 @@ sentence per `FieldErrorKind` variant, in both locales, fills this clause and
 closes D-52 together. MK-036 binds: every
 locale moves together, and the field names are the nouns the screen uses.
 
+**Superseded 2026-12-06 by [MK-065](./MK-065-the-rejection-speaks-the-users-language.md).**
+Two things were wrong with the paragraph above. The sentences are **not mostly
+the owner's**: MK-036's validation-message register already specifies four of
+them almost verbatim, so MK-065 §4 drafts the set in both locales rather than
+tabling it. And a sentence per *variant* is the wrong shape — `root_value` is
+one field string for fourteen settings, so the same `ValueOutOfRange` means
+*"not an IP address"* for the host and *"outside 1–65535"* for the port. MK-065
+§3 selects by `(identity, kind)` instead, on task 052's rule. This clause is
+filled by **MK-065 task 056**, from the same table that fills the rejection
+banner's own detail — which keeps the promise this section made: the user reads
+the same sentence they already saw. The interim stands until then.
+
 ## 6. Non-goals
 
 - **Refusing the save.** Decided against by the owner, 2026-12-05.

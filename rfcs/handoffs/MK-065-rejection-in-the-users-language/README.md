@@ -1,0 +1,36 @@
+# Handoffs — MK-065, The rejection speaks the user's language
+
+[MK-065](../../accepted/MK-065-the-rejection-speaks-the-users-language.md) came
+out of task 054's review, and out of two corrections to it.
+
+The review registered **D-52** — the rejection banner showing
+`root_value: ValueOutOfRange` — and recorded the fix as *content, so the
+owner's*. Reading the tree afterwards made both halves wrong:
+
+- the identifier sits in `technical_detail`, which `friendly_error.rs` and
+  MK-040 **designed** to carry a raw message. The breach is not the slot; it is
+  that the plain detail says *"Correct the field and try again."* for every
+  rejection in the application, and never which field or why;
+- **MK-036 already specifies the missing content** — its validation-message
+  register holds *"Port must be a number between 1 and 65535."* and three more,
+  almost verbatim. What was called a decision for the owner is mostly an
+  accepted specification that was never implemented.
+
+And it surfaced a fact the review did not have: the problem banner is **not
+localised at all**. Sixteen titles and eleven details are English literals
+composed in the reducer, in an application whose view layer carries no English
+prose. That is **D-53**, and M6's session 2 is the Expert persona in Japanese.
+
+Two tasks, in an order chosen so the banner is never half-translated: the
+locale first, the reason second.
+
+| Task | Handoff | Covers |
+|---:|---|---|
+| 055 | [`055-the-banner-in-the-users-language.md`](./055-the-banner-in-the-users-language.md) | Every production title and detail keyed in both locales, resolved at composition; the title crosses the presenter boundary as a `Key`; the wizard notice; the technical line untouched. Closes **D-53**. Carries task 054's required `Rule {…}` case. |
+| 056 | *(not yet issued — after 055)* | MK-065 §4's sentence table, selected by §3's identity, filling the rejection banner's detail and MK-064 §5's `{reason}` from one table. Closes **D-52** and ends MK-064 §5's interim. |
+
+Three things this directory deliberately does not do: touch the technical line
+(MK-040 decided it), touch `FriendlyProblem`'s shape (MK-039 put it in the
+model crate on purpose, and MK-065 §5 records what render-time resolution would
+cost), or decide the recovery-action path that nothing produces — **D-54**,
+the owner's, after M6.
