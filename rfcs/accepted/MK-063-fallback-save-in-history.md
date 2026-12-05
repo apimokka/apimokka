@@ -217,3 +217,25 @@ The project owner accepted this design the day it was written. Two things are
 **Scheduling.** This lands after M6's sessions; it is not an M6 blocker. The
 programme is dependency-ordered, so it queues behind the open S1 work — task
 047 — rather than against a date.
+
+**Amended 2026-12-05 — the queue is discharged and this is now running.**
+Task 047 is done, and after task 052 the register has no open S1 and no open
+S2 in the editor. M6 waits on participant recruitment, which is the owner's
+and which no dev-team work shortens, so this runs **in parallel with
+recruiting** rather than after the sessions. Issued as
+[task 053](../handoffs/MK-063-fallback-save-history/053-the-save-that-can-be-stepped-back.md).
+
+**This RFC treats the save's existing feedback as untouched, and it is not.**
+The suppression is **D-44 (S3)**, registered since task 047, whose disposition
+is *after MK-063, deliberately*; re-measured 2026-12-05 before the task was
+issued. `active_banner` is **Error > Undo > Notice**, so the notice a
+successful save raises is already suppressed whenever the undo stack is
+non-empty — and, a fact the register did not carry,
+`FallbackSavedHint` is **also** the fallback editor's permanent footer line,
+so the notice duplicates a sentence already on screen. Once a save pushes an
+entry, that notice is unreachable in the path. The rule issued with the task,
+following [MK-064](./MK-064-save-reports-unapplied-fields.md) §4b's *one
+statement per subject*: **a save that wrote fallback files states itself
+through the undo banner; a save that wrote none keeps the notice; the footer
+sentence stands either way, because it is about the file's state and not about
+this save.**

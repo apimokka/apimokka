@@ -4,7 +4,12 @@
 **Issued by:** programme architect
 **Governing design:** `rfcs/accepted/MK-056-ux-acceptance-protocol.md`, decision 4
 **Blocks:** M6 exit, and therefore R2
-**Delivery:** project owner — this is the one item nobody else can do
+**Delivery:** project owner — **but only the parts nobody else can do:**
+choosing who to approach, sending it, and sitting the sessions. The text to
+send, and where the people plausibly are, is drafted for you in
+[`002-outreach-kit.md`](./002-outreach-kit.md) — first contact, screening and
+booking confirmation, in English and Japanese, with the sourcing searches for
+Persona B. Written 2026-12-05; nothing in it needs you before you send it.
 
 ---
 
@@ -103,7 +108,7 @@ failure, which is discovering mid-session that you have the wrong persona.
 | # | Question | Why it discriminates |
 |---|---|---|
 | 1 | "Have you used apimock-rs before? If yes, have you written its TOML by hand?" | The **only** question that assigns persona. "Used it via someone else's config" is Persona A, not B. |
-| 2 | "Have you looked at the apimokka repository — code, RFCs, or issues?" | The exclusion. A yes disqualifies for either persona. |
+| 2 | **Amended 2026-12-05 — ask it without naming the repository:** *"Have you come across any code, design notes or issue discussion for a **desktop front-end** for apimock-rs — anywhere, even in passing?"* | The exclusion. A yes disqualifies for either persona. **The old wording named the repository**, which contradicts *Do not say what it is called* below, in writing, to someone who can search. The sendable form is in [the outreach kit](./002-outreach-kit.md) §2, and §5 there explains why the real control is asking them not to look, not secrecy. |
 | 3 | "Are you comfortable reading an HTTP request and a JSON body?" | Persona A's floor. Below it, findings are about HTTP, not about the interface. |
 | 4 | "Do you normally work on Linux, and can you sit at a Linux desktop for the session?" | Sessions are Linux-only by MK-056's own decision — see below. Not a persona filter; a logistics one. |
 
