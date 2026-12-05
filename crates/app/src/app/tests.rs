@@ -289,6 +289,19 @@ fn save_sets_a_success_notice() {
         iced::widget::text_editor::Content::with_text("{\"a\":1}"),
     );
     a.update(Message::Save);
+    // MK-063: a save that wrote a fallback file states itself through the
+    // undo banner, so there is no second statement in the notice.
+    assert!(a.notice.is_none(), "the undo banner is the one statement");
+    assert!(matches!(
+        crate::shell::view::active_banner(&a),
+        Some(crate::shell::view::ActiveBanner::Undo)
+    ));
+    a.update(Message::DismissNotice);
+    assert!(crate::shell::view::active_banner(&a).is_none());
+
+    // A save that wrote no fallback file keeps the notice.
+    let mut a = fresh();
+    a.update(Message::Save);
     assert!(a.notice.is_some(), "save shows a success notice");
     a.update(Message::DismissNotice);
     assert!(a.notice.is_none() && a.undo_stack().is_empty());

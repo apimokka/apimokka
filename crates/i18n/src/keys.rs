@@ -2,6 +2,9 @@
 //!
 //! Every user-visible string has a variant here. The exhaustive match in
 //! `en.rs` and `ja.rs` guarantees no key is ever missing a translation.
+//!
+//! Boundary decision: single-responsibility — the one enum of every UI string
+//! key. Splitting it would split the exhaustive match both locales rely on.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Key {
@@ -459,6 +462,11 @@ pub enum Key {
     UndoBodiesCleared,
     UndoRuleSetAdded,
     UndoRuleSetDeleted,
+    /// MK-063: one fallback file saved. The label carries `{name}`.
+    UndoFallbackSavedOne,
+    /// MK-063: several fallback files saved. The label carries `{count}`;
+    /// it says *files*, so it never reads as undoing the rule changes too.
+    UndoFallbackSavedMany,
     UndoRedoAvailable, // "Redo available"
     PaletteCmdUndo,    // "Undo"
     PaletteCmdRedo,    // "Redo"

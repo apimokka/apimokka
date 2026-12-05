@@ -296,7 +296,7 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
     if matches!(active_banner(app), Some(ActiveBanner::Undo))
         && let Some(cmd) = app.undo_stack().last()
     {
-        let label = app.t(cmd.banner_key());
+        let label = cmd.banner_text(|key| app.t(key).to_string());
         let r = row![
             text(label).size(size::BODY).width(Length::Fill),
             feedback_banner_cursor_wrap(

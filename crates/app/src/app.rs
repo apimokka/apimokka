@@ -348,9 +348,40 @@ pub enum HistoryEntry {
         bindings: Vec<(NodeId, NodeId)>,
         prototypes: Vec<(NodeId, workspace_session::RulePrototype)>,
     },
+    /// MK-063: one save of fallback files, as wide as the action: one file for
+    /// a per-file save, the files it wrote for a global one. Undo restores
+    /// `saved` and its status and leaves every draft alone; redo re-commits
+    /// the `*_after` values recorded here, never the draft.
+    FallbackSave { files: Vec<FallbackCommit> },
+}
+
+/// What one save changed in one fallback file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FallbackCommit {
+    pub path: String,
+    pub content_before: String,
+    pub status_before: String,
+    pub content_after: String,
+    pub status_after: String,
 }
 
 impl HistoryEntry {
+    /// The banner sentence: `banner_key`'s template with the entry's own
+    /// name or count put in. The wording lives in the locale tables only.
+    pub fn banner_text(&self, t: impl Fn(apimokka_i18n::Key) -> String) -> String {
+        let template = t(self.banner_key());
+        match self {
+            Self::FallbackSave { files } => match files.as_slice() {
+                [only] => {
+                    let name = only.path.rsplit('/').next().unwrap_or(&only.path);
+                    template.replace("{name}", name)
+                }
+                many => template.replace("{count}", &many.len().to_string()),
+            },
+            _ => template,
+        }
+    }
+
     pub fn banner_key(&self) -> apimokka_i18n::Key {
         use apimokka_i18n::Key;
         use apimokka_model::RestorePlacement;
@@ -390,6 +421,10 @@ impl HistoryEntry {
             Self::RemovedSubtree { archive, .. } => match archive.placement() {
                 RestorePlacement::Rule { .. } => Key::UndoRuleDeleted,
                 RestorePlacement::RuleSetRoot { .. } => Key::UndoRuleSetDeleted,
+            },
+            Self::FallbackSave { files } => match files.len() {
+                1 => Key::UndoFallbackSavedOne,
+                _ => Key::UndoFallbackSavedMany,
             },
         }
     }
@@ -999,8 +1034,19 @@ impl App {
 
             // Save
             Message::Save | Message::SaveAll => {
+                let undo_before = self.undo_stack().len();
                 if self.save_workspace_and_fallbacks() == Some(GlobalSaveCompletion::Complete) {
-                    self.notice = Some(self.t(Key::FallbackSavedHint).to_string());
+                    // One statement per save (MK-063, D-44): a save that wrote
+                    // fallback files has pushed an entry, and the undo banner
+                    // is its statement. Only a save that wrote none needs the
+                    // notice to confirm it happened.
+                    let wrote_fallbacks = matches!(
+                        self.undo_stack().last(),
+                        Some(HistoryEntry::FallbackSave { .. })
+                    ) && self.undo_stack().len() > undo_before;
+                    if !wrote_fallbacks {
+                        self.notice = Some(self.t(Key::FallbackSavedHint).to_string());
+                    }
                 }
             }
             Message::DiscardChanges => {
@@ -1810,7 +1856,17 @@ impl App {
             }
             Message::FallbackFileSave => {
                 if let Some(path) = self.selection.file_route.clone() {
-                    self.commit_fallback_draft(&path);
+                    if self.is_fallback_dirty(&path) {
+                        let commit = self.fallback_commit(&path);
+                        self.commit_fallback_values(
+                            &path,
+                            commit.content_after.clone(),
+                            commit.status_after.clone(),
+                        );
+                        self.push_undo(HistoryEntry::FallbackSave {
+                            files: vec![commit],
+                        });
+                    }
                     self.recompute_dirty();
                 }
             }
@@ -2482,6 +2538,19 @@ impl App {
             HistoryEntry::RootSetting { before, .. } => self
                 .apply_workspace_intent(EditIntent::UpdateRootSetting(before.clone()))
                 .is_some(),
+            // Restore `saved` and its status; `draft` is not touched, so each
+            // file is Dirty again by derivation and keeps the user's typing.
+            HistoryEntry::FallbackSave { files } => {
+                for file in files.iter() {
+                    self.commit_fallback_values(
+                        &file.path,
+                        file.content_before.clone(),
+                        file.status_before.clone(),
+                    );
+                }
+                self.recompute_dirty();
+                true
+            }
             HistoryEntry::RulePrototype {
                 rule_id, before, ..
             } => {
@@ -2614,6 +2683,18 @@ impl App {
                 .is_some(),
             HistoryEntry::RuleMatch { rule_id, after, .. } => {
                 self.apply_rule_match_compensation(*rule_id, after.clone())
+            }
+            // The entry's own content, not whatever the draft holds now.
+            HistoryEntry::FallbackSave { files } => {
+                for file in files.iter() {
+                    self.commit_fallback_values(
+                        &file.path,
+                        file.content_after.clone(),
+                        file.status_after.clone(),
+                    );
+                }
+                self.recompute_dirty();
+                true
             }
             HistoryEntry::Respond { rule_id, after, .. } => self
                 .apply_workspace_intent(EditIntent::UpdateRespond {
@@ -3090,7 +3171,10 @@ impl App {
                 before,
                 after,
             } => self.sync_per_rule_draft(*rule_id, before, after),
-            HistoryEntry::MoveRule { .. }
+            // No draft follows a fallback save: undo restores `saved` only,
+            // and the user's typing stays exactly as typed.
+            HistoryEntry::FallbackSave { .. }
+            | HistoryEntry::MoveRule { .. }
             | HistoryEntry::TracePrototype { .. }
             | HistoryEntry::AddedSubtree { .. }
             | HistoryEntry::RemovedSubtree { .. } => {}
@@ -3512,29 +3596,29 @@ impl App {
                     self.clear_transient_problem();
                 }
                 let mut written_keys = Vec::new();
+                let mut commits = Vec::new();
                 let mut fallback_failure = None;
                 for (index, key) in dirty_fallback_keys.iter().enumerate() {
-                    let content = self
-                        .fallback_drafts
-                        .get(key)
-                        .map(|draft| draft.text())
-                        .unwrap_or_default();
-                    let status = self
-                        .fallback_status_draft
-                        .get(key)
-                        .cloned()
-                        .or_else(|| self.fallback_status_saved.get(key).cloned())
-                        .unwrap_or_else(|| "200 OK".into());
-                    match write_fallback(key, &content, &status) {
+                    let commit = self.fallback_commit(key);
+                    match write_fallback(key, &commit.content_after, &commit.status_after) {
                         Ok(()) => {
-                            self.commit_fallback_values(key, content, status);
+                            self.commit_fallback_values(
+                                key,
+                                commit.content_after.clone(),
+                                commit.status_after.clone(),
+                            );
                             written_keys.push(key.clone());
+                            commits.push(commit);
                         }
                         Err(cause) => {
                             fallback_failure = Some((index, cause));
                             break;
                         }
                     }
+                }
+                // One entry for the whole save, and only for what was written.
+                if !commits.is_empty() {
+                    self.push_undo(HistoryEntry::FallbackSave { files: commits });
                 }
                 let fallback = if let Some((index, cause)) = fallback_failure {
                     FallbackSaveReport::Failed {
@@ -3702,21 +3786,32 @@ impl App {
             .unwrap_or(true)
     }
 
-    /// Save: saved ← draft (Dirty → Clean). Takes effect on next request;
-    /// no server reload required for fallback files.
-    fn commit_fallback_draft(&mut self, path: &str) {
-        let content = self
+    /// What saving `path` now would change: `saved ← draft`, with what it
+    /// overwrites kept for undo. Takes effect on next request; no server
+    /// reload required for fallback files.
+    fn fallback_commit(&self, path: &str) -> FallbackCommit {
+        let content_after = self
             .fallback_drafts
             .get(path)
             .map(|draft| draft.text())
             .unwrap_or_default();
-        let status = self
+        let status_after = self
             .fallback_status_draft
             .get(path)
             .cloned()
             .or_else(|| self.fallback_status_saved.get(path).cloned())
             .unwrap_or_else(|| "200 OK".into());
-        self.commit_fallback_values(path, content, status);
+        FallbackCommit {
+            path: path.to_owned(),
+            content_before: self.fallback_saved.get(path).cloned().unwrap_or_default(),
+            status_before: self
+                .fallback_status_saved
+                .get(path)
+                .cloned()
+                .unwrap_or_else(|| "200 OK".into()),
+            content_after,
+            status_after,
+        }
     }
 
     fn commit_fallback_values(&mut self, path: &str, content: String, status: String) {
@@ -4361,6 +4456,8 @@ fn rebind_command(command: &mut HistoryEntry, map: &std::collections::HashMap<No
         }
     };
     match command {
+        // Paths, not node ids: nothing to rebind.
+        HistoryEntry::FallbackSave { .. } => {}
         HistoryEntry::MoveRule { rule_id, .. }
         | HistoryEntry::RuleMatch { rule_id, .. }
         | HistoryEntry::Respond { rule_id, .. }
@@ -4560,6 +4657,10 @@ mod runtime_tests;
 #[cfg(test)]
 #[path = "app/global_save_tests.rs"]
 mod global_save_tests;
+
+#[cfg(test)]
+#[path = "app/fallback_save_history_tests.rs"]
+mod fallback_save_history_tests;
 
 #[cfg(test)]
 #[path = "app/navigation.rs"]

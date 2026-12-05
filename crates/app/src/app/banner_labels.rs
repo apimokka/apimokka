@@ -31,10 +31,11 @@ fn variant(entry: &HistoryEntry) -> &'static str {
         HistoryEntry::BodiesClear { .. } => "BodiesClear",
         HistoryEntry::AddedSubtree { .. } => "AddedSubtree",
         HistoryEntry::RemovedSubtree { .. } => "RemovedSubtree",
+        HistoryEntry::FallbackSave { .. } => "FallbackSave",
     }
 }
 
-const VARIANTS: usize = 16;
+const VARIANTS: usize = 17;
 
 struct Fixture {
     set: RuleSetId,
@@ -186,6 +187,34 @@ const CASES: &[Case] = &[
         "delete a rule",
         |a, f| a.update(Message::DeleteRule(f.rule)),
         Key::UndoRuleDeleted,
+    ),
+    (
+        "save one fallback file",
+        |a, _| {
+            let path = a.fallback_saved.keys().min().unwrap().clone();
+            a.fallback_drafts.insert(
+                path.clone(),
+                iced::widget::text_editor::Content::with_text("{}"),
+            );
+            a.fallback_status_draft.insert(path.clone(), "202 X".into());
+            a.update(Message::SelectFileRoute(path));
+            a.update(Message::FallbackFileSave);
+        },
+        Key::UndoFallbackSavedOne,
+    ),
+    (
+        "save several fallback files",
+        |a, _| {
+            for path in a.fallback_saved.keys().cloned().collect::<Vec<_>>() {
+                a.fallback_drafts.insert(
+                    path.clone(),
+                    iced::widget::text_editor::Content::with_text("{}"),
+                );
+                a.fallback_status_draft.insert(path, "202 X".into());
+            }
+            a.update(Message::SaveAll);
+        },
+        Key::UndoFallbackSavedMany,
     ),
     (
         "delete a rule set",

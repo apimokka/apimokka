@@ -429,6 +429,8 @@ pub fn t(key: Key) -> &'static str {
         Key::UndoBodiesCleared => "Deleted all body conditions",
         Key::UndoRuleSetAdded => "Added rule set",
         Key::UndoRuleSetDeleted => "Deleted rule set",
+        Key::UndoFallbackSavedOne => "Saved {name}",
+        Key::UndoFallbackSavedMany => "Saved {count} files",
         Key::UndoRedoAvailable => "Redo available",
         Key::PaletteCmdUndo => "Undo",
         Key::PaletteCmdRedo => "Redo",

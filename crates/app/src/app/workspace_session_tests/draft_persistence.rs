@@ -189,6 +189,12 @@ fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
         .respond()
         .delay_milliseconds()
         .map_or_else(String::new, |ms| ms.to_string());
+    // The undone entry was the respond group's own, so a rejection keyed to
+    // that group goes with the text it was about (task 052 review, §3).
+    assert!(
+        app.last_problem.is_none(),
+        "no rejection stands after the undo"
+    );
     assert_eq!(
         app.snapshot
             .as_ref()

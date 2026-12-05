@@ -413,6 +413,8 @@ pub fn t(key: Key) -> &'static str {
         Key::UndoBodiesCleared => "ボディ条件をすべて削除しました",
         Key::UndoRuleSetAdded => "ルールセットを追加しました",
         Key::UndoRuleSetDeleted => "ルールセットを削除しました",
+        Key::UndoFallbackSavedOne => "{name} を保存しました",
+        Key::UndoFallbackSavedMany => "{count} 件のファイルを保存しました",
         Key::UndoRedoAvailable => "やり直せます",
         Key::PaletteCmdUndo => "元に戻す",
         Key::PaletteCmdRedo => "やり直す",
