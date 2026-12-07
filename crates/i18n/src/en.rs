@@ -492,12 +492,12 @@ pub fn t(key: Key) -> &'static str {
         Key::ConfirmRevertFile => "Revert file?",
         Key::ConfirmRevertFileBody => "Unsaved edits to this file will be discarded.",
         Key::UnappliedLabel => "Not applied",
-        Key::UnappliedBannerOne => "Saved. The {field} field was not applied — {reason}.",
+        Key::UnappliedBannerOne => "Saved. The {field} field was not applied. {reason}",
         Key::UnappliedBannerMany => "Saved. {count} fields were not applied.",
         Key::UnappliedFieldLine => "Not applied. The saved value is {value}.",
         Key::UnappliedFieldLineNothing => "Not applied. Nothing is saved for this field.",
-        Key::UnappliedReasonStored => "the saved value is {value}",
-        Key::UnappliedReasonNothing => "nothing is saved for it",
+        Key::UnappliedReasonStored => "The saved value is {value}.",
+        Key::UnappliedReasonNothing => "Nothing is saved for it.",
         Key::UnappliedFieldUrlPathOp => "URL path operator",
         Key::UnappliedFieldRespondMode => "Response mode",
         Key::UnappliedFieldRespondFile => "Response file",
@@ -559,5 +559,37 @@ pub fn t(key: Key) -> &'static str {
         Key::WizardCreatedStarterEmpty => "Add a rule set to get started.",
         Key::WizardCreatedStarterMinimal => "A starter GET /health rule is ready.",
         Key::WizardCreatedStarterShopApi => "Shop API example rules are loaded.",
+        Key::ProblemDetailRejected => "{reason} The workspace content was not changed.",
+        Key::UnappliedDrawerLine => "{label}: {field}. {reason}",
+        Key::ReasonHostNotIp => "Host must be an IP address, such as 127.0.0.1.",
+        Key::ReasonPortRange => "Port must be a number between 1 and 65535.",
+        Key::ReasonPatternEmpty => "A pattern in the list is empty. Remove it, or give it a value.",
+        Key::ReasonPathRelative => "The path must be relative to the workspace folder.",
+        Key::ReasonPathBackslash => "Use / between folders, not \\.",
+        Key::ReasonPathEmptyComponent => "The path has an empty folder name.",
+        Key::ReasonPathDotComponent => "The path cannot contain . or .. segments.",
+        Key::ReasonPathEmpty => "Enter a file path.",
+        Key::ReasonUrlOperatorWithoutPath => {
+            "An operator needs a URL path. Enter a path, or clear the operator."
+        }
+        Key::ReasonUrlPathWithoutOperator => {
+            "A URL path needs an operator. Choose how the path is compared."
+        }
+        Key::ReasonMethod => "Method must be GET, POST, PUT or DELETE, or empty for any method.",
+        Key::ReasonHeaderName => "A header name can contain letters, digits and - only.",
+        Key::ReasonNoValue => "Exists and Absent take no value.",
+        Key::ReasonBodyPath => "Use a dotted path such as user.id or items.0.sku — not JSONPath.",
+        Key::ReasonBodyJson => "The expected value must be valid JSON.",
+        Key::ReasonBodyNumber => "The expected value must be a number.",
+        Key::ReasonBodyInteger => "The expected value must be a whole number.",
+        Key::ReasonStatus => {
+            "Status must be a code from 100 to 599, and may be followed by a reason phrase — 404 Not Found."
+        }
+        Key::ReasonDelay => "Delay must be a whole number of milliseconds.",
+        Key::ReasonWeight => "Weight must be a whole number, 0 or more.",
+        Key::ReasonPriority => "Priority must be a whole number.",
+        Key::ReasonUnsaid => {
+            "The value was not accepted, and the application cannot say why. The detail below names the cause."
+        }
     }
 }

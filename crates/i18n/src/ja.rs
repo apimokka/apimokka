@@ -472,14 +472,14 @@ pub fn t(key: Key) -> &'static str {
         Key::ConfirmRevertFile => "ファイルを元に戻しますか？",
         Key::ConfirmRevertFileBody => "このファイルの未保存の編集が破棄されます。",
         Key::UnappliedLabel => "未適用",
-        Key::UnappliedBannerOne => "保存しました。「{field}」は適用されていません — {reason}。",
+        Key::UnappliedBannerOne => "保存しました。「{field}」は適用されていません。{reason}",
         Key::UnappliedBannerMany => "保存しました。{count} 件のフィールドが適用されていません。",
         Key::UnappliedFieldLine => "未適用。保存されている値は {value} です。",
         Key::UnappliedFieldLineNothing => {
             "未適用。このフィールドには保存されている値がありません。"
         }
-        Key::UnappliedReasonStored => "保存されている値は {value} です",
-        Key::UnappliedReasonNothing => "保存されている値はありません",
+        Key::UnappliedReasonStored => "保存されている値は {value} です。",
+        Key::UnappliedReasonNothing => "保存されている値はありません。",
         Key::UnappliedFieldUrlPathOp => "URLパスの演算子",
         Key::UnappliedFieldRespondMode => "レスポンスモード",
         Key::UnappliedFieldRespondFile => "レスポンスファイル",
@@ -541,5 +541,45 @@ pub fn t(key: Key) -> &'static str {
         Key::WizardCreatedStarterEmpty => "ルールセットを追加して始めましょう。",
         Key::WizardCreatedStarterMinimal => "はじめの一歩として GET /health ルールを用意しました。",
         Key::WizardCreatedStarterShopApi => "Shop API のサンプルルールを読み込みました。",
+        Key::ProblemDetailRejected => "{reason}ワークスペースの内容は変更されていません。",
+        Key::UnappliedDrawerLine => "{label}: {field}。{reason}",
+        Key::ReasonHostNotIp => "ホストは IP アドレスで指定してください（例: 127.0.0.1）。",
+        Key::ReasonPortRange => "ポートは 1〜65535 の数値で指定してください。",
+        Key::ReasonPatternEmpty => {
+            "一覧に空のパターンがあります。削除するか、値を入力してください。"
+        }
+        Key::ReasonPathRelative => {
+            "パスはワークスペースフォルダーからの相対パスで指定してください。"
+        }
+        Key::ReasonPathBackslash => "フォルダーの区切りには \\ ではなく / を使用してください。",
+        Key::ReasonPathEmptyComponent => "パスに空のフォルダー名があります。",
+        Key::ReasonPathDotComponent => "パスに . や .. は使用できません。",
+        Key::ReasonPathEmpty => "ファイルパスを入力してください。",
+        Key::ReasonUrlOperatorWithoutPath => {
+            "演算子には URL パスが必要です。パスを入力するか、演算子を解除してください。"
+        }
+        Key::ReasonUrlPathWithoutOperator => {
+            "URL パスには演算子が必要です。比較方法を選択してください。"
+        }
+        Key::ReasonMethod => {
+            "メソッドは GET、POST、PUT、DELETE のいずれか、または空（すべてのメソッド）で指定してください。"
+        }
+        Key::ReasonHeaderName => "ヘッダー名には英数字と - のみ使用できます。",
+        Key::ReasonNoValue => "Exists と Absent は値を取りません。",
+        Key::ReasonBodyPath => {
+            "user.id や items.0.sku のようなドット区切りのパスで指定してください（JSONPath は使用できません）。"
+        }
+        Key::ReasonBodyJson => "期待値は有効な JSON で指定してください。",
+        Key::ReasonBodyNumber => "期待値は数値で指定してください。",
+        Key::ReasonBodyInteger => "期待値は整数で指定してください。",
+        Key::ReasonStatus => {
+            "ステータスは 100〜599 のコードで指定してください。コードのあとに理由句を続けることもできます（例: 404 Not Found）。"
+        }
+        Key::ReasonDelay => "遅延はミリ秒単位の整数で指定してください。",
+        Key::ReasonWeight => "重みは 0 以上の整数で指定してください。",
+        Key::ReasonPriority => "優先度は整数で指定してください。",
+        Key::ReasonUnsaid => {
+            "値は受け付けられませんでしたが、理由を提示できません。下の詳細に原因が示されます。"
+        }
     }
 }

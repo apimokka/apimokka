@@ -12,10 +12,13 @@
 //! than executed in this task.
 
 use apimokka_i18n::{Key, Locale};
-use apimokka_model::workspace_port::{map_response, map_rule_match, parse_rule_set_path};
+use apimokka_model::workspace_port::{
+    FieldErrorKind, map_response, map_rule_match, parse_rule_set_path,
+};
 use apimokka_model::{
-    CollectionEdit, ConditionEdit, EditIntent, EditOutcome, EditTransaction, NodeId, ResponseMode,
-    RuleEditPayload, RuleSetId, WorkspaceEditValue, WorkspaceNodeKind, WorkspaceRootKey, mock,
+    CollectionEdit, ConditionEdit, EditIntent, EditOutcome, EditTransaction, FieldError, NodeId,
+    ResponseMode, RuleEditPayload, RuleSetId, WorkspaceEditValue, WorkspaceNodeKind,
+    WorkspaceRootKey, mock,
 };
 use iced::{Element, Subscription, Theme};
 
@@ -40,6 +43,7 @@ use runtime::SessionGeneration;
 pub use runtime::{RuntimeAction, RuntimeInFlight, RuntimeRequestToken};
 use workspace_session::RulePrototype;
 mod drafts;
+mod rejection_text;
 mod unapplied_text;
 
 // ── Theme choice ──────────────────────────────────────────────────────────────
@@ -1779,9 +1783,12 @@ impl App {
                 let value = match v.parse::<i64>() {
                     Ok(value) => value,
                     Err(error) => {
+                        // The text is not a number at all: the sentence is the
+                        // port's, the technical line is the parser's own.
                         self.present_operation_problem(
                             TransientOperation::Root(WorkspaceRootKey::ListenerPort),
                             Key::ProblemTitleListenerPort,
+                            &FieldError::new("root_value", FieldErrorKind::InvalidInteger),
                             error.to_string(),
                         );
                         return;
@@ -2430,26 +2437,40 @@ impl App {
         }
     }
 
+    /// A refusal with no field to name: the configuration-edit arms and the
+    /// rule-set creation. The detail is the generic one.
     fn present_workspace_problem(&mut self, title: Key, technical: String) {
+        let detail = self.t(Key::ProblemDetailFieldRejected).to_owned();
+        self.show_rejection(title, detail, technical);
+    }
+
+    fn show_rejection(&mut self, title: Key, detail: String, technical: String) {
         self.transient_problem_kind = Some(TransientProblemKind::Operation);
         self.transient_problem_operation = None;
         self.last_problem = Some(
-            apimokka_model::FriendlyProblem::new(
-                self.t(title),
-                self.t(Key::ProblemDetailFieldRejected),
-                None,
-            )
-            .with_technical(technical),
+            apimokka_model::FriendlyProblem::new(self.t(title), detail, None)
+                .with_technical(technical),
         );
     }
 
+    /// A field's own refusal (MK-065 task 056): the detail says why, from the
+    /// same table the save report reads, and the technical line stays the raw
+    /// text it was handed.
     fn present_operation_problem(
         &mut self,
         operation: TransientOperation,
         title: Key,
+        error: &FieldError,
         technical: String,
     ) {
-        self.present_workspace_problem(title, technical);
+        let reason = self.rejection_sentence(
+            rejection_text::ReasonSubject::of_operation(operation),
+            error,
+        );
+        let detail = self
+            .t(Key::ProblemDetailRejected)
+            .replace("{reason}", &reason);
+        self.show_rejection(title, detail, technical);
         self.transient_problem_operation = Some(operation);
     }
 
@@ -4679,8 +4700,14 @@ mod global_save_tests;
 mod fallback_save_history_tests;
 
 #[cfg(test)]
+#[path = "app/key_census.rs"]
+mod key_census;
+#[cfg(test)]
 #[path = "app/localised_problems_tests.rs"]
 mod localised_problems_tests;
+#[cfg(test)]
+#[path = "app/rejection_text_tests.rs"]
+mod rejection_text_tests;
 
 #[cfg(test)]
 #[path = "app/navigation.rs"]

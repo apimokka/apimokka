@@ -37,6 +37,7 @@ impl App {
                 self.present_operation_problem(
                     operation,
                     Key::ProblemTitleWorkspaceSetting,
+                    &error,
                     error.to_string(),
                 );
                 return;
@@ -116,13 +117,10 @@ impl App {
                 (Key::ProblemTitleRulePriority, "priority", stored)
             }
         };
+        let error = FieldError::new(name, FieldErrorKind::InvalidInteger);
         match stored {
             Ok(()) => self.clear_operation_problem(operation),
-            Err(_) => self.present_operation_problem(
-                operation,
-                title,
-                FieldError::new(name, FieldErrorKind::InvalidInteger).to_string(),
-            ),
+            Err(_) => self.present_operation_problem(operation, title, &error, error.to_string()),
         }
     }
 
@@ -191,6 +189,7 @@ impl App {
                 self.present_operation_problem(
                     operation,
                     Key::ProblemTitleRuleEdit,
+                    &error,
                     error.to_string(),
                 );
                 return;
@@ -258,6 +257,7 @@ impl App {
                 self.present_operation_problem(
                     operation,
                     Key::ProblemTitleResponseEdit,
+                    &error,
                     error.to_string(),
                 );
                 return;
@@ -328,6 +328,7 @@ impl App {
                 self.present_operation_problem(
                     operation,
                     Key::ProblemTitleResponseEdit,
+                    &error,
                     error.to_string(),
                 );
                 return;
@@ -402,6 +403,7 @@ impl App {
                 self.present_operation_problem(
                     operation,
                     Key::ProblemTitleHeaderCondition,
+                    &error,
                     error.to_string(),
                 );
                 return;
@@ -678,6 +680,7 @@ impl App {
                 self.present_operation_problem(
                     operation,
                     Key::ProblemTitleBodyCondition,
+                    &error,
                     error.to_string(),
                 );
                 return;

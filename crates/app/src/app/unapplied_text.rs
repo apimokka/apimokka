@@ -6,6 +6,7 @@
 //! change is one edit per locale. The predicate that finds the fields is
 //! `workspace_session::unapplied`; this file only says what it found.
 
+use super::rejection_text::ReasonSubject;
 use super::workspace_session::{
     PerRuleNumber, RespondField, StoredValue, Unapplied, UnappliedField,
 };
@@ -70,7 +71,14 @@ impl App {
                     PerRuleNumber::Priority => Key::RulePriorityLabel,
                 })
                 .to_owned(),
-            UnappliedField::Rule { .. } => self.t(Key::UnappliedFieldRule).to_owned(),
+            // No field can be named, but the rule can: its summary is what the
+            // sidebar and the editor header show (task 056 §7). A rule that is
+            // gone from the store has none, and keeps the generic words.
+            UnappliedField::Rule { rule_id } => self
+                .snapshot
+                .as_ref()
+                .and_then(|session| session.rule_summary(rule_id))
+                .unwrap_or_else(|| self.t(Key::UnappliedFieldRule).to_owned()),
         }
     }
 
@@ -87,11 +95,16 @@ impl App {
         }
     }
 
-    /// The reason: the rejection's own wording when the text did not map,
-    /// and the stored value when it mapped and still disagrees.
+    /// The reason, as one sentence (MK-065 task 056). The refusal's own
+    /// sentence when the text did not map; the stored value when it mapped and
+    /// still disagrees. Both compose the same way after "was not applied."
     pub(crate) fn unapplied_reason(&self, unapplied: &Unapplied) -> String {
-        if let Some(reason) = &unapplied.reason {
-            return reason.clone();
+        if let Some(error) = &unapplied.reason {
+            let subject = ReasonSubject::of_field(&unapplied.field);
+            return match subject {
+                Some(subject) => self.rejection_sentence(subject, error),
+                None => self.t(Key::ReasonUnsaid).to_owned(),
+            };
         }
         match self.unapplied_value(&unapplied.stored) {
             Some(value) => self
@@ -111,12 +124,10 @@ impl App {
 
     /// §4a: one drawer line per unapplied field.
     pub(crate) fn unapplied_drawer_line(&self, unapplied: &Unapplied) -> String {
-        format!(
-            "{}: {} — {}",
-            self.t(Key::UnappliedLabel),
-            self.unapplied_name(&unapplied.field),
-            self.unapplied_reason(unapplied)
-        )
+        self.t(Key::UnappliedDrawerLine)
+            .replace("{label}", self.t(Key::UnappliedLabel))
+            .replace("{field}", &self.unapplied_name(&unapplied.field))
+            .replace("{reason}", &self.unapplied_reason(unapplied))
     }
 
     /// §4b: the sentence the banner carries. One field is named; more than one

@@ -87,12 +87,6 @@ fn the_drawer_names_each_unapplied_field_in_both_locales_and_is_silent_without()
     for locale in [Locale::En, Locale::Ja] {
         let mut live = port_rejected();
         live.app.update(Message::ChangeLocale(locale));
-        let rejection = live
-            .app
-            .last_problem
-            .as_ref()
-            .and_then(|p| p.technical_detail.clone())
-            .expect("the rejection carries its wording");
         live.app.update(Message::SaveAll);
         let lines = last_save_report_lines(&live.app);
         let label = live.app.t(Key::UnappliedLabel);
@@ -104,8 +98,13 @@ fn the_drawer_names_each_unapplied_field_in_both_locales_and_is_silent_without()
             ours[0]
         );
         assert!(
-            ours[0].contains(&rejection),
-            "{locale:?}: the reason is the rejection's own wording: {}",
+            ours[0].contains(live.app.t(Key::ReasonPortRange)),
+            "{locale:?}: the reason is the table's sentence: {}",
+            ours[0]
+        );
+        assert!(
+            !ours[0].contains("ValueOutOfRange") && !ours[0].contains("root_value"),
+            "{locale:?}: no Rust identifier: {}",
             ours[0]
         );
     }
@@ -135,17 +134,17 @@ fn the_banner_states_the_save_and_the_field_in_one_sentence_over_a_standing_reje
     );
     let a = &live.app;
     let text = a.notice.clone().expect("a notice");
+    // Task 056: the expectation is built from the table, not from the
+    // rejection's technical line — the old one *was* the defect (D-52).
     let expected = a
         .t(Key::UnappliedBannerOne)
         .replace("{field}", a.t(Key::SettingsPort))
-        .replace(
-            "{reason}",
-            a.last_problem
-                .as_ref()
-                .and_then(|p| p.technical_detail.as_deref())
-                .unwrap(),
-        );
+        .replace("{reason}", a.t(Key::ReasonPortRange));
     assert_eq!(text, expected, "one sentence: the save, and the field");
+    assert!(
+        !text.contains("ValueOutOfRange") && !text.contains("root_value"),
+        "no Rust identifier in the sentence: {text}"
+    );
 }
 
 #[test]
@@ -326,7 +325,10 @@ fn a_shared_mapping_is_taken_apart_and_each_field_is_named_alone() {
         })
         .expect("the delay");
     assert_eq!(delay.stored, StoredValue::Text("120".into()));
-    assert!(delay.reason.as_deref().unwrap().contains("InvalidDelay"));
+    assert_eq!(
+        delay.reason.as_ref().map(|error| &error.kind),
+        Some(&apimokka_model::workspace_port::FieldErrorKind::InvalidDelay)
+    );
 
     // The match group: method alone.
     draft_mut(a).payload.respond.status = "201 Created".into();
@@ -560,13 +562,27 @@ fn a_rule_draft_that_cannot_be_lined_up_makes_the_prompt_ask_and_the_report_spea
 
         a.update(Message::SaveAll);
         let label = a.t(Key::UnappliedLabel);
-        let name = a.t(Key::UnappliedFieldRule);
+        // Task 056 §7: the rule's own summary, as the sidebar shows it; the
+        // generic words only for a rule the store no longer holds.
+        let UnappliedField::Rule { rule_id: named } = list[0].field else {
+            unreachable!("asserted above");
+        };
+        let name = a
+            .snapshot
+            .as_ref()
+            .and_then(|session| session.rule_summary(named))
+            .unwrap_or_else(|| a.t(Key::UnappliedFieldRule).to_owned());
+        assert_eq!(
+            name == a.t(Key::UnappliedFieldRule),
+            way.contains("gone"),
+            "{way}: the summary stands in for the generic words exactly when the rule exists"
+        );
         let lines = last_save_report_lines(a);
         assert!(
             lines
                 .iter()
-                .any(|l| l.starts_with(label) && l.contains(name)),
-            "{way}: the drawer names the rule: {lines:?}"
+                .any(|l| l.starts_with(label) && l.contains(&name)),
+            "{way}: the drawer names the rule {name:?}: {lines:?}"
         );
         assert_eq!(a.last_save_report.as_ref().unwrap().unapplied, list);
     }
@@ -631,5 +647,143 @@ fn the_longest_japanese_banner_fits_the_smallest_window() {
     assert!(
         banner_bottom < 350.0,
         "the banner takes under half the window"
+    );
+}
+
+// ── Task 056 §4: the longest sentence, plus what was already there ────────
+//
+// The detail is now `{reason} {unchanged}`, longer than any line measured
+// before. The worst pair is *found*, not assumed: every refusal a user can
+// reach is composed in Japanese, and the widest rejection detail and the
+// widest save sentence are the ones laid out at 880×700.
+
+#[test]
+fn the_longest_reason_banners_fit_the_smallest_window() {
+    use crate::app::rejection_text_tests::{cases, unapplied};
+    let japanese = || {
+        setup(
+            RoutesEmpty,
+            Some(AudienceMode::Expert),
+            Locale::Ja,
+            ThemeChoice::Light,
+        )
+    };
+    // Display width: a CJK character is two columns wide.
+    let width = |s: &str| {
+        s.chars()
+            .map(|c| if c.is_ascii() { 1 } else { 2 })
+            .sum::<usize>()
+    };
+
+    let mut probe = japanese();
+    let mut worst_detail = (0, "", String::new());
+    let mut worst_saved = (0, String::new());
+    for case in cases() {
+        probe.present_operation_problem(
+            case.operation,
+            Key::ProblemTitleResponseEdit,
+            &case.error,
+            case.error.to_string(),
+        );
+        let detail = probe.last_problem.as_ref().unwrap().detail.clone();
+        if width(&detail) > worst_detail.0 {
+            worst_detail = (width(&detail), case.what, detail);
+        }
+        let saved = probe
+            .unapplied_banner_text(std::slice::from_ref(&unapplied(&case)))
+            .unwrap();
+        if width(&saved) > worst_saved.0 {
+            worst_saved = (width(&saved), saved);
+        }
+    }
+    println!(
+        "widest rejection detail ({}): {}",
+        worst_detail.1, worst_detail.2
+    );
+    println!("widest save sentence: {}", worst_saved.1);
+
+    // Lay one staged app out at 880×700; assert and print where the banner's
+    // text sits. `others` are the banner's other texts, for its bottom edge.
+    let measure = |name: &str, app: App, text: &str, others: &[String]| {
+        let mut live = Live::new(app, Size::new(880.0, 700.0));
+        let texts = live.texts();
+        let rect = |needle: &str| {
+            texts
+                .iter()
+                .find(|(t, _)| t == needle)
+                .unwrap_or_else(|| panic!("{name}: {needle:?} is drawn; drawn: {texts:?}"))
+                .1
+        };
+        let d = rect(text);
+        let bottom = others
+            .iter()
+            .map(|o| {
+                let r = rect(o);
+                r.y + r.height
+            })
+            .fold(d.y + d.height, f32::max);
+        println!(
+            "{name}: x {:.1}..{:.1} of 880, y {:.1}..{:.1}, height {:.1}, banner text ends at y {bottom:.1} of 700",
+            d.x,
+            d.x + d.width,
+            d.y,
+            d.y + d.height,
+            d.height
+        );
+        assert!(
+            d.x >= 0.0 && d.x + d.width <= 880.0,
+            "{name}: inside the width: {d:?}"
+        );
+        assert!(
+            bottom < 350.0,
+            "{name}: the banner takes under half the window: {bottom}"
+        );
+        if let Some((_, x)) = texts.iter().find(|(t, _)| t == "✕") {
+            assert!(d.x + d.width <= x.x, "{name}: the detail ends before the ✕");
+        }
+    };
+
+    // The rejection banner, with the widest real detail and its technical line.
+    let mut a = japanese();
+    let title = a.t(Key::ProblemTitleResponseEdit).to_owned();
+    a.last_problem = Some(
+        apimokka_model::FriendlyProblem::new(title.clone(), worst_detail.2.clone(), None)
+            .with_technical("response_status: InvalidStatus"),
+    );
+    measure(
+        "rejection banner",
+        a,
+        &worst_detail.2,
+        &[
+            title,
+            "response_status: InvalidStatus".into(),
+            "詳細を隠す".into(),
+        ],
+    );
+
+    // The save banner, with the widest real sentence.
+    let mut a = japanese();
+    a.notice = Some(worst_saved.1.clone());
+    measure("save banner", a, &worst_saved.1, &[]);
+
+    // What was measured before this task, kept: the longest contract detail.
+    let mut a = japanese();
+    let (title, detail) = (
+        a.t(Key::ProblemTitleWorkspaceReload).to_owned(),
+        a.t(Key::ProblemDetailSaveContractUnverified).to_owned(),
+    );
+    a.last_problem = Some(
+        apimokka_model::FriendlyProblem::new(title.clone(), detail.clone(), None)
+            .with_technical("workspace commit status could not be verified"),
+    );
+    measure(
+        "contract banner (task 055)",
+        a,
+        &detail,
+        &[
+            title,
+            "workspace commit status could not be verified".into(),
+            "詳細を隠す".into(),
+        ],
     );
 }

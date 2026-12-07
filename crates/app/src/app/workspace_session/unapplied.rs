@@ -93,12 +93,13 @@ impl StoredValue {
 }
 
 /// One unapplied field: which, what is stored, and why it was refused when
-/// the text does not map. `reason` is the rejection's own wording.
+/// the text does not map. `reason` is the rejection itself, as a value: the
+/// words for it are chosen at the edge, in the reader's locale (MK-065 §3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unapplied {
     pub field: UnappliedField,
     pub stored: StoredValue,
-    pub reason: Option<String>,
+    pub reason: Option<FieldError>,
 }
 
 fn response_mode(mode: RespondMode) -> ResponseMode {
@@ -125,6 +126,16 @@ impl WorkspaceSession {
         found
     }
 
+    /// The rule as the sidebar and the editor header name it, when it is still
+    /// in the store (MK-065 task 056 §7).
+    pub fn rule_summary(&self, rule_id: NodeId) -> Option<String> {
+        self.rule_sets
+            .iter()
+            .flat_map(|rule_set| &rule_set.rules)
+            .find(|rule| rule.id == rule_id)
+            .map(|rule| rule.summary())
+    }
+
     pub fn unapplied_root(&self) -> Vec<Unapplied> {
         use WorkspaceEditValue as V;
         let drafts = &self.root_drafts;
@@ -133,7 +144,7 @@ impl WorkspaceSession {
             WorkspaceRootKey::ListenerIpAddress,
             WorkspaceRootKey::ListenerPort,
         ] {
-            let (typed, stored, stored_text): (Result<V, String>, V, String) = match key {
+            let (typed, stored, stored_text): (Result<V, FieldError>, V, String) = match key {
                 WorkspaceRootKey::ListenerIpAddress => (
                     Ok(V::String(drafts.listener_ip.clone())),
                     V::String(self.root_settings.listener_ip.clone()),
@@ -144,13 +155,15 @@ impl WorkspaceSession {
                         .listener_port
                         .parse::<i64>()
                         .map(V::Integer)
-                        .map_err(|error| error.to_string()),
+                        // Not a number at all: the sentence is the port's, and
+                        // only the live banner's technical line keeps the
+                        // standard library's own message (task 055 pinned it).
+                        .map_err(|_| FieldError::new("root_value", FieldErrorKind::InvalidInteger)),
                     V::Integer(self.root_settings.listener_port.into()),
                     self.root_settings.listener_port.to_string(),
                 ),
             };
-            let meant = typed
-                .and_then(|value| map_root_setting(key, value).map_err(|error| error.to_string()));
+            let meant = typed.and_then(|value| map_root_setting(key, value));
             let stored_mapped = map_root_setting(key, stored).ok();
             match meant {
                 Err(reason) => found.push(Unapplied {
@@ -250,7 +263,7 @@ impl WorkspaceSession {
                     field: *field,
                 },
                 stored: stored.clone(),
-                reason: mapped.as_ref().err().map(ToString::to_string),
+                reason: mapped.as_ref().err().cloned(),
             });
         }
     }
@@ -320,7 +333,7 @@ impl WorkspaceSession {
                     field: *field,
                 },
                 stored: stored.clone(),
-                reason: mapped.as_ref().err().map(ToString::to_string),
+                reason: mapped.as_ref().err().cloned(),
             });
         }
     }
@@ -378,7 +391,7 @@ impl WorkspaceSession {
                 found.push(Unapplied {
                     field: UnappliedField::Header { rule_id, index },
                     stored,
-                    reason: mapped.err().map(|error| error.to_string()),
+                    reason: mapped.err(),
                 });
             }
         }
@@ -416,7 +429,7 @@ impl WorkspaceSession {
                 found.push(Unapplied {
                     field: UnappliedField::Body { rule_id, index },
                     stored,
-                    reason: mapped.err().map(|error| error.to_string()),
+                    reason: mapped.err(),
                 });
             }
         }
@@ -445,7 +458,7 @@ impl WorkspaceSession {
                     .map_or(StoredValue::Nothing, |weight| {
                         StoredValue::text(weight.to_string())
                     }),
-                reason: Some(FieldError::new("weight", FieldErrorKind::InvalidInteger).to_string()),
+                reason: Some(FieldError::new("weight", FieldErrorKind::InvalidInteger)),
             });
         }
         if let Some(text) = draft.priority_text.as_deref()
@@ -461,9 +474,7 @@ impl WorkspaceSession {
                     .map_or(StoredValue::Nothing, |priority| {
                         StoredValue::text(priority.to_string())
                     }),
-                reason: Some(
-                    FieldError::new("priority", FieldErrorKind::InvalidInteger).to_string(),
-                ),
+                reason: Some(FieldError::new("priority", FieldErrorKind::InvalidInteger)),
             });
         }
     }

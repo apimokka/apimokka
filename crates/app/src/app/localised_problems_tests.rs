@@ -169,18 +169,26 @@ fn a_rejection_is_in_the_users_language_and_its_technical_line_is_untouched() {
         a.update(Message::SettingsSetPort("70000".into()));
         let (title, detail, technical) = held(&a);
         assert_eq!(title, a.t(Key::ProblemTitleWorkspaceSetting), "{locale:?}");
-        assert_eq!(detail, a.t(Key::ProblemDetailFieldRejected), "{locale:?}");
+        // Task 056: the detail now says why, from the reason table; the
+        // technical-line assertions below are task 055's and are unchanged.
+        let said = a
+            .t(Key::ProblemDetailRejected)
+            .replace("{reason}", a.t(Key::ReasonPortRange));
+        assert_eq!(detail, said, "{locale:?}");
         // §3: raw by contract, byte for byte, in either locale.
         assert_eq!(technical, "root_value: ValueOutOfRange", "{locale:?}");
         if locale == Locale::Ja {
             assert_ne!(title, english(Key::ProblemTitleWorkspaceSetting));
-            assert_ne!(detail, english(Key::ProblemDetailFieldRejected));
+            assert_ne!(detail, english(Key::ProblemDetailRejected));
         }
 
         a.update(Message::SettingsSetPort("abc".into()));
         let (title, detail, technical) = held(&a);
         assert_eq!(title, a.t(Key::ProblemTitleListenerPort), "{locale:?}");
-        assert_eq!(detail, a.t(Key::ProblemDetailFieldRejected), "{locale:?}");
+        assert_eq!(
+            detail, said,
+            "{locale:?}: text that is no number says the port's sentence"
+        );
         assert_eq!(technical, "invalid digit found in string", "{locale:?}");
     }
 }
@@ -260,27 +268,22 @@ fn the_creation_notice_is_one_key_with_two_placeholders_per_starter() {
 // ── Acceptance 1 and 2: a literal cannot get back in ──────────────────────
 
 /// Production code passes no string literal as a `FriendlyProblem` title or
-/// detail. The presenters take a `Key`, so a literal is a type error there;
-/// this covers the places a `FriendlyProblem` is built directly.
+/// detail, and sets no notice from a literal. The presenters take a `Key`, so
+/// a literal is a type error there; this covers the places a `FriendlyProblem`
+/// is built directly, and the notice channel.
 ///
-/// The files are listed, not discovered: reading the source tree at test time
-/// would make the application's own source "touch files", which the GUI rig's
-/// isolation guard (`ux_assert_app_reads_no_files`) rightly refuses to ignore.
-/// So a new file that builds a problem directly has to be added here; the
-/// presenters' signatures cover everything routed through them.
+/// Every production file is read, by the tree walk the control census and the
+/// key census use (`all_source_files`, the one place the rig's isolation guard
+/// allows a filesystem read), so a new file cannot be missed.
 #[test]
 fn no_production_source_builds_a_problem_from_a_literal() {
-    let files: &[(&str, &str)] = &[
-        ("app.rs", include_str!("../app.rs")),
-        ("app/runtime.rs", include_str!("runtime.rs")),
-        ("app/drafts.rs", include_str!("drafts.rs")),
-        ("app/unapplied_text.rs", include_str!("unapplied_text.rs")),
-        ("app/global_save.rs", include_str!("global_save.rs")),
-        ("shell/view.rs", include_str!("../shell/view.rs")),
-    ];
+    let files = crate::app::tests_mk023::all_source_files();
     let mut found = Vec::new();
     let mut seen = 0;
-    for (name, source) in files {
+    for (name, source) in &files {
+        if super::key_census::is_test_file(name, source) {
+            continue;
+        }
         let production = source.split("#[cfg(test)]").next().unwrap();
         let mut rest = production;
         while let Some(at) = rest.find("FriendlyProblem::new(") {
@@ -312,9 +315,38 @@ fn no_production_source_builds_a_problem_from_a_literal() {
             }
         }
     }
+    // Eight production constructors (task 055's walk). `>=`, not `>`: the
+    // slack the review found at 7 would let a constructor hide above a
+    // `#[cfg(test)]` and still pass.
     assert!(
-        seen >= 7,
+        seen >= 8,
         "the scan found only {seen} constructors; it is blind"
     );
-    assert!(found.is_empty(), "literal problem text: {found:?}");
+    // The notice channel: `self.notice = Some(<literal>)` is the other half
+    // of acceptance 1.
+    let mut notices = 0;
+    for (name, source) in &files {
+        if super::key_census::is_test_file(name, source) {
+            continue;
+        }
+        let production = source.split("#[cfg(test)]").next().unwrap();
+        for part in production.split("notice = Some(").skip(1) {
+            notices += 1;
+            let arg = part.trim_start();
+            if arg.starts_with('"') || arg.starts_with("format!") {
+                found.push(format!(
+                    "{name}: notice {}",
+                    arg.lines().next().unwrap_or("")
+                ));
+            }
+        }
+    }
+    assert!(
+        notices >= 2,
+        "the scan found {notices} notice assignments; it is blind"
+    );
+    assert!(
+        found.is_empty(),
+        "literal problem or notice text: {found:?}"
+    );
 }
