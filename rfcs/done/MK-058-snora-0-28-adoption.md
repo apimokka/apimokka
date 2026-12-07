@@ -183,6 +183,58 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 > snora's own drawn chrome will, and M6's evidence must describe its build.
 > Survey: `.git-exclude/reviewed/2026-12-03-c7-snora-survey.md`.
 >
+> **0.69.0, 2026-12-07 — twenty-seven minors, and the first notice whose
+> breaking changes break other teams and not us.** Letter:
+> `.git-exclude/upstream/snora/receive/0.69.0/snora-0.69.0-to-app-teams-release-news-2026-12-07.md`.
+> Assessed against the surface list above, on receipt:
+>
+> - **nothing forces a change.** 0.68 and 0.69 require no code change by
+>   snora's own account, and the one release since the 0.65 letter that can
+>   stop a consumer compiling — **0.67's `Icon` becoming `#[non_exhaustive]`**,
+>   which needs a `_` arm — does not reach us: the only `Icon` in the tree is
+>   `iced::widget::pick_list::Icon` (`theme.rs:734`), and it is **constructed,
+>   not matched**;
+> - **the one reply snora asks for does not apply, so nothing is sent.**
+>   RFC-148 (0.70) asks any team that expires toasts snora does not draw,
+>   through `Holds::sweep`, to say so — *"nothing would expire them after
+>   0.70."* `Holds`, `on_toast_attention` and `toast` appear **zero times** in
+>   `crates/`. The letter asks for no other reply;
+> - **0.70's compile break is outside our surface as well.** RFC-149 turns
+>   `design::button` and the design chips into builder types needing `.into()`.
+>   We call neither: our chips are our own (`shell/top_bar.rs:224` with
+>   `theme::chip_style`) and our buttons are iced's;
+> - **one item does reach us, and it is appearance, not code.** From 0.68 a
+>   **raised card and a tooltip draw no shadow in the two high-contrast
+>   presets**. We render four dialogs and the bottom drawer through
+>   `snora::design::render` with snora's own `Dialog` and `Sheet`
+>   (`shell/view.rs:77-116`), so the card snora draws for them is in scope.
+>   This **extends the lifting condition of 2026-10-21** from the modal dim to
+>   the card itself: the upgrade's first task re-captures M8's Pass A in both
+>   high-contrast presets **for the dialog card and the sheet**, not only for
+>   the dim. Our own surfaces are untouched — every `Shadow` we draw is built
+>   in `theme.rs`, which has recorded since MK-022 that high contrast carries
+>   separation by **border** because a shadow alone does not (`theme.rs:38`),
+>   and our ⓘ hint is `iced::widget::tooltip` with our own bubble style
+>   (`widgets/mod.rs:140`), not snora's;
+> - **two inputs for C7, neither a decision today.** 0.69 adds `soft_light`,
+>   `soft_dark` and `Appearance { scheme, contrast }`: the AAA presets were
+>   retired as an answer to the readability question **by measurement** — our
+>   `muted` is derived in `theme.rs` and read 4.55/5.01 under them too — so the
+>   soft presets get the same measurement before any hope is attached to them,
+>   and whether apimokka should offer six presets rather than four is a product
+>   question for after M6. And 0.69's RFC-147 scrolls keyboard-moved focus into
+>   view, which **this programme built for itself** (`app.rs:1996`'s `snap_to`,
+>   with `region_cursor.rs` asserting that landing on a scrolling region
+>   batches it), so adoption checks for a double scroll rather than assuming a
+>   gain;
+> - **§7's example-copy findings do not reach us** — apimokka never began as a
+>   copy of a snora example — but one deserves its reason rather than its
+>   conclusion. *"Eleven used iced's `button`, which no key can press"* is true
+>   of our buttons too, and it costs us nothing because MK-023's region cursor
+>   dispatches each control's own `activation_message` on Enter instead of
+>   relying on the widget being keyboard-activatable. That is the same
+>   confirmation 0.65 gave for iced's form controls, arriving a second time.
+>
 > **Standing practice from here, set with C7's conditional authorization on
 > 2026-11-09:** every snora notice that arrives gets **one paragraph here**,
 > assessing it against the surface list above, written on receipt rather than
