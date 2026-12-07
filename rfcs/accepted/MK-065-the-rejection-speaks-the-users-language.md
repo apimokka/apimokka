@@ -188,6 +188,29 @@ operator or the integer width in the error, and MK-064 §4c's field line
 already names the stored value beside the field. If the owner would rather be
 exact, the honest fix is a new `FieldErrorKind`, not a longer sentence.
 
+### 4e. The rule, which is not a field — added 2026-12-08
+
+§4a–§4c are a table of **fields**. Task 056 §7 gave a whole unapplied rule its
+own name (the summary the sidebar shows), and that exposed what the table has
+no row for: `UnappliedBannerOne` says *"The {field} field was not applied"*,
+and the reason clause falls back to *"Nothing is saved for it."* Both are wrong
+for a rule — a rule is not a field, and the rule **is** saved; it is the draft
+that could not be lined up with it. Three strings, decided here:
+
+| Key | EN | JA |
+|---|---|---|
+| `UnappliedBannerRule` (new) | `Saved. The rule {rule} was not applied. {reason}` | `保存しました。ルール「{rule}」は適用されていません。{reason}` |
+| `ReasonRuleUnmatched` (new) | `The application could not tell which of its fields differ. Open the rule and check it.` | `どのフィールドが異なるかを特定できませんでした。ルールを開いて確認してください。` |
+| `UnappliedBannerMany` (amended) | `Saved. {count} changes were not applied.` | `保存しました。{count} 件の変更が適用されていません。` |
+
+The third is a deliberate copy change to a string task 054 shipped: *fields*
+counts a rule as a field in exactly the mixed case that makes the plural banner
+appear. *Changes* is true of both, and the key does not move, so no call site
+and no census row changes.
+
+The drawer row needs no new key: `{label}: {field}. {reason}` reads correctly
+once `{reason}` is the sentence above.
+
 ## 5. Resolved where the notice is resolved, not at render
 
 The first design here was wrong and is recorded so it is not retried.
@@ -307,6 +330,45 @@ library's *"invalid digit found in string"*, so the banner's identifier is
 sometimes not even ours. Task 056 normalises that to
 `(ListenerPort, InvalidInteger)` for the sentence while leaving the technical
 line exactly as it is.
+
+## 6d. Task 056 as built, and the one guard it still wants — 2026-12-08
+
+Accepted at `e5e2797`. §4's table is in the tree unchanged — I read all 22 arms
+of `rejection_text::reason_key` against §4 myself, EN and JA — and **D-52 is
+closed**: no string a user reads carries a Rust identifier, over 46 driven
+refusals, with the forbidden-token list derived by `include_str!` from
+`FieldErrorKind` and `PathError`'s own source, so a new variant joins the
+property without anyone remembering to. `technical_detail` stays raw, and is
+now the only place an identifier appears.
+
+Three things the design did not foresee, recorded here so the next cycle has
+them:
+
+1. **Properties do not pin a pair.** The task asked for three properties — no
+   identifier, the three readings agree, no reachable pair is cannot-say — and
+   got them. None of them says *which* sentence a pair gets. `Key::Reason*`
+   appears four times in the test file; only `ReasonPortRange` is named. Swap
+   two sentences symmetrically and the key counts do not move, every property
+   holds, and the suite is green. The remedy was already in the house when I
+   wrote §12: task 055 pinned every **title** to its English literal, and I
+   asked for properties here instead of the same pinning. **Task 057.**
+
+2. **§7 made a rule read as a field.** Naming the rule by its summary is right,
+   but `UnappliedBannerOne` says *"The {field} field was not applied"* and the
+   reason clause falls back to *"Nothing is saved for it."* — so a lone
+   unapplied rule reads *"Saved. The POST /api/orders +headers(1) +body(2)
+   field was not applied. Nothing is saved for it."* A rule is not a field, and
+   the rule **is** saved; it is the draft that cannot be lined up. §4 has no
+   row for the rule case because §4 is a table of *fields*. **Task 057.**
+
+3. **The method sentence is true and the picker contradicts it.** §9.2 asked
+   whether the engine's set might be wider than the mapping's; the dev team's
+   walk found the other direction. Probed against the pinned engine at review:
+   `InvalidPayload { reason: "unsupported HTTP method `PATCH` — supported: GET,
+   POST, PUT, DELETE" }`. The mapping matches the engine word for word, and
+   MK-052 had already decided that the model retains unavailable choices so a
+   stored PATCH rule is not destroyed. **D-56, after M6** — and this task is
+   what lets it wait, since the refusal now reads as a sentence.
 
 ## 7. Non-goals
 
