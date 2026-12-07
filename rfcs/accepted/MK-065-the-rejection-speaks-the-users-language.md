@@ -245,6 +245,38 @@ MK-064 §5's clause also waits for 056, so the save banner and the rejection
 banner start saying the same sentence in the same commit, which was that
 section's point.
 
+## 6b. Task 055 as built — amended 2026-12-07
+
+**Accepted** (`1353bfd`). Three corrections to what §6 above assumed:
+
+- **Seventeen titles, not sixteen.** The dev team's walk found
+  *"Rule-set creation rejected"* (`app.rs:1193`), which my table missed. §6's
+  numbers were the walk's premise where they should have been its output; the
+  task said so and the task was right.
+- **The Japanese was amended at review**, in three places and for one reason:
+  レスポンス is the screen's noun — including `UndoResponseChanged`, which
+  occupies the *same banner slot* — so 応答 would have disagreed with the
+  application's other sentence about the same thing. Task 054's
+  `UnappliedFieldRespondMode` and `…RespondFile` moved with it. And 正規 was
+  dropped from the three contract details: it reads as *legitimate* rather than
+  *canonical*, and *"ワークスペースの内容は変更されていません"* says what the
+  English means.
+- **Two items carried into task 056**, neither a fault in task 055:
+  1. **A key census per production file, counts included.** The mapping
+     call-site → `Key` is unguarded at nine of thirteen presenter call sites:
+     two architect mutations swap a title key and leave all 545 cases green.
+     The delivered mapping is correct — every site was read against its old
+     literal — but a swap would be silent, which is the **D-28 class** one
+     cycle early. `app/control_census.rs` is the precedent, and counts rather
+     than a key *set* are what catch a swap inside one file.
+  2. **The drawer should name *which* rule.** `UnappliedField::Rule`'s line
+     says *"This rule"* / *このルール*; by construction no field can be named,
+     but the rule's own summary can.
+
+Task 055 also cleared the gate: `cargo audit` had been red since 2026-12-06 on
+two `serde_json` advisories, and MK-054 permits no exception where a compatible
+patched release exists. The lock moved at review; the gate is exit 0 again.
+
 ## 7. Non-goals
 
 - **The recovery action (D-54).** Not built, not deleted, not decided here.

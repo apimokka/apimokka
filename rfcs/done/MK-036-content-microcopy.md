@@ -142,6 +142,20 @@ JA strings are typically 10–30% wider than EN; designers must size button widt
 
 Substitutions in strings (`{n} issues`) use named placeholders, not positional indices, so translators can reorder them.
 
+**The documented exceptions, listed 2026-12-07 after task 055 (MK-065).** The
+rule above now holds for the whole application, including the problem banner
+and the wizard's creation notice, which were English literals until then. What
+stays untranslated, deliberately, is: **key caps** (`Esc`); **HTTP and JSON
+vocabulary** (`GET`, `content-type: application/json`), which
+[MK-039](./MK-039-intuitive-workflow-for-rusty-developers.md) keeps on purpose
+and whose relabeling it rejected; **unit symbols** (`ms`); **example values in
+placeholders** (`user.id`, `path/to/response.json`, `payments-mock`); and
+**mock file content** — `screens/routes/script_viewer.rs` composes a Rhai file
+body whose comments are English. The last is the only *prose* on this list, and
+it is here so a later sweep does not translate it: it stands in for a file on
+disk, which in production is the user's own and never localised. A participant
+reading it in session 2 is reading a file, not the interface.
+
 ## Voice for the Welcome / Wizard
 
 The pre-workspace surfaces (Welcome and Wizard) are slightly warmer than the workspace surfaces — these are the first impression for a new user. "Visual HTTP mock authoring" is a tagline; "Create a workspace to start authoring mock endpoints." is gentle.
