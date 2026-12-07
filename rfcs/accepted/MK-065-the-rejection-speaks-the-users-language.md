@@ -131,6 +131,7 @@ wrong, and where a bound exists, the bound.
 |---|---|---|
 | `ListenerIpAddress` + `ValueOutOfRange` | Host must be an IP address, such as 127.0.0.1. | ホストは IP アドレスで指定してください（例: 127.0.0.1）。 |
 | `ListenerPort` + `ValueOutOfRange` | Port must be a number between 1 and 65535. | ポートは 1〜65535 の数値で指定してください。 |
+| `ListenerPort` + `InvalidInteger` (added 2026-12-07 — the text is not a number at all, normalised from a `ParseIntError`) | Port must be a number between 1 and 65535. | ポートは 1〜65535 の数値で指定してください。 |
 | `FileTreeExtraExcludes` / `FileTreeInclude` + `Empty` | A pattern in the list is empty. Remove it, or give it a value. | 一覧に空のパターンがあります。削除するか、値を入力してください。 |
 
 ### 4b. Paths — shared by the four path settings and by `response_file`
@@ -276,6 +277,36 @@ section's point.
 Task 055 also cleared the gate: `cargo audit` had been red since 2026-12-06 on
 two `serde_json` advisories, and MK-054 permits no exception where a compatible
 patched release exists. The lock moved at review; the gate is exit 0 again.
+
+## 6c. The correction task 056 was issued on — 2026-12-07
+
+**The interim MK-064 §5 records was never implemented, and the architect then
+described the tree to the owner as though it had been.** Read at `HEAD`:
+`unapplied_reason` (`app/unapplied_text.rs:92`) returns `unapplied.reason`
+**first** — a rejection rendered with `to_string()` — and only falls back to
+the stored-value clause when a draft maps and still disagrees. The save
+banner and the drawer row both take it. An existing case
+(`app/headless_unapplied.rs:128`) builds its expected sentence by substituting
+`p.technical_detail`, so the behaviour is pinned, not accidental.
+
+What a user sees today after saving with a rejected port:
+
+```
+EN  Saved. The Port field was not applied — root_value: ValueOutOfRange.
+JA  保存しました。「ポート」は適用されていません — root_value: ValueOutOfRange。
+```
+
+**D-52 is therefore wider than its row said**: not an Expert-mode technical
+line, but the primary sentence after a save, in **Guided** too, in both
+locales, with the drawer row beside it. The row is corrected. No interim is
+worth applying now — task 056 is next and replaces the clause outright.
+
+And the seventh producer found while checking: the root-settings path
+(`unapplied.rs:152-159`) carries either a `FieldError` **or** the standard
+library's *"invalid digit found in string"*, so the banner's identifier is
+sometimes not even ours. Task 056 normalises that to
+`(ListenerPort, InvalidInteger)` for the sentence while leaving the technical
+line exactly as it is.
 
 ## 7. Non-goals
 

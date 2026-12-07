@@ -255,6 +255,16 @@ than from what the rejection says; **the architect's error, and §9 was right
 that only the implementation could settle it.** The same identifier is already
 on screen today — inline in Expert mode — which is now **D-52 (S3)**.
 
+**Corrected 2026-12-07: the interim below was decided and never built, and
+the architect twice described the tree as though it had been.** `unapplied_reason`
+returns `Unapplied.reason` — the rejection rendered with `to_string()` — before
+it ever reaches the stored-value clause, so the banner and the drawer row have
+been showing `root_value: ValueOutOfRange` all along, in Guided as well as
+Expert and in both locales. No interim is applied now:
+[MK-065](./MK-065-the-rejection-speaks-the-users-language.md) task 056 is next
+and replaces the clause with the sentence. The paragraph below is kept as
+written so the error is legible, not tidied away.
+
 **Interim, decided at review: the banner withholds the clause.** `{reason}` is
 dropped from the banner sentence and the reason stays in the drawer, because a
 Rust identifier in the most prominent sentence after a save is not a content

@@ -27,7 +27,7 @@ locale first, the reason second.
 | Task | Handoff | Covers |
 |---:|---|---|
 | 055 | [`055-the-banner-in-the-users-language.md`](./055-the-banner-in-the-users-language.md) | Every production title and detail keyed in both locales, resolved at composition; the title crosses the presenter boundary as a `Key`; the wizard notice; the technical line untouched. Closes **D-53**. Carries task 054's required `Rule {…}` case. **Accepted 2026-12-07** (`1353bfd`): 35 keys, English byte-identical three ways, the carried case discharged three ways, and a 17th title the architect's table had missed. |
-| 056 | *(not yet issued — after 055)* | MK-065 §4's sentence table, selected by §3's identity, filling the rejection banner's detail and MK-064 §5's `{reason}` from one table. Closes **D-52** and ends MK-064 §5's interim. **Carries two items from task 055's review:** a per-file key census with counts, and the drawer naming which rule. |
+| 056 | [`056-the-banner-says-why.md`](./056-the-banner-says-why.md) | MK-065 §4's sentence table, selected by §3's identity, filling the rejection banner's detail and MK-064 §5's `{reason}` from one table. Closes **D-52** and ends MK-064 §5's interim. **Carries two items from task 055's review:** a per-file key census with counts, and the drawer naming which rule. **Issued 2026-12-07**, and larger than this RFC first thought: MK-064 §5's interim was never built, so the save banner's own sentence shows the identifier in Guided as well — see §6c. |
 
 Three things this directory deliberately does not do: touch the technical line
 (MK-040 decided it), touch `FriendlyProblem`'s shape (MK-039 put it in the
