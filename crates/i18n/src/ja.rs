@@ -1,3 +1,9 @@
+//! Japanese strings: one exhaustive `match` over `Key`.
+//!
+//! Boundary decision: single-responsibility — the one table of Japanese
+//! strings; the compiler's exhaustiveness check against `keys.rs` and `en.rs`
+//! is the guarantee, and splitting the match would end it.
+
 use super::Key;
 
 pub fn t(key: Key) -> &'static str {
@@ -480,5 +486,60 @@ pub fn t(key: Key) -> &'static str {
         Key::UnappliedFieldHeader => "ヘッダー条件 {n}",
         Key::UnappliedFieldBody => "ボディ条件 {n}",
         Key::UnappliedFieldRule => "このルール",
+        Key::ProblemTitleWorkspaceSetting => "ワークスペース設定を変更できませんでした",
+        Key::ProblemTitleListenerPort => "リスナーポートを変更できませんでした",
+        Key::ProblemTitleRuleEdit => "ルールを変更できませんでした",
+        Key::ProblemTitleResponseEdit => "応答を変更できませんでした",
+        Key::ProblemTitleHeaderCondition => "ヘッダー条件を変更できませんでした",
+        Key::ProblemTitleBodyCondition => "ボディ条件を変更できませんでした",
+        Key::ProblemTitleRuleWeight => "ルールの重みを変更できませんでした",
+        Key::ProblemTitleRulePriority => "ルールの優先度を変更できませんでした",
+        Key::ProblemTitleConfigurationEdit => "設定の変更を適用できませんでした",
+        Key::ProblemTitleWorkspaceReload => "ワークスペースの再読み込みが必要です",
+        Key::ProblemTitleRuntimeAction => "サーバー操作に失敗しました",
+        Key::ProblemTitleNewerSaved => "新しい保存済み設定が未反映です",
+        Key::ProblemTitleWorkspaceSave => "ワークスペースの保存に失敗しました",
+        Key::ProblemTitleFallbackSave => "フォールバックの保存に失敗しました",
+        Key::ProblemTitleSaveIncomplete => "保存が完了しませんでした",
+        Key::ProblemTitleWorkspaceOpen => "ワークスペースを開けませんでした",
+        Key::ProblemTitleRuleSetCreation => "ルールセットを作成できませんでした",
+        Key::ProblemDetailFieldRejected => {
+            "正規のワークスペースは変更されていません。フィールドを修正して、もう一度お試しください。"
+        }
+        Key::ProblemDetailEditContract => {
+            "ワークスペースは正規の状態を変更しましたが、その結果が編集契約に違反しています。編集を続ける前にワークスペースを再読み込みしてください。"
+        }
+        Key::ProblemDetailCachedContract => {
+            "キャッシュされた正規のワークスペースは保持されましたが、検証結果がワークスペースポートと一致しません。編集を続ける前に再読み込みしてください。"
+        }
+        Key::ProblemDetailSaveContractVerified => {
+            "検証済みの保存範囲は保持されましたが、ワークスペースの結果が保存契約に違反しています。編集または再試行の前にワークスペースを再読み込みしてください。"
+        }
+        Key::ProblemDetailSaveContractUnverified => {
+            "アダプターの結果が保存契約に違反しているため、ワークスペースの確定状態を検証できませんでした。編集または再試行の前にワークスペースを再読み込みしてください。"
+        }
+        Key::ProblemDetailRuntimeRetained => {
+            "保存済み設定の実行フェーズは保持されました。利用可能なサーバー操作をもう一度実行してください。"
+        }
+        Key::ProblemDetailNewerSaved => {
+            "サーバー操作は成功しました。新しい保存済み設定には{action}が必要です。"
+        }
+        Key::ProblemDetailWorkspaceSave => {
+            "直前の保存を確認してください。検証済みの範囲は保持されています。残りの範囲をもう一度保存してください。"
+        }
+        Key::ProblemDetailFallbackSave => {
+            "直前の保存を確認してください。書き込みに成功した範囲は保持されています。残りのフォールバックファイルをもう一度保存してください。"
+        }
+        Key::ProblemDetailSaveIncomplete => "もう一度保存する前に、直前の保存を確認してください。",
+        Key::ProblemDetailAdmission => {
+            "このワークスペースには受け入れられない設定が含まれています。修正して、もう一度お試しください。"
+        }
+        Key::ProblemActionReload => "再読み込み",
+        Key::ProblemActionRestart => "再起動",
+        Key::ProblemActionRuntime => "サーバー操作",
+        Key::WizardCreatedNotice => "ワークスペース「{name}」を作成しました。{starter}",
+        Key::WizardCreatedStarterEmpty => "ルールセットを追加して始めましょう。",
+        Key::WizardCreatedStarterMinimal => "はじめの一歩として GET /health ルールを用意しました。",
+        Key::WizardCreatedStarterShopApi => "Shop API のサンプルルールを読み込みました。",
     }
 }

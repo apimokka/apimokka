@@ -1191,7 +1191,7 @@ impl App {
                     Ok(path) => path,
                     Err(error) => {
                         self.present_workspace_problem(
-                            "Rule-set creation rejected",
+                            Key::ProblemTitleRuleSetCreation,
                             error.to_string(),
                         );
                         return;
@@ -1781,7 +1781,7 @@ impl App {
                     Err(error) => {
                         self.present_operation_problem(
                             TransientOperation::Root(WorkspaceRootKey::ListenerPort),
-                            "Listener port rejected",
+                            Key::ProblemTitleListenerPort,
                             error.to_string(),
                         );
                         return;
@@ -2312,7 +2312,10 @@ impl App {
         let transaction = match EditTransaction::new(intents) {
             Ok(transaction) => transaction,
             Err(error) => {
-                self.present_workspace_problem("Configuration edit rejected", error.to_string());
+                self.present_workspace_problem(
+                    Key::ProblemTitleConfigurationEdit,
+                    error.to_string(),
+                );
                 return None;
             }
         };
@@ -2326,7 +2329,7 @@ impl App {
             }
             workspace_session::SessionApplyResult::ApplyFailure(failure) => {
                 self.present_workspace_problem(
-                    "Configuration edit rejected",
+                    Key::ProblemTitleConfigurationEdit,
                     failure.diagnostic.message,
                 );
                 None
@@ -2427,13 +2430,13 @@ impl App {
         }
     }
 
-    fn present_workspace_problem(&mut self, title: &str, technical: String) {
+    fn present_workspace_problem(&mut self, title: Key, technical: String) {
         self.transient_problem_kind = Some(TransientProblemKind::Operation);
         self.transient_problem_operation = None;
         self.last_problem = Some(
             apimokka_model::FriendlyProblem::new(
-                title,
-                "The canonical workspace was not changed. Correct the field and try again.",
+                self.t(title),
+                self.t(Key::ProblemDetailFieldRejected),
                 None,
             )
             .with_technical(technical),
@@ -2443,7 +2446,7 @@ impl App {
     fn present_operation_problem(
         &mut self,
         operation: TransientOperation,
-        title: &str,
+        title: Key,
         technical: String,
     ) {
         self.present_workspace_problem(title, technical);
@@ -2464,26 +2467,26 @@ impl App {
         self.transient_problem_operation = None;
     }
 
-    fn present_adopted_workspace_problem(&mut self, title: &str, technical: String) {
+    fn present_adopted_workspace_problem(&mut self, title: Key, technical: String) {
         self.transient_problem_kind = Some(TransientProblemKind::PostCommitContract);
         self.transient_problem_operation = None;
         self.last_problem = Some(
             apimokka_model::FriendlyProblem::new(
-                title,
-                "The workspace returned changed canonical state, but its result violated the editing contract. Reload the workspace before editing again.",
+                self.t(title),
+                self.t(Key::ProblemDetailEditContract),
                 None,
             )
             .with_technical(technical),
         );
     }
 
-    fn present_cached_workspace_problem(&mut self, title: &str, technical: String) {
+    fn present_cached_workspace_problem(&mut self, title: Key, technical: String) {
         self.transient_problem_kind = Some(TransientProblemKind::NonAdoptingReadContract);
         self.transient_problem_operation = None;
         self.last_problem = Some(
             apimokka_model::FriendlyProblem::new(
-                title,
-                "The cached canonical workspace was retained, but validation no longer matches the workspace port. Reload before editing again.",
+                self.t(title),
+                self.t(Key::ProblemDetailCachedContract),
                 None,
             )
             .with_technical(technical),
@@ -3703,18 +3706,18 @@ impl App {
             return;
         };
         let recovery = match progress_trust {
-            ProgressTrust::Verified => {
-                "The verified saved prefix was retained, but the workspace result violated the save contract. Reload the workspace before editing or retrying."
-            }
-            ProgressTrust::Unverified => {
-                "Workspace commit status could not be verified because the adapter result violated the save contract. Reload the workspace before editing or retrying."
-            }
+            ProgressTrust::Verified => Key::ProblemDetailSaveContractVerified,
+            ProgressTrust::Unverified => Key::ProblemDetailSaveContractUnverified,
         };
         self.transient_problem_kind = Some(TransientProblemKind::PostCommitContract);
         self.transient_problem_operation = None;
         self.last_problem = Some(
-            apimokka_model::FriendlyProblem::new("Workspace reload required", recovery, None)
-                .with_technical(reason.clone()),
+            apimokka_model::FriendlyProblem::new(
+                self.t(Key::ProblemTitleWorkspaceReload),
+                self.t(recovery),
+                None,
+            )
+            .with_technical(reason.clone()),
         );
     }
 
@@ -3732,28 +3735,29 @@ impl App {
                     },
                 ..
             } => (
-                "Workspace save failed",
-                "Review the last save attempt. The verified prefix was retained; retry the remaining scopes.",
+                Key::ProblemTitleWorkspaceSave,
+                Key::ProblemDetailWorkspaceSave,
                 cause.detail().to_owned(),
             ),
             GlobalSaveReport {
                 fallback: FallbackSaveReport::Failed { failure, .. },
                 ..
             } => (
-                "Fallback save failed",
-                "Review the last save attempt. Successfully written scopes were retained; retry the remaining fallback files.",
+                Key::ProblemTitleFallbackSave,
+                Key::ProblemDetailFallbackSave,
                 failure.cause.detail().to_owned(),
             ),
             _ => (
-                "Save did not complete",
-                "Review the last save attempt before retrying.",
+                Key::ProblemTitleSaveIncomplete,
+                Key::ProblemDetailSaveIncomplete,
                 format!("global save completion: {completion:?}"),
             ),
         };
         self.transient_problem_kind = Some(TransientProblemKind::Save);
         self.transient_problem_operation = None;
         self.last_problem = Some(
-            apimokka_model::FriendlyProblem::new(summary, recovery, None).with_technical(technical),
+            apimokka_model::FriendlyProblem::new(self.t(summary), self.t(recovery), None)
+                .with_technical(technical),
         );
     }
 
@@ -3908,14 +3912,18 @@ impl App {
         self.tab = WorkspaceTab::Routes;
         self.server_state = ServerState::Stopped;
         self.notice_replaces_rejection = false;
-        self.notice = Some(format!(
-            "Workspace \"{name}\" created. {}",
-            match self.wizard.starter {
-                WizardStarter::Empty => "Add a rule set to get started.",
-                WizardStarter::Minimal => "A starter GET /health rule is ready.",
-                WizardStarter::ShopApi => "Shop API example rules are loaded.",
-            }
-        ));
+        // One key with two named placeholders, so a translation can reorder
+        // them (MK-036); the starter clause is a key of its own.
+        let starter = self.t(match self.wizard.starter {
+            WizardStarter::Empty => Key::WizardCreatedStarterEmpty,
+            WizardStarter::Minimal => Key::WizardCreatedStarterMinimal,
+            WizardStarter::ShopApi => Key::WizardCreatedStarterShopApi,
+        });
+        self.notice = Some(
+            self.t(Key::WizardCreatedNotice)
+                .replace("{name}", &name)
+                .replace("{starter}", starter),
+        );
     }
 
     // ── MK-023 slice 2 (task 027): the region/cursor keyboard model ────────
@@ -4387,8 +4395,8 @@ impl App {
                 self.transient_problem_operation = None;
                 self.last_problem = Some(
                     apimokka_model::FriendlyProblem::new(
-                        "The workspace could not be opened",
-                        "The workspace contains configuration that cannot be admitted. Correct it and try again.",
+                        self.t(Key::ProblemTitleWorkspaceOpen),
+                        self.t(Key::ProblemDetailAdmission),
                         None,
                     )
                     .with_technical(error.to_string()),
@@ -4669,6 +4677,10 @@ mod global_save_tests;
 #[cfg(test)]
 #[path = "app/fallback_save_history_tests.rs"]
 mod fallback_save_history_tests;
+
+#[cfg(test)]
+#[path = "app/localised_problems_tests.rs"]
+mod localised_problems_tests;
 
 #[cfg(test)]
 #[path = "app/navigation.rs"]

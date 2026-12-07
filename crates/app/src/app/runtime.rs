@@ -1,6 +1,7 @@
 use super::{App, TransientProblemKind};
 use crate::message::Message;
 use crate::shell::top_bar::ServerState;
+use apimokka_i18n::Key;
 use apimokka_model::{FriendlyProblem, RuntimeEffect};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -172,8 +173,8 @@ impl App {
         self.transient_problem_operation = None;
         self.last_problem = Some(
             FriendlyProblem::new(
-                "Runtime action failed",
-                "The saved-configuration runtime phase was retained. Retry the available server action.",
+                self.t(Key::ProblemTitleRuntimeAction),
+                self.t(Key::ProblemDetailRuntimeRetained),
                 None,
             )
             .with_technical(technical),
@@ -191,15 +192,16 @@ impl App {
 
     fn present_newer_saved_configuration(&mut self) {
         let action = match self.runtime_phase() {
-            RuntimeEffect::Reload => "reload",
-            RuntimeEffect::Restart => "restart",
-            RuntimeEffect::None => "runtime action",
+            RuntimeEffect::Reload => Key::ProblemActionReload,
+            RuntimeEffect::Restart => Key::ProblemActionRestart,
+            RuntimeEffect::None => Key::ProblemActionRuntime,
         };
         self.transient_problem_kind = Some(TransientProblemKind::Runtime);
         self.transient_problem_operation = None;
         self.last_problem = Some(FriendlyProblem::new(
-            "Newer saved configuration is pending",
-            format!("Runtime action succeeded; newer saved configuration still needs {action}."),
+            self.t(Key::ProblemTitleNewerSaved),
+            self.t(Key::ProblemDetailNewerSaved)
+                .replace("{action}", self.t(action)),
             None,
         ));
     }
@@ -228,9 +230,11 @@ impl App {
         let technical = technical.unwrap_or_else(|| "workspace session is faulted".into());
         match adoption {
             Some(super::workspace_session::ContractFaultAdoption::NonAdoptingRead) => {
-                self.present_cached_workspace_problem("Workspace reload required", technical)
+                self.present_cached_workspace_problem(Key::ProblemTitleWorkspaceReload, technical)
             }
-            _ => self.present_adopted_workspace_problem("Workspace reload required", technical),
+            _ => {
+                self.present_adopted_workspace_problem(Key::ProblemTitleWorkspaceReload, technical)
+            }
         }
         self.recompute_dirty();
         true

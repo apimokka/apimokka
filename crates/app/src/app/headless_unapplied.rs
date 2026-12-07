@@ -498,3 +498,138 @@ fn typing_into_a_field_with_its_line_present_loses_no_character() {
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+// ── Task 055 §5: the fail-loud branch reports, it is never silent ─────────
+//
+// `UnappliedField::Rule` is what a draft becomes when it cannot be lined up
+// with the stored rule. No field exists to name, so the whole rule is
+// reported. The state is built directly; each of the three ways in is one
+// case, and each must make the leave prompt ask and the report speak.
+
+#[test]
+fn a_rule_draft_that_cannot_be_lined_up_makes_the_prompt_ask_and_the_report_speak() {
+    use crate::shell::bottom_drawer::last_save_report_lines;
+
+    type Break = fn(&mut App);
+    let ways: [(&str, Break); 3] = [
+        ("the rule is gone from the store", |a| {
+            let id = rule_id(a);
+            let session = a.snapshot.as_mut().unwrap();
+            let draft = session.ensure_rule_draft(id).unwrap().clone();
+            let ghost = apimokka_model::NodeId::new();
+            session.rule_drafts.insert(ghost, draft);
+            session.rule_drafts.remove(&id);
+        }),
+        ("the header rows no longer match their bindings", |a| {
+            draft_mut(a).payload.headers.pop();
+        }),
+        ("the draft has fewer conditions than the store", |a| {
+            let draft = draft_mut(a);
+            draft.payload.headers.clear();
+            draft.header_bindings.clear();
+        }),
+    ];
+    for (way, broken) in ways {
+        let mut live = editor_on_rule(2);
+        let a = &mut live.app;
+        assert!(found(a).is_empty(), "{way}: setup sanity — nothing pending");
+        // The fixture opens with unsaved work, so the prompt asks for another
+        // reason too; its pending half is what this case is about.
+        let baseline_dirty = a.dirty_count;
+        broken(a);
+
+        let list = found(a);
+        assert_eq!(list.len(), 1, "{way}: {list:?}");
+        assert!(
+            matches!(list[0].field, UnappliedField::Rule { .. }),
+            "{way}: {list:?}"
+        );
+        assert!(
+            a.snapshot.as_ref().unwrap().has_pending_drafts(),
+            "{way}: silence is impossible"
+        );
+        assert!(
+            a.requires_workspace_confirmation(),
+            "{way}: the leave prompt asks"
+        );
+        a.dirty_count = 0;
+        assert!(
+            a.requires_workspace_confirmation(),
+            "{way}: with nothing else unsaved ({baseline_dirty} before), the pending rule alone asks"
+        );
+
+        a.update(Message::SaveAll);
+        let label = a.t(Key::UnappliedLabel);
+        let name = a.t(Key::UnappliedFieldRule);
+        let lines = last_save_report_lines(a);
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with(label) && l.contains(name)),
+            "{way}: the drawer names the rule: {lines:?}"
+        );
+        assert_eq!(a.last_save_report.as_ref().unwrap().unapplied, list);
+    }
+}
+
+// ── Task 055 §0 / acceptance 7: the longest Japanese banner at 880×700 ────
+//
+// MK-036: no JA string truncates the banner. The pair is the longest title
+// with the longest detail the reducer can compose (a post-commit contract
+// fault: the unverified save-contract detail), plus the raw technical line
+// Expert shows inline. It cannot be reached from the real UI without a faulty
+// adapter, so it is staged here with the same keys the presenter uses; the
+// real UI's reachable worst case is the one capture in the evidence.
+
+#[test]
+fn the_longest_japanese_banner_fits_the_smallest_window() {
+    let mut a = setup(
+        RoutesEmpty,
+        Some(AudienceMode::Expert),
+        Locale::Ja,
+        ThemeChoice::Light,
+    );
+    let title = a.t(Key::ProblemTitleWorkspaceReload);
+    let detail = a.t(Key::ProblemDetailSaveContractUnverified);
+    a.last_problem = Some(
+        apimokka_model::FriendlyProblem::new(title, detail, None)
+            .with_technical("workspace commit status could not be verified"),
+    );
+    let mut live = Live::new(a, Size::new(880.0, 700.0));
+    let texts = live.texts();
+    let find = |needle: &str| {
+        texts
+            .iter()
+            .find(|(t, _)| t == needle)
+            .unwrap_or_else(|| panic!("{needle:?} is drawn; drawn: {texts:?}"))
+            .1
+    };
+    let (t, d, x) = (find(title), find(detail), find("✕"));
+    println!("title  {t:?}\ndetail {d:?}\n✕      {x:?}");
+    let line = crate::theme::line_height::body_small();
+    println!("detail height {:.1} px, line height {line:?}", d.height);
+    for (name, r) in [("title", t), ("detail", d), ("✕", x)] {
+        assert!(
+            r.x >= 0.0 && r.x + r.width <= 880.0,
+            "{name} inside the width: {r:?}"
+        );
+        assert!(
+            r.y >= 0.0 && r.y + r.height <= 700.0,
+            "{name} inside the height: {r:?}"
+        );
+    }
+    assert!(d.x + d.width <= x.x, "the detail ends before the ✕ begins");
+    // Whole-text check: the paragraph is laid out in full, so its height is
+    // what wrapping needs; the banner must leave room for the workspace.
+    let banner_bottom = live
+        .texts()
+        .iter()
+        .filter(|(t, _)| t.starts_with("workspace commit") || t == "詳細を隠す")
+        .map(|(_, r)| r.y + r.height)
+        .fold(0.0_f32, f32::max);
+    println!("banner text ends at y = {banner_bottom:.1} of 700");
+    assert!(
+        banner_bottom < 350.0,
+        "the banner takes under half the window"
+    );
+}

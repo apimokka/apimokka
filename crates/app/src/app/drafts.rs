@@ -16,6 +16,7 @@ use super::{
     workspace_session,
     workspace_session::{PerRuleNumber, parse_per_rule},
 };
+use apimokka_i18n::Key;
 use apimokka_model::workspace_port::{
     FieldErrorKind, map_body_condition, map_header_condition, map_response, map_root_setting,
     map_rule_match,
@@ -35,7 +36,7 @@ impl App {
             Err(error) => {
                 self.present_operation_problem(
                     operation,
-                    "Workspace setting rejected",
+                    Key::ProblemTitleWorkspaceSetting,
                     error.to_string(),
                 );
                 return;
@@ -105,14 +106,14 @@ impl App {
                 let stored = parse_per_rule::<u32>(&value).map(|weight| {
                     self.update_rule_prototype(|prototype| prototype.weight = weight);
                 });
-                ("Rule weight rejected", "weight", stored)
+                (Key::ProblemTitleRuleWeight, "weight", stored)
             }
             PerRuleNumber::Priority => {
                 draft.priority_text = Some(value.clone());
                 let stored = parse_per_rule::<i32>(&value).map(|priority| {
                     self.update_rule_prototype(|prototype| prototype.priority = priority);
                 });
-                ("Rule priority rejected", "priority", stored)
+                (Key::ProblemTitleRulePriority, "priority", stored)
             }
         };
         match stored {
@@ -187,7 +188,11 @@ impl App {
         let rule_match = match map_rule_match(&draft.url_path, draft.url_path_op, &draft.method) {
             Ok(value) => value,
             Err(error) => {
-                self.present_operation_problem(operation, "Rule edit rejected", error.to_string());
+                self.present_operation_problem(
+                    operation,
+                    Key::ProblemTitleRuleEdit,
+                    error.to_string(),
+                );
                 return;
             }
         };
@@ -252,7 +257,7 @@ impl App {
             Err(error) => {
                 self.present_operation_problem(
                     operation,
-                    "Response edit rejected",
+                    Key::ProblemTitleResponseEdit,
                     error.to_string(),
                 );
                 return;
@@ -322,7 +327,7 @@ impl App {
             Err(error) => {
                 self.present_operation_problem(
                     operation,
-                    "Response edit rejected",
+                    Key::ProblemTitleResponseEdit,
                     error.to_string(),
                 );
                 return;
@@ -396,7 +401,7 @@ impl App {
             Err(error) => {
                 self.present_operation_problem(
                     operation,
-                    "Header condition rejected",
+                    Key::ProblemTitleHeaderCondition,
                     error.to_string(),
                 );
                 return;
@@ -672,7 +677,7 @@ impl App {
             Err(error) => {
                 self.present_operation_problem(
                     operation,
-                    "Body condition rejected",
+                    Key::ProblemTitleBodyCondition,
                     error.to_string(),
                 );
                 return;

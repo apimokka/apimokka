@@ -504,5 +504,60 @@ pub fn t(key: Key) -> &'static str {
         Key::UnappliedFieldHeader => "Header condition {n}",
         Key::UnappliedFieldBody => "Body condition {n}",
         Key::UnappliedFieldRule => "This rule",
+        Key::ProblemTitleWorkspaceSetting => "Workspace setting rejected",
+        Key::ProblemTitleListenerPort => "Listener port rejected",
+        Key::ProblemTitleRuleEdit => "Rule edit rejected",
+        Key::ProblemTitleResponseEdit => "Response edit rejected",
+        Key::ProblemTitleHeaderCondition => "Header condition rejected",
+        Key::ProblemTitleBodyCondition => "Body condition rejected",
+        Key::ProblemTitleRuleWeight => "Rule weight rejected",
+        Key::ProblemTitleRulePriority => "Rule priority rejected",
+        Key::ProblemTitleConfigurationEdit => "Configuration edit rejected",
+        Key::ProblemTitleWorkspaceReload => "Workspace reload required",
+        Key::ProblemTitleRuntimeAction => "Runtime action failed",
+        Key::ProblemTitleNewerSaved => "Newer saved configuration is pending",
+        Key::ProblemTitleWorkspaceSave => "Workspace save failed",
+        Key::ProblemTitleFallbackSave => "Fallback save failed",
+        Key::ProblemTitleSaveIncomplete => "Save did not complete",
+        Key::ProblemTitleWorkspaceOpen => "The workspace could not be opened",
+        Key::ProblemTitleRuleSetCreation => "Rule-set creation rejected",
+        Key::ProblemDetailFieldRejected => {
+            "The canonical workspace was not changed. Correct the field and try again."
+        }
+        Key::ProblemDetailEditContract => {
+            "The workspace returned changed canonical state, but its result violated the editing contract. Reload the workspace before editing again."
+        }
+        Key::ProblemDetailCachedContract => {
+            "The cached canonical workspace was retained, but validation no longer matches the workspace port. Reload before editing again."
+        }
+        Key::ProblemDetailSaveContractVerified => {
+            "The verified saved prefix was retained, but the workspace result violated the save contract. Reload the workspace before editing or retrying."
+        }
+        Key::ProblemDetailSaveContractUnverified => {
+            "Workspace commit status could not be verified because the adapter result violated the save contract. Reload the workspace before editing or retrying."
+        }
+        Key::ProblemDetailRuntimeRetained => {
+            "The saved-configuration runtime phase was retained. Retry the available server action."
+        }
+        Key::ProblemDetailNewerSaved => {
+            "Runtime action succeeded; newer saved configuration still needs {action}."
+        }
+        Key::ProblemDetailWorkspaceSave => {
+            "Review the last save attempt. The verified prefix was retained; retry the remaining scopes."
+        }
+        Key::ProblemDetailFallbackSave => {
+            "Review the last save attempt. Successfully written scopes were retained; retry the remaining fallback files."
+        }
+        Key::ProblemDetailSaveIncomplete => "Review the last save attempt before retrying.",
+        Key::ProblemDetailAdmission => {
+            "The workspace contains configuration that cannot be admitted. Correct it and try again."
+        }
+        Key::ProblemActionReload => "reload",
+        Key::ProblemActionRestart => "restart",
+        Key::ProblemActionRuntime => "runtime action",
+        Key::WizardCreatedNotice => "Workspace \"{name}\" created. {starter}",
+        Key::WizardCreatedStarterEmpty => "Add a rule set to get started.",
+        Key::WizardCreatedStarterMinimal => "A starter GET /health rule is ready.",
+        Key::WizardCreatedStarterShopApi => "Shop API example rules are loaded.",
     }
 }

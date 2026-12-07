@@ -845,3 +845,64 @@ fn phase_drives_availability_independently_from_lifecycle() {
     assert!(!app.runtime_request_available(RuntimeAction::Reload));
     assert!(app.runtime_request_available(RuntimeAction::Restart));
 }
+
+// ── Task 055 (MK-065): the runtime banner in the users' language ──────────
+
+#[test]
+fn runtime_problems_are_in_the_users_language_and_the_technical_line_is_untouched() {
+    use apimokka_i18n::{Key, Locale};
+    for locale in [Locale::En, Locale::Ja] {
+        // A runtime action fails.
+        let (mut app, _) = runtime_app();
+        app.update(Message::ChangeLocale(locale));
+        prepare_action(&mut app, RuntimeAction::Reload);
+        let token = dispatch_request(&mut app, RuntimeAction::Reload);
+        app.update(Message::RuntimeFailed {
+            token,
+            technical: "injected runtime failure".into(),
+        });
+        let p = app.last_problem.clone().unwrap();
+        assert_eq!(p.title, app.t(Key::ProblemTitleRuntimeAction), "{locale:?}");
+        assert_eq!(
+            p.detail,
+            app.t(Key::ProblemDetailRuntimeRetained),
+            "{locale:?}"
+        );
+        assert_eq!(
+            p.technical_detail.as_deref(),
+            Some("injected runtime failure"),
+            "the technical line is raw, in either locale"
+        );
+        if locale == Locale::Ja {
+            assert_ne!(p.title, Locale::En.t(Key::ProblemTitleRuntimeAction));
+        }
+
+        // A newer saved configuration is pending: the sentence takes the word
+        // for what it needs from the table, so the sentence stays in one
+        // language (acceptance 1).
+        for (action, save, word) in [
+            (RuntimeAction::Reload, false, Key::ProblemActionReload),
+            (RuntimeAction::Reload, true, Key::ProblemActionRestart),
+        ] {
+            let (mut app, _) = runtime_app();
+            app.update(Message::ChangeLocale(locale));
+            prepare_action(&mut app, action);
+            let token = dispatch_request(&mut app, action);
+            if save {
+                save_restart(&mut app, 9000);
+            } else {
+                save_reload(&mut app, "trace");
+            }
+            app.update(Message::RuntimeSucceeded(token));
+            let p = app.last_problem.clone().unwrap();
+            assert_eq!(p.title, app.t(Key::ProblemTitleNewerSaved), "{locale:?}");
+            assert_eq!(
+                p.detail,
+                app.t(Key::ProblemDetailNewerSaved)
+                    .replace("{action}", app.t(word)),
+                "{locale:?}"
+            );
+            assert!(!p.detail.contains('{'), "{}", p.detail);
+        }
+    }
+}
