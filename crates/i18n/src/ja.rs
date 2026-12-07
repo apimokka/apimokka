@@ -481,15 +481,15 @@ pub fn t(key: Key) -> &'static str {
         Key::UnappliedReasonStored => "保存されている値は {value} です",
         Key::UnappliedReasonNothing => "保存されている値はありません",
         Key::UnappliedFieldUrlPathOp => "URLパスの演算子",
-        Key::UnappliedFieldRespondMode => "応答モード",
-        Key::UnappliedFieldRespondFile => "応答ファイル",
+        Key::UnappliedFieldRespondMode => "レスポンスモード",
+        Key::UnappliedFieldRespondFile => "レスポンスファイル",
         Key::UnappliedFieldHeader => "ヘッダー条件 {n}",
         Key::UnappliedFieldBody => "ボディ条件 {n}",
         Key::UnappliedFieldRule => "このルール",
         Key::ProblemTitleWorkspaceSetting => "ワークスペース設定を変更できませんでした",
         Key::ProblemTitleListenerPort => "リスナーポートを変更できませんでした",
         Key::ProblemTitleRuleEdit => "ルールを変更できませんでした",
-        Key::ProblemTitleResponseEdit => "応答を変更できませんでした",
+        Key::ProblemTitleResponseEdit => "レスポンスを変更できませんでした",
         Key::ProblemTitleHeaderCondition => "ヘッダー条件を変更できませんでした",
         Key::ProblemTitleBodyCondition => "ボディ条件を変更できませんでした",
         Key::ProblemTitleRuleWeight => "ルールの重みを変更できませんでした",
@@ -504,13 +504,13 @@ pub fn t(key: Key) -> &'static str {
         Key::ProblemTitleWorkspaceOpen => "ワークスペースを開けませんでした",
         Key::ProblemTitleRuleSetCreation => "ルールセットを作成できませんでした",
         Key::ProblemDetailFieldRejected => {
-            "正規のワークスペースは変更されていません。フィールドを修正して、もう一度お試しください。"
+            "ワークスペースの内容は変更されていません。フィールドを修正して、もう一度お試しください。"
         }
         Key::ProblemDetailEditContract => {
-            "ワークスペースは正規の状態を変更しましたが、その結果が編集契約に違反しています。編集を続ける前にワークスペースを再読み込みしてください。"
+            "ワークスペースは状態を変更しましたが、その結果が編集契約に違反しています。編集を続ける前にワークスペースを再読み込みしてください。"
         }
         Key::ProblemDetailCachedContract => {
-            "キャッシュされた正規のワークスペースは保持されましたが、検証結果がワークスペースポートと一致しません。編集を続ける前に再読み込みしてください。"
+            "キャッシュされたワークスペースは保持されましたが、検証結果がワークスペースポートと一致しません。編集を続ける前に再読み込みしてください。"
         }
         Key::ProblemDetailSaveContractVerified => {
             "検証済みの保存範囲は保持されましたが、ワークスペースの結果が保存契約に違反しています。編集または再試行の前にワークスペースを再読み込みしてください。"
