@@ -1,6 +1,13 @@
 # RFC MK-064 — Save reports the fields it did not apply
 
-**Status.** Accepted (authorized 2026-12-05)
+**Status.** Implemented (Unreleased)
+**Implemented 2026-12-05** by dev-team task 054 (`68f77c6`), with **§5
+completed by [MK-065](./MK-065-the-rejection-speaks-the-users-language.md)**
+on 2026-12-13 — §5's interim was decided at task 054's review and never
+built, and MK-065's tasks 056 and 057 replaced the clause outright rather
+than applying it. Moved `accepted/` → `done/` on 2026-12-13. Its *"scheduled
+after M6"* line is superseded by what happened: it was built before the
+sessions.
 **Tracks.** What Save does, and says, when a field's draft does not parse.
 **Touches.** `app/global_save.rs`, `app/workspace_session.rs`,
 `shell/bottom_drawer.rs`, the banner in `shell/view.rs`, `crates/i18n`.

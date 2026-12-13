@@ -2,9 +2,9 @@
 
 **Issued:** 2026-12-07
 **Issued by:** programme architect
-**Design:** [MK-065](../../accepted/MK-065-the-rejection-speaks-the-users-language.md)
+**Design:** [MK-065](../../done/MK-065-the-rejection-speaks-the-users-language.md)
 §3, §4 and §6, accepted 2026-12-06. Completes
-[MK-064](../../accepted/MK-064-save-reports-unapplied-fields.md) §5 and ends
+[MK-064](../../done/MK-064-save-reports-unapplied-fields.md) §5 and ends
 its interim. Binds [MK-036](../../done/MK-036-content-microcopy.md) (the
 error-copy pattern and the validation register) and
 [MK-040](../../done/MK-040-audience-modes.md) (the technical line stays raw).

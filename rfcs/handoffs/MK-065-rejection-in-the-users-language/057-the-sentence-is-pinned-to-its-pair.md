@@ -2,10 +2,10 @@
 
 **Issued:** 2026-12-08
 **Issued by:** programme architect
-**Design:** [MK-065](../../accepted/MK-065-the-rejection-speaks-the-users-language.md)
+**Design:** [MK-065](../../done/MK-065-the-rejection-speaks-the-users-language.md)
 §3, §4 (with **§4e**, added today) and **§6d**. Binds
 [MK-036](../../done/MK-036-content-microcopy.md) (the copy register is the
-authority for words) and [MK-064](../../accepted/MK-064-save-reports-unapplied-fields.md)
+authority for words) and [MK-064](../../done/MK-064-save-reports-unapplied-fields.md)
 §5 (the save report's shape).
 **Carries:** the two items from
 [task 056](./056-the-banner-says-why.md)'s review, accepted 2026-12-08.

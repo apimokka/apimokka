@@ -175,7 +175,7 @@ behaviour is the best of the available ones. If an M6 session participant
 trips on it, that is a finding with evidence, and evidence is the right
 trigger for revisiting it.
 
-It is **not** [MK-064](../accepted/MK-064-save-reports-unapplied-fields.md)'s
+It is **not** [MK-064](../done/MK-064-save-reports-unapplied-fields.md)'s
 business. That RFC reports, at Save, a draft that disagrees with what is
 stored; after this undo every field of the group agrees with the store, so
 there is nothing for it to report.

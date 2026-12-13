@@ -2,7 +2,7 @@
 
 **Issued:** 2026-12-05
 **Issued by:** programme architect
-**Design:** [MK-063](../../accepted/MK-063-fallback-save-in-history.md),
+**Design:** [MK-063](../../done/MK-063-fallback-save-in-history.md),
 accepted and **implementation authorized 2026-12-04**. Refines
 [MK-038](../../done/MK-038-fallback-editor-lifecycle.md) (the two-buffer
 lifecycle) and [MK-045](../../done/MK-045-undo-redo.md) (the history and its

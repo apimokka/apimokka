@@ -29,9 +29,6 @@ in `proposed/` saying the opposite.
 | RFC | Title | Tracks |
 |---|---|---|
 | [MK-056](./accepted/MK-056-ux-acceptance-protocol.md) | UX and accessibility acceptance protocol | Stabilization roadmap M6 — design accepted and implementation authorized 2026-08-02 |
-| [MK-063](./accepted/MK-063-fallback-save-in-history.md) | The fallback save joins the history | After M6 — the owner decided 2026-12-04 that a fallback save gets a history entry, and accepted this design the same day; full undo stacks stay deferred |
-| [MK-064](./accepted/MK-064-save-reports-unapplied-fields.md) | Save reports the fields it did not apply | After M6 — the owner decided *report, not refuse* on D-50 on 2026-12-05, asked the same day whether the user could miss the report, and accepted the design once the lasting half of it moved off the banner and onto the field; absorbs the remaining half of D-44 |
-| [MK-065](./accepted/MK-065-the-rejection-speaks-the-users-language.md) | The rejection speaks the user's language | **Before the M6 sessions** — the problem banner's own text. Issued by the architect 2026-12-06 under the owner's standing instruction; closes **D-53** (no localisation on that channel) in task 055 and **D-52** (no reason given, and a Rust identifier where the reason should be) in task 056. |
 
 ---
 
@@ -76,6 +73,9 @@ in `proposed/` saying the opposite.
 | [MK-058](./done/MK-058-snora-0-28-adoption.md) | snora 0.28 adoption | Unreleased |
 | [MK-059](./done/MK-059-typography-and-readability.md) | Typography and readability | Unreleased |
 | [MK-060](./done/MK-060-apimock-6-adoption.md) | apimock-rs 6.0.0 adoption | Unreleased |
+| [MK-063](./done/MK-063-fallback-save-in-history.md) | The fallback save joins the history | Unreleased — built 2026-12-05 (task 053, `134ce47`) |
+| [MK-064](./done/MK-064-save-reports-unapplied-fields.md) | Save reports the fields it did not apply | Unreleased — built 2026-12-05 (task 054, `68f77c6`); §5 completed by MK-065 |
+| [MK-065](./done/MK-065-the-rejection-speaks-the-users-language.md) | The rejection speaks the user's language | Unreleased — built 2026-12-07…2026-12-13 in three reviewed tasks (055, 056, 057) |
 
 ---
 

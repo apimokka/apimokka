@@ -186,7 +186,7 @@ sidebar shows a dirty dot (●) on every file whose draft differs from saved.
 > that non-goal pointed at, which closes **D-39**.
 >
 > The design the decision requires is
-> **[MK-063](../accepted/MK-063-fallback-save-in-history.md)**, accepted by the
+> **[MK-063](../done/MK-063-fallback-save-in-history.md)**, accepted by the
 > project owner the same day:
 > one `HistoryEntry` per save covering exactly the files that save wrote,
 > restoring content and status while **leaving the draft alone**, so the user's

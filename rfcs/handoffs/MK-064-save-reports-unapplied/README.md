@@ -1,6 +1,6 @@
 # Handoffs — MK-064, Save reports the fields it did not apply
 
-[MK-064](../../accepted/MK-064-save-reports-unapplied-fields.md) was accepted
+[MK-064](../../done/MK-064-save-reports-unapplied-fields.md) was accepted
 on 2026-12-05, the day it was written, from the owner's one-word decision on
 D-50: a Save that cannot apply a field should **report** it, not refuse.
 

@@ -109,7 +109,7 @@ settings are the odd one out. Compare `map_root_setting` of the draft text
 against the canonical value, and the predicate becomes uniform: **what it
 means, not how it was typed.**
 
-**One definition only.** [MK-064](../../accepted/MK-064-save-reports-unapplied-fields.md)
+**One definition only.** [MK-064](../../done/MK-064-save-reports-unapplied-fields.md)
 §3 is accepted and will later have this same predicate yield the *identities*
 of the fields that do not map, so the leave prompt and the save report read one
 list. **Do not add a second notion of "this field does not map"** — that RFC's

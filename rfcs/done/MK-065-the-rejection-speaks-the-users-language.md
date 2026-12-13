@@ -1,6 +1,12 @@
 # RFC MK-065 — The rejection speaks the user's language
 
-**Status.** Accepted (authorized 2026-12-06)
+**Status.** Implemented (Unreleased)
+**Implemented 2026-12-13**, complete in three tasks — 055 (`1353bfd`), 056
+(`e5e2797`) and 057 (`3eb9ee4`), each accepted at review. 61 new keys in both
+locales, one wildcard-free selector from `(subject, kind)` to a sentence, and
+that selector recorded as a 49-row table so neither half can move alone.
+**D-53 and D-52 closed**; MK-064 §5's interim ended; `technical_detail` left
+raw, the one place a Rust identifier reaches a user.
 **Authority.** Issued by the architect under the owner's standing instruction
 of 2026-12-05 — *others should do what others except the owner can do*. §4's
 table is therefore drafted content, not a question put to the owner: any line
@@ -369,6 +375,32 @@ them:
    MK-052 had already decided that the model retains unavailable choices so a
    stored PATCH rule is not destroyed. **D-56, after M6** — and this task is
    what lets it wait, since the refusal now reads as a sentence.
+
+## 6e. Task 057 as built, and what this RFC ends on — 2026-12-13
+
+Accepted at `3eb9ee4`. The selector is now recorded as a **49-row table**,
+written by hand from §4a–§4e and made total: 20 subjects × every walked kind,
+where a pair outside the table must be `ReasonUnsaid` and a pair inside it must
+be its recorded key, with the sentenced-pair count asserted equal to the
+table's length. The selector and the record are one function, and an edit to
+either alone fails. The architect derived the same 49 from the selector before
+reading the table — 5 root rows, 14 rule rows, six path kinds across five path
+subjects — and ran four further mutations, including a *symmetric* swap of two
+path keys, which the table catches on both sides while the key census stays
+green. That is the gap task 056 left, closed in the general case.
+
+§4e's three strings are in both locales byte for byte, the only `Rule`
+producer sets `reason: None` so the rule branch discards no refusal, and the
+rule banner measures identically to the widest save banner at 880×700 in
+Japanese — a longer summary wraps to a third line rather than overflowing,
+because the banner sits in a plain `column!` with no fixed height.
+
+**What this RFC does not guard, by instruction.** The table pins *which*
+sentence a pair gets, never its words: copy is MK-036's register and §4 here,
+and the parity guard stops a missing or untranslated one. An edit that makes a
+sentence wrong but well-formed in both locales still passes. The alternative
+pins prose in a test and makes every legitimate wording change a two-file edit.
+Stated so the next reader does not mistake the silence for an oversight.
 
 ## 7. Non-goals
 

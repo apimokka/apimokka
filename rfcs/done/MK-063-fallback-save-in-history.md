@@ -1,6 +1,11 @@
 # RFC MK-063 — The fallback save joins the history
 
-**Status.** Accepted (authorized 2026-12-04)
+**Status.** Implemented (Unreleased)
+**Implemented 2026-12-05** by dev-team task 053 (`134ce47`), accepted the
+same day (`48aeb9e`). Moved `accepted/` → `done/` on 2026-12-13: it had been
+built for a week, and R2's GO criterion requires the index to agree with the
+tree. Its *"lands after M6"* scheduling line is superseded by what happened —
+the queue reordered and it was built before the sessions.
 **Tracks.** One step back from committing a fallback `.json` file: the
 `HistoryEntry` it has never had, and the banner that already exists.
 **Touches.** `app.rs` (`HistoryEntry`, the save path, `banner_key`),

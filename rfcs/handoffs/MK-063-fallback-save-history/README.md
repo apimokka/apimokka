@@ -1,6 +1,6 @@
 # Handoffs — MK-063, the fallback save joins the history
 
-[MK-063](../../accepted/MK-063-fallback-save-in-history.md) was accepted and
+[MK-063](../../done/MK-063-fallback-save-in-history.md) was accepted and
 its implementation authorized on 2026-12-04, the day it was written. It
 **removes an exception** rather than adding a concept: the fallback save is
 the only committing action in the application with no `HistoryEntry`, which is

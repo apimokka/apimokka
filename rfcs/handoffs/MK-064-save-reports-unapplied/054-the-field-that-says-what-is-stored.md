@@ -2,7 +2,7 @@
 
 **Issued:** 2026-12-05
 **Issued by:** programme architect
-**Design:** [MK-064](../../accepted/MK-064-save-reports-unapplied-fields.md),
+**Design:** [MK-064](../../done/MK-064-save-reports-unapplied-fields.md),
 accepted and **implementation authorized 2026-12-05**. Refines
 [MK-032](../../done/MK-032-bottom-drawer.md) (the drawer),
 [MK-039](../../done/MK-039-intuitive-workflow-for-rusty-developers.md) and

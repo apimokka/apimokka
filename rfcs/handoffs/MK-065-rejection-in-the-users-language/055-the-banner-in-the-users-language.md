@@ -2,7 +2,7 @@
 
 **Issued:** 2026-12-06
 **Issued by:** programme architect
-**Design:** [MK-065](../../accepted/MK-065-the-rejection-speaks-the-users-language.md)
+**Design:** [MK-065](../../done/MK-065-the-rejection-speaks-the-users-language.md)
 §1–§3, §5 and §6, accepted 2026-12-06. Enforces
 [MK-036](../../done/MK-036-content-microcopy.md)'s localisation rule on the one
 channel that never had it; leaves
