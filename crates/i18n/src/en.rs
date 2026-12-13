@@ -493,7 +493,7 @@ pub fn t(key: Key) -> &'static str {
         Key::ConfirmRevertFileBody => "Unsaved edits to this file will be discarded.",
         Key::UnappliedLabel => "Not applied",
         Key::UnappliedBannerOne => "Saved. The {field} field was not applied. {reason}",
-        Key::UnappliedBannerMany => "Saved. {count} fields were not applied.",
+        Key::UnappliedBannerMany => "Saved. {count} changes were not applied.",
         Key::UnappliedFieldLine => "Not applied. The saved value is {value}.",
         Key::UnappliedFieldLineNothing => "Not applied. Nothing is saved for this field.",
         Key::UnappliedReasonStored => "The saved value is {value}.",
@@ -590,6 +590,10 @@ pub fn t(key: Key) -> &'static str {
         Key::ReasonPriority => "Priority must be a whole number.",
         Key::ReasonUnsaid => {
             "The value was not accepted, and the application cannot say why. The detail below names the cause."
+        }
+        Key::UnappliedBannerRule => "Saved. The rule {rule} was not applied. {reason}",
+        Key::ReasonRuleUnmatched => {
+            "The application could not tell which of its fields differ. Open the rule and check it."
         }
     }
 }

@@ -585,6 +585,22 @@ fn a_rule_draft_that_cannot_be_lined_up_makes_the_prompt_ask_and_the_report_spea
             "{way}: the drawer names the rule {name:?}: {lines:?}"
         );
         assert_eq!(a.last_save_report.as_ref().unwrap().unapplied, list);
+        // Task 057 §2: a rule is not a field, and it is saved. The banner and
+        // the drawer row say so, from the one sentence.
+        let reason = a.t(Key::ReasonRuleUnmatched);
+        assert_eq!(
+            a.unapplied_banner_text(&list).unwrap(),
+            a.t(Key::UnappliedBannerRule)
+                .replace("{rule}", &name)
+                .replace("{reason}", reason),
+            "{way}: the rule banner"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with(label) && l.ends_with(reason)),
+            "{way}: the drawer row reads the same sentence: {lines:?}"
+        );
     }
 }
 
@@ -786,4 +802,38 @@ fn the_longest_reason_banners_fit_the_smallest_window() {
             "詳細を隠す".into(),
         ],
     );
+
+    // Task 057 §3: the rule banner, with the longest rule summary the
+    // fixtures actually produce (the three workspaces a participant can open).
+    let mut summaries: Vec<String> = Vec::new();
+    for workspace in [
+        apimokka_model::mock::shop_api_mock(),
+        apimokka_model::mock::shop_api_canonical_seed(),
+        apimokka_model::mock::minimal_workspace("w", "127.0.0.1", 3000, false),
+    ] {
+        summaries.extend(
+            workspace
+                .rule_sets
+                .iter()
+                .flat_map(|rule_set| &rule_set.rules)
+                .map(|rule| rule.summary()),
+        );
+    }
+    let longest = summaries
+        .iter()
+        .max_by_key(|summary| width(summary))
+        .expect("the fixtures have rules")
+        .clone();
+    println!(
+        "longest fixture rule summary ({} rules): {longest}",
+        summaries.len()
+    );
+    let mut a = japanese();
+    let text = a
+        .t(Key::UnappliedBannerRule)
+        .replace("{rule}", &longest)
+        .replace("{reason}", a.t(Key::ReasonRuleUnmatched));
+    println!("rule banner: {text}");
+    a.notice = Some(text.clone());
+    measure("rule banner", a, &text, &[]);
 }

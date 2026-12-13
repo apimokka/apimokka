@@ -581,4 +581,7 @@ pub enum Key {
     ReasonWeight,
     ReasonPriority,
     ReasonUnsaid,
+    // ── MK-065 §4e: the rule, which is not a field
+    UnappliedBannerRule,
+    ReasonRuleUnmatched,
 }

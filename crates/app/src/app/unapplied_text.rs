@@ -99,12 +99,14 @@ impl App {
     /// sentence when the text did not map; the stored value when it mapped and
     /// still disagrees. Both compose the same way after "was not applied."
     pub(crate) fn unapplied_reason(&self, unapplied: &Unapplied) -> String {
+        // A whole rule has no field, so it has no subject (MK-065 §4e): the
+        // sentence says what the application could not do, and pretends to no
+        // cause. This is the one place `of_field`'s `None` is routed.
+        let Some(subject) = ReasonSubject::of_field(&unapplied.field) else {
+            return self.t(Key::ReasonRuleUnmatched).to_owned();
+        };
         if let Some(error) = &unapplied.reason {
-            let subject = ReasonSubject::of_field(&unapplied.field);
-            return match subject {
-                Some(subject) => self.rejection_sentence(subject, error),
-                None => self.t(Key::ReasonUnsaid).to_owned(),
-            };
+            return self.rejection_sentence(subject, error);
         }
         match self.unapplied_value(&unapplied.stored) {
             Some(value) => self
@@ -135,6 +137,12 @@ impl App {
     pub(crate) fn unapplied_banner_text(&self, found: &[Unapplied]) -> Option<String> {
         match found {
             [] => None,
+            // A rule is not a field (MK-065 §4e): it has its own sentence.
+            [one] if matches!(one.field, UnappliedField::Rule { .. }) => Some(
+                self.t(Key::UnappliedBannerRule)
+                    .replace("{rule}", &self.unapplied_name(&one.field))
+                    .replace("{reason}", &self.unapplied_reason(one)),
+            ),
             [one] => Some(
                 self.t(Key::UnappliedBannerOne)
                     .replace("{field}", &self.unapplied_name(&one.field))

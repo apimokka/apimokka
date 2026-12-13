@@ -473,7 +473,7 @@ pub fn t(key: Key) -> &'static str {
         Key::ConfirmRevertFileBody => "このファイルの未保存の編集が破棄されます。",
         Key::UnappliedLabel => "未適用",
         Key::UnappliedBannerOne => "保存しました。「{field}」は適用されていません。{reason}",
-        Key::UnappliedBannerMany => "保存しました。{count} 件のフィールドが適用されていません。",
+        Key::UnappliedBannerMany => "保存しました。{count} 件の変更が適用されていません。",
         Key::UnappliedFieldLine => "未適用。保存されている値は {value} です。",
         Key::UnappliedFieldLineNothing => {
             "未適用。このフィールドには保存されている値がありません。"
@@ -580,6 +580,10 @@ pub fn t(key: Key) -> &'static str {
         Key::ReasonPriority => "優先度は整数で指定してください。",
         Key::ReasonUnsaid => {
             "値は受け付けられませんでしたが、理由を提示できません。下の詳細に原因が示されます。"
+        }
+        Key::UnappliedBannerRule => "保存しました。ルール「{rule}」は適用されていません。{reason}",
+        Key::ReasonRuleUnmatched => {
+            "どのフィールドが異なるかを特定できませんでした。ルールを開いて確認してください。"
         }
     }
 }

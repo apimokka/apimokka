@@ -771,3 +771,210 @@ fn every_sentence_of_the_table_is_translated_and_keeps_its_placeholders() {
         }
     }
 }
+
+// ── Task 057 §1: the selector, recorded by hand ───────────────────────────
+//
+// Task 056's properties prove a class of wrongness absent (no identifier, the
+// three readings agree, no reachable pair is cannot-say). None says *which*
+// sentence a pair gets: swapping `InvalidJson` and `InvalidNumber` left all
+// 557 tests green. A property cannot pin a mapping; a recorded table can.
+//
+// The table is written from MK-065 §4a–§4e, **not** generated from
+// `reason_key`; the test would then prove only that the code equals itself.
+// It pins *which sentence*, never its words: copy is MK-036's register, and
+// the parity guard above already stops a missing or untranslated one.
+
+/// Every pair with a sentence. Every pair absent from it must be
+/// `ReasonUnsaid`. A rule has no row: it has no subject (§4e), and the `None`
+/// of `ReasonSubject::of_field` is its own branch.
+fn the_table() -> Vec<(ReasonSubject, FieldErrorKind, Key)> {
+    use FieldErrorKind as E;
+    use ReasonSubject as S;
+    use WorkspaceRootKey as K;
+    let mut rows = vec![
+        // §4a — root settings.
+        (
+            S::Root(K::ListenerIpAddress),
+            E::ValueOutOfRange,
+            Key::ReasonHostNotIp,
+        ),
+        (
+            S::Root(K::ListenerPort),
+            E::ValueOutOfRange,
+            Key::ReasonPortRange,
+        ),
+        (
+            S::Root(K::ListenerPort),
+            E::InvalidInteger,
+            Key::ReasonPortRange,
+        ),
+        (
+            S::Root(K::FileTreeExtraExcludes),
+            E::Empty,
+            Key::ReasonPatternEmpty,
+        ),
+        (
+            S::Root(K::FileTreeInclude),
+            E::Empty,
+            Key::ReasonPatternEmpty,
+        ),
+        // §4c — the rule's match, conditions, response and numbers.
+        (
+            S::RuleMatch,
+            E::UnexpectedUrlOperator,
+            Key::ReasonUrlOperatorWithoutPath,
+        ),
+        (
+            S::RuleMatch,
+            E::MissingUrlOperator,
+            Key::ReasonUrlPathWithoutOperator,
+        ),
+        (S::RuleMatch, E::InvalidMethod, Key::ReasonMethod),
+        (S::Header, E::InvalidHeaderName, Key::ReasonHeaderName),
+        (S::Header, E::UnexpectedValue, Key::ReasonNoValue),
+        (S::Body, E::UnexpectedValue, Key::ReasonNoValue),
+        (S::Body, E::InvalidBodyPath, Key::ReasonBodyPath),
+        (S::Body, E::InvalidJson, Key::ReasonBodyJson),
+        (S::Body, E::InvalidNumber, Key::ReasonBodyNumber),
+        (S::Body, E::InvalidInteger, Key::ReasonBodyInteger),
+        (S::Respond, E::InvalidStatus, Key::ReasonStatus),
+        (S::Respond, E::InvalidDelay, Key::ReasonDelay),
+        (S::Weight, E::InvalidInteger, Key::ReasonWeight),
+        (S::Priority, E::InvalidInteger, Key::ReasonPriority),
+    ];
+    // §4b — paths, shared by the four path settings and by `response_file`.
+    for subject in [
+        S::Respond,
+        S::Root(K::ServiceFallbackRespondDir),
+        S::Root(K::TlsCertFile),
+        S::Root(K::TlsKeyFile),
+        S::Root(K::LogFile),
+    ] {
+        for (path, key) in [
+            (PathError::Absolute, Key::ReasonPathRelative),
+            (PathError::WindowsPrefix, Key::ReasonPathRelative),
+            (PathError::Backslash, Key::ReasonPathBackslash),
+            (PathError::EmptyComponent, Key::ReasonPathEmptyComponent),
+            (PathError::DotComponent, Key::ReasonPathDotComponent),
+            (PathError::Empty, Key::ReasonPathEmpty),
+        ] {
+            rows.push((subject, E::InvalidPath(path), key));
+        }
+    }
+    rows
+}
+
+fn recorded(subject: ReasonSubject, kind: &FieldErrorKind) -> Key {
+    let mut found = the_table()
+        .into_iter()
+        .filter(|(s, k, _)| *s == subject && k == kind)
+        .map(|(_, _, key)| key);
+    let first = found.next();
+    assert!(
+        found.next().is_none(),
+        "{subject:?} / {kind:?} is recorded twice"
+    );
+    first.unwrap_or(Key::ReasonUnsaid)
+}
+
+#[test]
+fn every_recorded_row_holds() {
+    let rows = the_table();
+    assert_eq!(
+        rows.len(),
+        19 + 5 * 6,
+        "the table's size is part of the record"
+    );
+    for (subject, kind, key) in rows {
+        assert_eq!(
+            reason_key(subject, &kind),
+            key,
+            "{subject:?} / {kind:?} says the wrong sentence"
+        );
+    }
+}
+
+/// The one that bites: every subject against every variant, so the table and
+/// the selector are the same function and an edit to one alone fails.
+#[test]
+fn nothing_outside_the_table_has_a_sentence_and_nothing_in_it_is_missing() {
+    let kinds: Vec<FieldErrorKind> = the_walk().into_iter().map(|(kind, _)| kind).collect();
+    // `the_walk` is proved complete against the model's own source by
+    // `every_variant_of_both_enums_is_in_the_walk`; a new variant fails there
+    // and in the selector's `match` before it reaches this walk.
+    let subjects = every_subject();
+    assert_eq!(subjects.len(), 20);
+    let mut said = 0;
+    for subject in &subjects {
+        for kind in &kinds {
+            let expected = recorded(*subject, kind);
+            let actual = reason_key(*subject, kind);
+            assert_eq!(
+                actual, expected,
+                "{subject:?} / {kind:?}: the selector says {actual:?}, the record says {expected:?}"
+            );
+            if expected != Key::ReasonUnsaid {
+                said += 1;
+            }
+        }
+    }
+    assert_eq!(said, the_table().len(), "every row is reached by the walk");
+}
+
+// ── Task 057 §2: the rule, which is not a field ───────────────────────────
+
+#[test]
+fn a_lone_unapplied_rule_reads_its_own_banner_and_sentence_and_the_drawer_agrees() {
+    for locale in [Locale::En, Locale::Ja] {
+        let a = app(locale);
+        let u = Unapplied {
+            field: UnappliedField::Rule {
+                rule_id: NodeId::new(),
+            },
+            stored: StoredValue::Nothing,
+            reason: None,
+        };
+        let name = a.unapplied_name(&u.field);
+        let reason = a.t(Key::ReasonRuleUnmatched);
+        assert_eq!(a.unapplied_reason(&u), reason, "{locale:?}");
+        assert_eq!(
+            a.unapplied_banner_text(std::slice::from_ref(&u)).unwrap(),
+            a.t(Key::UnappliedBannerRule)
+                .replace("{rule}", &name)
+                .replace("{reason}", reason),
+            "{locale:?}: the rule banner, not the field banner"
+        );
+        assert!(a.unapplied_drawer_line(&u).ends_with(reason), "{locale:?}");
+        let banner = a.unapplied_banner_text(&[u.clone(), u]).unwrap();
+        assert_eq!(
+            banner,
+            a.t(Key::UnappliedBannerMany).replace("{count}", "2"),
+            "{locale:?}"
+        );
+    }
+    // The three strings of §4e, byte for byte.
+    assert_eq!(
+        Locale::En.t(Key::UnappliedBannerRule),
+        "Saved. The rule {rule} was not applied. {reason}"
+    );
+    assert_eq!(
+        Locale::En.t(Key::ReasonRuleUnmatched),
+        "The application could not tell which of its fields differ. Open the rule and check it."
+    );
+    assert_eq!(
+        Locale::En.t(Key::UnappliedBannerMany),
+        "Saved. {count} changes were not applied."
+    );
+    assert_eq!(
+        Locale::Ja.t(Key::UnappliedBannerRule),
+        "保存しました。ルール「{rule}」は適用されていません。{reason}"
+    );
+    assert_eq!(
+        Locale::Ja.t(Key::ReasonRuleUnmatched),
+        "どのフィールドが異なるかを特定できませんでした。ルールを開いて確認してください。"
+    );
+    assert_eq!(
+        Locale::Ja.t(Key::UnappliedBannerMany),
+        "保存しました。{count} 件の変更が適用されていません。"
+    );
+}

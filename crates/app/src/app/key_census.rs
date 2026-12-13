@@ -68,7 +68,7 @@ fn count_keys(contents: &str) -> BTreeMap<String, usize> {
     counts
 }
 
-/// (file relative to `src/`, key, count). Recorded 2026-12-08 (task 056).
+/// (file relative to `src/`, key, count). Recorded 2026-12-08 (task 056); task 057 moved the rule rows.
 const EXPECTED: &[(&str, &str, usize)] = &[
     ("app.rs", "ProblemDetailAdmission", 1),
     ("app.rs", "ProblemDetailCachedContract", 1),
@@ -129,9 +129,10 @@ const EXPECTED: &[(&str, &str, usize)] = &[
     ("app/runtime.rs", "ProblemTitleNewerSaved", 1),
     ("app/runtime.rs", "ProblemTitleRuntimeAction", 1),
     ("app/runtime.rs", "ProblemTitleWorkspaceReload", 2),
-    ("app/unapplied_text.rs", "ReasonUnsaid", 1),
+    ("app/unapplied_text.rs", "ReasonRuleUnmatched", 1),
     ("app/unapplied_text.rs", "UnappliedBannerMany", 1),
     ("app/unapplied_text.rs", "UnappliedBannerOne", 1),
+    ("app/unapplied_text.rs", "UnappliedBannerRule", 1),
     ("app/unapplied_text.rs", "UnappliedDrawerLine", 1),
     ("app/unapplied_text.rs", "UnappliedFieldBody", 1),
     ("app/unapplied_text.rs", "UnappliedFieldHeader", 1),
