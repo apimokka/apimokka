@@ -13,6 +13,7 @@ reachable only when D-12 closed.
 
 | Handoff | Covers |
 |---|---|
+| [`002-owner-run-sheet.md`](./002-owner-run-sheet.md) | **The owner's only document**, written 2026-12-13 after the owner said three files was too many and asked what could move: one page — send, screen, say/do-not-say, **two sittings not three**, the six goals verbatim, the readability question, three rules for the room, and where to leave the logs. The other three files are the reasoning behind it and are the architect's. |
 | [`002-m6-participant-recruitment.md`](./002-m6-participant-recruitment.md) | Personas, screening questions, what to say and not say, the one-shot first-boot rule, logistics |
 | [`002-outreach-kit.md`](./002-outreach-kit.md) | **The sendable half of task 002**, written 2026-12-05 so that nothing waits on the owner but choosing, sending and sitting: first contact, screening and booking confirmation in **EN and JA**, the six constraints each draft protects, and where Persona B plausibly is. Forced an amendment to task 002's screening question 2, which named the repository in writing to someone who can search. |
 | [`003-m6-session-pack.md`](./003-m6-session-pack.md) | The six scenarios as goals, coverage matrix, facilitator rules, the readability probe, severity, per-session log template. **§0 was withdrawn 2026-09-17 and restored 2026-11-04** when D-12 closed. |

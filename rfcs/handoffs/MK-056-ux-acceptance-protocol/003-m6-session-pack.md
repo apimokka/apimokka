@@ -109,6 +109,30 @@ one. If §0.3 is taken, session 3 shrinks to the 200% segment only.
 
 ---
 
+### §0.4 Taken, 2026-12-13 — two sittings, and the owner reads one page
+
+§0.3 is **settled by what happened**: all four mandatory combinations have a
+recorded **L2** pass (task 037 §9.1–§9.3, `7439269`, 2026-11-08), so no session
+carries screenshot-verification load any more. The plan is therefore **two
+sittings**, with what L2 cannot supply folded into them as segments:
+
+| Sitting | Persona | Setup | Segment at the end |
+|---|---|---|---|
+| S1 | A | native window, Light, EN | the 200% text-scale segment (§2.4) |
+| S2 | B | 880×700, JA | keyboard-only in both high-contrast presets (§2.3's human half) |
+
+§2.3's *"can you tell where you are?"* is what stays, and it does not need its
+own booking: it is not at first boot, so if S2 runs long it splits off to
+another sitting with the same participant at no cost. **Everything from §1
+onward still reads as three sessions; read §2.3 as a segment of S2.**
+
+**The owner follows [`002-owner-run-sheet.md`](./002-owner-run-sheet.md)**, one
+page. This pack is the architect's: §0, §1, §5's reasoning, §6's scale and §8's
+analysis are not the facilitator's work, and asking the owner to read 405 lines
+to run two sittings was a failure of handoff, not of theirs.
+
+---
+
 ## §1 — Coverage: what must be true when the sessions are over
 
 MK-056 decision 7 requires **every value of every dimension at least once across

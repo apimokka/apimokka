@@ -7,6 +7,10 @@ which says *who* and *why*. This file is the part that was still on the
 owner's desk only because nobody had drafted it: **the messages themselves,
 and where the people plausibly are.**
 
+**The owner's single entry point is now
+[`002-owner-run-sheet.md`](./002-owner-run-sheet.md)**, which cites §1–§3 of this
+file for the texts and §6 for where Persona B is.
+
 **What is still irreducibly the owner's:** choosing who to approach, sending
 it, and sitting the sessions. Nothing else here needs them.
 

@@ -4,6 +4,10 @@
 **Issued by:** programme architect
 **Governing design:** `rfcs/accepted/MK-056-ux-acceptance-protocol.md`, decision 4
 **Blocks:** M6 exit, and therefore R2
+**Superseded as the owner's entry point, 2026-12-13:** read
+[`002-owner-run-sheet.md`](./002-owner-run-sheet.md) instead — one page carrying
+everything the owner must do, drawn from this file, the outreach kit and the
+session pack. This file remains the reasoning behind the *who* and the *why*.
 **Delivery:** project owner — **but only the parts nobody else can do:**
 choosing who to approach, sending it, and sitting the sessions. The text to
 send, and where the people plausibly are, is drafted for you in
