@@ -394,6 +394,22 @@ CI**, and a task that needs a sustained heavy run says so before it starts.
 Measured after the change: a warm gate is **10.3 s wall, 7.5 s user, 87% of a
 single core**.
 
+**Commit messages: the rule is 400 characters, and history is not rewritten
+to enforce it.** The rule
+(`.git-exclude/rules/project-instructions-general-common.md`) is a digest plus
+an optional body within 400 characters, because the durable reasoning belongs
+in the RFC, this register or the review file — the places a future reader
+opens. Two breaches are on the record and neither was fixed by a rebase: the
+architect's commits through 2026-10-06 ran 1,500–2,500 characters, and
+**`b37056a` (2026-12-07) carries 471**. Considered and declined 2026-12-13:
+rewording `b37056a` would rewrite the eight commits above it, leave nine
+citations of `1353bfd` and `e5e2797` in this file, MK-065 and its handoff
+README pointing at hashes that no longer exist, and orphan the base task 057
+is being built on. A legible over-long message costs less than a history that
+disagrees with the documents citing it. **The mechanical cause, now fixed:**
+`wc -c` was run in the same `&&` chain as `git commit`, so it reported after
+the commit existed. Measure the message, then commit.
+
 **Nothing is created outside this worktree and `/tmp`, set by the project
 owner 2026-12-04.** *"Never make the outside here except `/tmp/` dirs dirty.
 You must respect my home directory."* This binds every task, every script and
