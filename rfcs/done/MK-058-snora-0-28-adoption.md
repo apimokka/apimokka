@@ -335,7 +335,8 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   the owner then had deleted because a note among the letters reads as a
 >   letter, and a convention invented against the one already in use. All of it
 >   is reverted: the subdirectory is back, the unsent letter is in it, and the
->   only line kept is `**Status.** Accepted by the project owner 2026-12-15`,
+>   only line kept is the `**Status.**` line, now *"Accepted and sent by the
+>   project owner 2026-12-15"*,
 >   which the folder cannot say. **The lesson is not about folders**: when the
 >   owner reports not seeing something, establish whether it is missing or
 >   merely hidden before redesigning anything around the answer
@@ -348,6 +349,15 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   letter asked for are still owed and arrive after M6, so our silence is not
 >   a refusal. The two questions their own sources answered are listed in the
 >   letter as answered, so they need not spend time on them.
+> - **Sent 2026-12-15.** The letter went the same day it was accepted, and the
+>   owner filed it in `send/` themselves. A reply is plausible but not owed:
+>   snora writes *"when a team asks"*, and we asked — but we also told them
+>   none of it is urgent and none of it needs a release. **If an answer
+>   arrives it gets a paragraph here on receipt**, like any notice. If none
+>   arrives, the three questions are resolved the same way the rest of this
+>   block was: by reading their published source at C7, where the targets and
+>   text-scale questions bear on MK-059 and the disabled-reason question on
+>   D-56.
 > - **The operational change matters more than any of the above.** This is the
 >   **last letter on the planned schedule**: from here snora writes only when
 >   something is broken for us now, when a claim we acted on is withdrawn, or
