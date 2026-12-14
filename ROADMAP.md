@@ -406,9 +406,20 @@ rewording `b37056a` would rewrite the eight commits above it, leave nine
 citations of `1353bfd` and `e5e2797` in this file, MK-065 and its handoff
 README pointing at hashes that no longer exist, and orphan the base task 057
 is being built on. A legible over-long message costs less than a history that
-disagrees with the documents citing it. **The mechanical cause, now fixed:**
-`wc -c` was run in the same `&&` chain as `git commit`, so it reported after
-the commit existed. Measure the message, then commit.
+disagrees with the documents citing it. **The mechanical cause, and the fix that was not
+strong enough:** `wc -c` was run in the same `&&` chain as `git commit`, and
+the record said *measure the message, then commit*. **2026-12-15: `7cf0c61`
+broke the rule again at 407 characters**, with the measurement printing *410*
+in the same shell line — because measuring is not gating. `wc` succeeded, so
+the commit ran. That is the *"never pipe a gate to `tail`"* mistake in another
+costume: a check whose exit code nothing reads is not a check.
+**`scripts/check-commit-message.sh` is the fix** — it exits non-zero over 400
+**characters** (an em dash is three bytes and one character), and it is used as
+`bash scripts/check-commit-message.sh MSG && git commit -F MSG`, or linked as a
+`commit-msg` hook. Neither breach is rewritten: that decision stands, and it
+stands the more firmly for a second case where the rewrite would have been
+cheap — one commit at HEAD, nothing citing it — because applying the rule only
+when it is expensive is how a record stops meaning anything.
 
 **Nothing is created outside this worktree and `/tmp`, set by the project
 owner 2026-12-04.** *"Never make the outside here except `/tmp/` dirs dirty.
