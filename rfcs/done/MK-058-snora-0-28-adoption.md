@@ -325,7 +325,13 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   C7 rather than a blocker. Checked before claiming otherwise.
 > - **Three questions, one letter, accepted by the owner 2026-12-15 and dated
 >   for sending:**
->   `.git-exclude/upstream/snora/send/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`
+>   `.git-exclude/upstream/snora/send/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`.
+>   It was first written to a `send/draft/` subdirectory, and the owner's reply
+>   was *"unseen to me"*. **The subdirectory is removed and the convention is
+>   now one folder** with a `**Status.**` line per letter — drafted, accepted,
+>   or sent — recorded in that folder's `README.md`. A letter waiting where the
+>   only person who can send it never looks is a letter that never goes, and
+>   that failure belongs to whoever chose the location
 >   — whether a consumer is meant to scale its own pointer targets by
 >   `text_scale().factor()` at 200 %; whether multiplying our own two
 >   role-less sizes by that factor is supported (a documented line is enough);
