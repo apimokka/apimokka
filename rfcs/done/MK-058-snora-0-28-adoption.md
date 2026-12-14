@@ -358,6 +358,37 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   block was: by reading their published source at C7, where the targets and
 >   text-scale questions bear on MK-059 and the disabled-reason question on
 >   D-56.
+> - **Answered 2026-12-15, same day, and all three questions landed.** Reply:
+>   `.git-exclude/upstream/snora/receive/0.72.0/snora-0.72.0-to-apimokka-answers-2026-12-15.md`.
+>   - **Targets: our recipe is the intended one.** Multiply our own padding by
+>     `tokens.text_scale().factor()`; `targets.min` is an absolute minimum a
+>     scale never touches, snora's own controls grow their targets with their
+>     text, and a control we draw does not. **Their rustdoc said *"a control's
+>     floor already follows its text"*, which holds only of their controls, and
+>     it is corrected in 0.73.0.** So a future text scale costs us *two*
+>     multiplications, sizes and padding — the price MK-062 must carry, not one.
+>   - **A hand-set size: multiply it, and that is supported.** Confirmed, with
+>     their ambiguous sentence also corrected in 0.73.0. **They have no caption
+>     and no monospace role — the smallest is 14 px** — recorded in MK-059
+>     beside the 12.0 decision, with our use case logged and apimokka named as
+>     the first to raise it.
+>   - **A disabled control's reason is ours to say, in text beside the
+>     control** (their RFC-150 R-7), and deliberately **not** a tooltip or a
+>     hint on the option: arrow keys skip an unavailable option, so a reason
+>     attached to it is unreachable by keyboard, and a hover-only reason
+>     excludes keyboard users altogether. That settles **D-56**'s mechanism,
+>     which this programme had left open, and it **needs no upgrade** — the
+>     pattern works with the iced controls we draw. Their 0.74 RFC-151 goes
+>     further and prefers a control that *stays enabled and says what is
+>     missing when it is used*, which is what task 056 already made our method
+>     field do.
+>   - **The thresholds:** *"no hurry — numbers with your observations attached
+>     are worth more than numbers soon."*
+>   - **Their copy carries an internal block** their own note says to delete
+>     before sending (a commit hash, a triage filename, a release-timing
+>     instruction). Harmless, and ours alone since this letter went only to us,
+>     but worth one courtesy line **in our next letter rather than a relay of
+>     its own** — the thresholds after M6 are the natural carrier.
 > - **The operational change matters more than any of the above.** This is the
 >   **last letter on the planned schedule**: from here snora writes only when
 >   something is broken for us now, when a claim we acted on is withdrawn, or

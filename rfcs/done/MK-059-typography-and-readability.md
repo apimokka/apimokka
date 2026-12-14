@@ -132,6 +132,20 @@ absence produced finding 1.
 - **`CAPTION` 12.0 and `MONO` 13.0 have no snora role.** Keep both, but `CAPTION`
   is retained for *genuine* captions only — the 152 sites are triaged under
   decision 4, not preserved wholesale.
+  > **Confirmed by snora 2026-12-15, asked directly:** they have **no caption
+  > role and no monospace role**, and *"the smallest role is 14 px
+  > (`body_small` and `label`)"*. Two things follow. **A design-system data
+  > point for M6's probe, not evidence about people:** the system our
+  > appearance layer comes from does not go below 14.0 anywhere, so a
+  > participant complaint at 12.0 would be corroborated by its floor rather
+  > than standing alone — worth citing in the probe's analysis, never in the
+  > room. And **a text scale reaches these two roles only if we multiply them
+  > ourselves**: snora confirmed a hand-set size does not move with
+  > `Tokens::with_text_scale` and that multiplying it by
+  > `tokens.text_scale().factor()` is supported and intended (their rustdoc
+  > said it ambiguously and is corrected in 0.73.0). They recorded our use case
+  > for the two roles with apimokka as the first to raise it, and would propose
+  > them if a second team needed the same.
 
 ### 4. Triage the 152 `CAPTION` sites by surface, and do not touch labels
 
