@@ -736,7 +736,7 @@ RFC identifiers are assigned only when files are created.
 | 4 | Release gates, dependency policy, and security exceptions | M4 | MK-054 Implemented |
 | 5 | Engine contract conformance against real `apimock-config` | M7 | MK-055 Implemented |
 | 6 | Reducer, routes, fixtures, and test modularization | M5 | MK-057 Implemented |
-| 7 | UX and accessibility acceptance protocol | M6 | MK-056 Proposed — the one open design |
+| 7 | UX and accessibility acceptance protocol | M6 | MK-056 **Accepted (authorized 2026-08-02)** — **corrected 2026-12-15**: this row said *Proposed*, which the RFC's own status has contradicted since acceptance, and the 2026-12-13 lifecycle pass that moved MK-063, MK-064 and MK-065 to `done/` did not check it. Now **the only RFC in `accepted/`**, and its implementation is M6's sessions themselves — it reaches `done/` when their evidence is classified, not before. |
 | 8 | snora design-system adoption | M8 | MK-058 Implemented |
 | 9 | apimock-rs 6.0.0 adoption | M11 | MK-060 Implemented |
 | 10 | Typography and readability | M10 | MK-059 Implemented |
