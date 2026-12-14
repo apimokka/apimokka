@@ -323,8 +323,9 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   and unsound warnings are inventoried for R1 and *"not silently promoted"* —
 >   so it would not red the gate, and it is a dependency-weight decision for
 >   C7 rather than a blocker. Checked before claiming otherwise.
-> - **Three questions drafted, one letter, awaiting the owner's send:**
->   `.git-exclude/upstream/snora/send/draft/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`
+> - **Three questions, one letter, accepted by the owner 2026-12-15 and dated
+>   for sending:**
+>   `.git-exclude/upstream/snora/send/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`
 >   — whether a consumer is meant to scale its own pointer targets by
 >   `text_scale().factor()` at 200 %; whether multiplying our own two
 >   role-less sizes by that factor is supported (a documented line is enough);
