@@ -328,10 +328,15 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   `.git-exclude/upstream/snora/send/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`.
 >   It was first written to a `send/draft/` subdirectory, and the owner's reply
 >   was *"unseen to me"*. **The subdirectory is removed and the convention is
->   now one folder** with a `**Status.**` line per letter — drafted, accepted,
->   or sent — recorded in that folder's `README.md`. A letter waiting where the
->   only person who can send it never looks is a letter that never goes, and
->   that failure belongs to whoever chose the location
+>   now one folder**, `.git-exclude/upstream/snora/send/`, holding letters and
+>   nothing else: each carries a `**Status.**` line under its date — drafted,
+>   accepted but not yet sent, or sent with the date — so the folder answers
+>   what went and what waits without a second file explaining it. (A `README.md`
+>   was written there the same day and **deleted at the owner's request**: a
+>   note among the letters reads as a letter. The convention belongs here, in a
+>   document that is tracked, not beside the correspondence.) A letter waiting
+>   where the only person who can send it never looks is a letter that never
+>   goes, and that failure belongs to whoever chose the location
 >   — whether a consumer is meant to scale its own pointer targets by
 >   `text_scale().factor()` at 200 %; whether multiplying our own two
 >   role-less sizes by that factor is supported (a documented line is enough);
