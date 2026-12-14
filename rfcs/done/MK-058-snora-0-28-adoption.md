@@ -326,17 +326,19 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 > - **Three questions, one letter, accepted by the owner 2026-12-15 and dated
 >   for sending:**
 >   `.git-exclude/upstream/snora/send/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`.
->   It was first written to a `send/draft/` subdirectory, and the owner's reply
->   was *"unseen to me"*. **The subdirectory is removed and the convention is
->   now one folder**, `.git-exclude/upstream/snora/send/`, holding letters and
->   nothing else: each carries a `**Status.**` line under its date — drafted,
->   accepted but not yet sent, or sent with the date — so the folder answers
->   what went and what waits without a second file explaining it. (A `README.md`
->   was written there the same day and **deleted at the owner's request**: a
->   note among the letters reads as a letter. The convention belongs here, in a
->   document that is tracked, not beside the correspondence.) A letter waiting
->   where the only person who can send it never looks is a letter that never
->   goes, and that failure belongs to whoever chose the location
+>   **The convention, as the owner holds it: `send/draft/` until it is sent,
+>   `send/` once it has gone.** The architect got there and then undid it. The
+>   letter was written to `send/draft/`, which was right; the owner's *"unseen
+>   to me"* was about the **file**, hidden under a dot-directory in a tree with
+>   a sibling copy, and they found it — *"Seen after all"*. Read as a complaint
+>   about the location, it produced a removed subdirectory, a `README.md` that
+>   the owner then had deleted because a note among the letters reads as a
+>   letter, and a convention invented against the one already in use. All of it
+>   is reverted: the subdirectory is back, the unsent letter is in it, and the
+>   only line kept is `**Status.** Accepted by the project owner 2026-12-15`,
+>   which the folder cannot say. **The lesson is not about folders**: when the
+>   owner reports not seeing something, establish whether it is missing or
+>   merely hidden before redesigning anything around the answer
 >   — whether a consumer is meant to scale its own pointer targets by
 >   `text_scale().factor()` at 200 %; whether multiplying our own two
 >   role-less sizes by that factor is supported (a documented line is enough);
