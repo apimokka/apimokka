@@ -235,6 +235,77 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   relying on the widget being keyboard-activatable. That is the same
 >   confirmation 0.65 gave for iced's form controls, arriving a second time.
 >
+> **0.72.0, 2026-12-15 — thirty minors, and the last letter snora will send on
+> a schedule.** Letter:
+> `.git-exclude/upstream/snora/receive/0.72.0/snora-0.72.0-to-app-teams-release-news.md`.
+> Assessed against the surface list above, on receipt — and the surface was
+> re-inventoried rather than assumed: `AppLayout`, `Dialog`, `Sheet`/`SheetEdge`/
+> `SheetSize`, `LayoutDirection`, and `design::{render, theme, Tokens,
+> style::text, style::color::to_iced_color}`. **No snora widget appears in
+> `crates/` at all** (0 occurrences of its button, chip, radio, select, slider,
+> checkbox, toggle, list or text input).
+>
+> - **Nothing forces a change, and the one re-check does not apply to us.**
+>   0.70's compile break — `design::button` and the design chips returning
+>   builder types — is outside our surface, for the third notice running. The
+>   0.71 item snora asks teams to re-check is `AppLayout::header_menu`: its
+>   rustdoc had told consumers to set an **empty** element to opt into the
+>   click-outside backdrop, which then covers the page while no menu is open.
+>   **Checked, not assumed:** `header_menu` is called exactly once
+>   (`shell/view.rs:103`), inside the `Overlay::WorkspaceMenu` arm only, always
+>   with the real menu element. Task 034's one-overlay-construct-per-frame rule
+>   (D-22) is why we never had the empty-element shape to begin with. And
+>   0.73's removal of `on_toast_attention` reaches nothing: it, `Holds` and
+>   `snora::toast` are still 0 occurrences.
+> - **0.73's disabled-control redraw changes none of our screenshots**, which
+>   is the opposite of what the letter's *"screenshots of disabled controls
+>   will change"* invites one to assume. Every form control we draw is iced's,
+>   styled by our own `theme.rs`; the checkbox, toggle, radio group, select and
+>   slider snora is repainting are ones we do not use. What is worth keeping is
+>   the **vocabulary**: *filled means on, empty means off, a slash means
+>   unavailable*, labels at ≥4.5:1, and a "not allowed" pointer. **D-56** — the
+>   rule editor offering PATCH, which the engine refuses — is scheduled after
+>   M6 and its fix was specified as *"the choice stays, drawn as unavailable,
+>   with the reason said"*. If C7 lands ≥0.73 first, that fix should borrow
+>   this vocabulary rather than invent a second one.
+> - **One item has real design value, and it is adoption, not migration:
+>   0.72's `snora::list`.** Rows keep their own focus, caret, scroll and open
+>   state through every insert, removal, move and swap, **with no id on any
+>   control** — joined by 0.70's RFC-149, where an id keeps focus when rows
+>   arrive around it. That is exactly the defect class this programme has been
+>   paying for: **D-33** (condition rows collapse and a matched header value is
+>   not drawn), **D-37/D-40** (iced keys widget state by tree position, so a
+>   conditional child above a focused `text_input` eats the next keystroke) and
+>   task 047's empty-`Vec` treatment. We solved each by discipline — a
+>   permanent slot, an empty `Vec`, `.extend` below never `insert` above — and
+>   the discipline holds, which is why this is **not** urgent. But it would
+>   **replace** our row rendering rather than sit beside it, so it is a design
+>   question with a number on it: **MK-062 step 2, and it is allowed to say
+>   "not yet"**, the same stop the C2 audit was given.
+> - **Two inputs for C7, neither a decision today.** 0.71's
+>   `Tokens::with_text_scale` (text and targets to 200 %) is a candidate to
+>   replace the **display-mode dance** the M6 run sheet currently carries for
+>   the 200 % segment — `niri msg output … scale 2.4` with a mode change first
+>   to keep the logical height above 880×700 — and could make that probe
+>   scriptable at L2. **After M6, not before:** changing how the segment is
+>   produced mid-cycle would change the evidence basis it is being produced
+>   for. And 0.72's opt-in `system-appearance` (the person's colour scheme and
+>   whether they asked for more contrast, on all three platforms) carries a
+>   risk our rig makes concrete: if the application followed the host, **a
+>   capture's theme would depend on the machine that took it**, and the frame
+>   manifest's ground-pixel check exists precisely to refuse evidence whose
+>   pixels contradict its declared theme. Adoptable only if it stays
+>   overridable, and the rig keeps forcing the preset.
+> - **The operational change matters more than any of the above.** This is the
+>   **last letter on the planned schedule**: from here snora writes only when
+>   something is broken for us now, when a claim we acted on is withdrawn, or
+>   when we ask. So drift control stops being notice-driven. C7's step 1
+>   already ran against **published sources and a detached worktree**, not the
+>   guides, which is the right method and is now the only one — but the
+>   *trigger* must change with it: the next survey is scheduled by us at C7,
+>   not prompted by an envelope. **Nothing is relayed to the owner**: no reply
+>   is asked for, nothing is broken, and the one re-check came back negative.
+>
 > **Standing practice from here, set with C7's conditional authorization on
 > 2026-11-09:** every snora notice that arrives gets **one paragraph here**,
 > assessing it against the surface list above, written on receipt rather than
