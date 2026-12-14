@@ -278,10 +278,17 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   conditional child above a focused `text_input` eats the next keystroke) and
 >   task 047's empty-`Vec` treatment. We solved each by discipline — a
 >   permanent slot, an empty `Vec`, `.extend` below never `insert` above — and
->   the discipline holds, which is why this is **not** urgent. But it would
->   **replace** our row rendering rather than sit beside it, so it is a design
->   question with a number on it: **MK-062 step 2, and it is allowed to say
->   "not yet"**, the same stop the C2 audit was given.
+>   the discipline holds, which is why this is **not** urgent. **Corrected
+>   2026-12-15, after reading 0.72's source instead of its letter:** this
+>   paragraph first said adoption would *replace* our row rendering, and that
+>   is wrong. `List` keys a row's state to a key the consumer gives and takes
+>   **no focus of its own** — *"the keyboard route is a column's … Tab moves
+>   through its rows' controls in order"* — and its own example puts a plain
+>   `iced::widget::text_input` in a row. So it **wraps** rows and leaves their
+>   content ours, sits beside MK-023's region cursor rather than fighting it,
+>   and the adoption is narrower and cheaper than the first reading claimed.
+>   Still **MK-062 step 2** and still allowed to say *"not yet"*, but on cost,
+>   not on conflict.
 > - **Two inputs for C7, neither a decision today.** 0.71's
 >   `Tokens::with_text_scale` (text and targets to 200 %) is a candidate to
 >   replace the **display-mode dance** the M6 run sheet currently carries for
@@ -296,6 +303,37 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   manifest's ground-pixel check exists precisely to refuse evidence whose
 >   pixels contradict its declared theme. Adoptable only if it stays
 >   overridable, and the rig keeps forcing the preset.
+> - **Read in the source, not the letter (2026-12-15).** 0.70–0.72 are in the
+>   local registry cache, so three claims were checked rather than taken:
+>   **`with_text_scale` reaches nothing we draw today** — its rustdoc is
+>   explicit that a scale *"does not reach … iced's own widgets (which take the
+>   host's default size, fixed at start-up)"*, and all nine of our sizes are
+>   hand-written constants in `theme.rs`, two of which (`CAPTION` 12.0, `MONO`
+>   13.0) have no snora role at all. The gain is real but **conditional on
+>   re-sourcing our sizes from the tokens**, an MK-059 change touching every
+>   view and every size assertion: that price belongs in MK-062 beside the
+>   probe's answer, not in a letter's summary. **`system-appearance` cannot
+>   override an explicit choice** — `resolve` fills only what the system left
+>   open, our default stands until the system answers, nothing is guessed, and
+>   snora installs no subscription — so the capture risk is handled by leaving
+>   the feature off in the rig. But the source names a cost the letter did not:
+>   on Linux it brings the zbus/mundy D-Bus stack **with three
+>   unmaintained-crate advisories (`RUSTSEC-2026-0370`–`-0372`)**. Under
+>   MK-054 that is *recorded, not denied* — vulnerabilities deny, unmaintained
+>   and unsound warnings are inventoried for R1 and *"not silently promoted"* —
+>   so it would not red the gate, and it is a dependency-weight decision for
+>   C7 rather than a blocker. Checked before claiming otherwise.
+> - **Three questions drafted, one letter, awaiting the owner's send:**
+>   `.git-exclude/upstream/snora/send/draft/2026-12-15-apimokka-three-questions-on-0-71-to-0-73.md`
+>   — whether a consumer is meant to scale its own pointer targets by
+>   `text_scale().factor()` at 200 %; whether multiplying our own two
+>   role-less sizes by that factor is supported (a documented line is enough);
+>   and whether the 0.73 disabled vocabulary will carry a **reason**, which is
+>   D-56's whole difficulty and is worth asking *before* 0.73 ships. Plus one
+>   acknowledgement, not a question: the breakpoint thresholds their 0.65
+>   letter asked for are still owed and arrive after M6, so our silence is not
+>   a refusal. The two questions their own sources answered are listed in the
+>   letter as answered, so they need not spend time on them.
 > - **The operational change matters more than any of the above.** This is the
 >   **last letter on the planned schedule**: from here snora writes only when
 >   something is broken for us now, when a claim we acted on is withdrawn, or
