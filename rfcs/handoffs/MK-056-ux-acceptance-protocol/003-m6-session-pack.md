@@ -168,7 +168,7 @@ by design, so it goes last.
 Persona B. **Starts at first boot** — this is the second and final first-boot
 observation in the programme.
 
-Set the window to the smallest supported size (**880×700**) before launching.
+Set the window to the smallest supported size (**880×700**) **after launching and before the participant arrives** — the run sheet §4b has the commands. *(Corrected 2026-12-15: this said "before launching", which is impossible — the window has no Id until the application is running. What must stay unseen is the participant's first sight of the first screen, not the facilitator's.)*
 
 > **Resolved 2026-12-15 (dev-team review of the run sheet, verified against the
 > source).** The two readings this paragraph offered were both wrong, because

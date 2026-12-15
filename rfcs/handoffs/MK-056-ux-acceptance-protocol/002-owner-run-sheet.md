@@ -57,8 +57,10 @@ findings will be acted on.
 
 **The one thing easiest to destroy:** first-boot naivety. Do not demo it, do
 not send a screenshot, do not let them glance at it while you set up. Set up
-before they arrive with the app not launched. **You have exactly two first-boot
-observations in the whole programme, one per person.**
+before they arrive: **launch it yourself, size it, then leave it untouched on
+its first screen** — their first boot is the first screen *they* see, not the
+first launch. **You have exactly two first-boot observations in the whole
+programme, one per person.**
 
 ## 4. Two sittings, not three — decided 2026-12-13
 
@@ -88,8 +90,19 @@ the first one and I will confirm the build and walk the pack with you.
 
 ## 4b. Before they arrive: launch it and size the window
 
-Fifteen minutes alone, app **not** launched until the window is sized — the
-first screen is under test and a glance costs you the first-boot observation.
+Fifteen minutes alone, before they arrive. **Launch it, size it, then touch
+nothing** — leave it standing on its first screen. What must stay unseen is the
+participant's first sight of that screen, not yours; you already know the
+application, and the window cannot be sized before the window exists.
+
+**Build it the day before** — `cargo build -p apimokka`. A debug build exists on
+this machine, but `cargo run` recompiles and relinks whenever a source file has
+changed, which can outlast the fifteen minutes; there is no release binary.
+Launch from the same tree you record the SHA of.
+
+Leaving it standing is safe: the application's only subscription listens for
+input events (`app.rs:4791`) and nothing is on a timer, so an app launched
+twenty minutes early is in the same state as one launched one minute early.
 
 ```sh
 cargo run -p apimokka                       # from the project root
