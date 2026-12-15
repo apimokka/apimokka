@@ -168,10 +168,21 @@ by design, so it goes last.
 Persona B. **Starts at first boot** — this is the second and final first-boot
 observation in the programme.
 
-Set the window to the smallest supported size (**880×700**) before launching,
-and the locale to Japanese as part of scenario 6 — or, if you want the Japanese
-expansion finding earlier, switch it at the start and note that scenario 6 then
-covers theme and mode only.
+Set the window to the smallest supported size (**880×700**) before launching.
+
+> **Resolved 2026-12-15 (dev-team review of the run sheet, verified against the
+> source).** The two readings this paragraph offered were both wrong, because
+> **neither is possible**: the application starts in English (`app.rs:591`),
+> keeps no setting, takes no argument, and has **no language control until a
+> workspace exists** — the command palette is inert outside `AppView::Workspace`
+> (D-4) and Settings is inside it. So the locale cannot be "switched at the
+> start", and a Japanese-speaking expert's real first boot is in English.
+> **The decision:** goal 1 runs in English; the switch is then **B's own act**,
+> asked as a goal — *"Make the application speak Japanese."* — so we learn
+> whether an expert can find it; goals 2–6 run in Japanese at 880×700 as the
+> mandatory combination intends; and **scenario 6 for B drops its Japanese
+> clause** (S1 still exercises it, so the switch is observed once per persona
+> from a different starting point).
 
 This session carries two mandatory combinations at once: **Japanese at the
 smallest window** and **Expert at the smallest window**. Expert shows every
@@ -199,11 +210,11 @@ the application would not fit, and you would record an S1 that is an artefact of
 your setup. Switch the mode first:
 
 ```sh
-niri msg output DP-3 mode 3840x2160@59.997
-niri msg output DP-3 scale 2.4          # 200% of the session's 1.2 baseline
+niri msg output DP-5 mode 3840x2160@59.997
+niri msg output DP-5 scale 2.4          # 200% of the session's 1.2 baseline
 # ... run the segment ...
-niri msg output DP-3 mode 2560x1440@59.951
-niri msg output DP-3 scale 1.2
+niri msg output DP-5 mode 2560x1440@59.951
+niri msg output DP-5 scale 1.2
 ```
 
 `niri msg output` changes are **temporary and not written to the config**, so a
@@ -266,6 +277,16 @@ Repeat it verbatim if asked. Do not rephrase — a rephrasing is a hint.
 **Scenario 2 runs first in S1 and S2**, because it is the first-boot one. The
 table is in reading order, not running order — running order is 2, 1, 3, 4, 5,
 6.
+
+> **The facilitator opens `shop-api-mock` between scenario 2 and scenario 1**
+> (dev-team review, 2026-12-15), with the screen not visible to the
+> participant. Scenario 2 leaves them in the workspace they just built, whose
+> wizard default is the **Minimal** starter — one `GET /health` rule and no
+> `/api/orders` (`workspace_fixtures.rs:308`) — so scenario 1 is impossible
+> there; `/api/orders` lives in `shop_api_mock`. Out of sight because using the
+> workspace menu in front of them demonstrates a control that is itself under
+> test. Any unsaved rule from scenario 2 is discarded, and the log records
+> whether a discard was confirmed. Scenarios 3–6 run on from `shop-api-mock`.
 
 Scenario 6's phrasing deliberately avoids "Guided", "Expert", "theme" and
 "locale". If the participant cannot find the mode switch from *"how much detail

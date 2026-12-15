@@ -70,7 +70,14 @@ rides along:
 | Sitting | Persona | Setup | Extra segment at the end |
 |---|---|---|---|
 | **S1** | A | Large window (native), Light, **English** | **200% text scale** — §5 below |
-| **S2** | B | **880×700**, **Japanese** | **keyboard-only in both high-contrast presets**, scenarios 1–5, asking only *"can you tell where you are?"* |
+| **S2** | B | **880×700**; **English at first boot, then Japanese** — see §5 | **keyboard-only in both high-contrast presets**, goals 2–6, asking only *"can you tell where you are?"* |
+
+**Why S2 does not start in Japanese** (dev-team review, 2026-12-15, verified):
+the application always starts in English, keeps no setting and takes no
+argument, and **there is no language control until a workspace exists** — the
+command palette is inert outside the workspace view (D-4) and Settings lives
+inside it. So a Japanese-speaking expert's real first boot *is* in English.
+That is not a compromise to work around; it is the product, and S2 observes it.
 
 Each sitting is ~90 minutes with its segment, plus 15 minutes of setup you do
 alone. **If S2 runs long, stop and book the keyboard segment separately with
@@ -79,6 +86,26 @@ the same person** — it is not at first boot, so splitting it costs nothing.
 Record the **commit SHA** at the start of each sitting. Tell me the date before
 the first one and I will confirm the build and walk the pack with you.
 
+## 4b. Before they arrive: launch it and size the window
+
+Fifteen minutes alone, app **not** launched until the window is sized — the
+first screen is under test and a glance costs you the first-boot observation.
+
+```sh
+cargo run -p apimokka                       # from the project root
+niri msg windows                            # note the apimokka window's Id
+niri msg action move-window-to-floating --id ID
+niri msg action set-window-width  --id ID 880     # S2 only; S1 uses the native window
+niri msg action set-window-height --id ID 700
+niri msg windows                            # confirm it reads 880 x 700
+```
+
+Supplied by the dev team and **not run against a live window** — the commands
+and their `--id` flags are verified to exist, the sequence is not. The last
+line is the check: if it does not read 880 x 700, stop and tell me rather than
+running the sitting at a size the evidence will not match. Record the window
+size you actually got in the log, not the one you intended.
+
 ## 5. The six goals — read verbatim, in this order: 2, 1, 3, 4, 5, 6
 
 Each is a goal, never an instruction. Read it once, repeat it verbatim if
@@ -86,27 +113,40 @@ asked, **never rephrase** — a rephrasing is a hint.
 
 | Order | Entry state | Say exactly this |
 |---:|---|---|
-| 1st | First boot | "Set up a new workspace, and add a rule so that a `POST` to `/api/login` with a JSON body containing `user.id` returns a 200." |
+| 1st | First boot | "Set up a new workspace, and add a rule so that a `POST` to `/api/login` with a JSON body containing `user` gets a response." |
+| — | *(S2 only, right after the 1st)* | "Make the application speak Japanese." |
+| — | *(you, between the 1st and the 2nd)* | **open `shop-api-mock`** — see below |
 | 2nd | Returning | "This workspace already has some rules. Find the one that answers requests for `/api/orders`." |
 | 3rd | Populated | "Change that rule so it only matches when the header `x-env` is `staging`, then check that it does." |
 | 4th | Populated | "A request came in and didn't match what you expected. Work out why." |
 | 5th | Dirty | "Edit the fallback file, save it, then undo that — put it back the way it was." |
-| 6th | Returning | "Make the application dark, switch it to Japanese, and then change how much detail it shows you." |
+| 6th | Returning | S1: "Make the application dark, switch it to Japanese, and then change how much detail it shows you." · **S2: "Make the application dark, and then change how much detail it shows you."** |
 
 The 6th deliberately never says *Guided*, *Expert*, *theme* or *locale*. If
 they cannot find the mode switch from *"how much detail it shows you"*, **that
-is the finding** — do not help.
+is the finding** — do not help. S2 drops its Japanese clause because B has
+already switched; the language switch is still observed twice, once per persona,
+from different starting points.
+
+**Between the 1st and the 2nd goal, you open `shop-api-mock`** (workspace menu),
+and **the participant should not be watching the screen while you do it**. The
+workspace they just built holds one `GET /health` rule and no `/api/orders`, so
+the 2nd goal is impossible in it; and using the workspace menu in front of them
+would demonstrate a control that is itself under test. If the rule they just
+added is unsaved, confirm the discard — their workspace is not needed again, and
+goals 3–6 all run on `shop-api-mock`. **Note in the log whether a discard was
+confirmed.**
 
 **200% segment setup (S1 only), and the trap.** Doubling the scale at the
 current mode gives a logical height below the smallest supported window, which
 would record a defect that is an artefact of your display:
 
 ```sh
-niri msg output DP-3 mode 3840x2160@59.997
-niri msg output DP-3 scale 2.4      # 200% of this session's 1.2 baseline
+niri msg output DP-5 mode 3840x2160@59.997
+niri msg output DP-5 scale 2.4      # 200% of this session's 1.2 baseline
 # ... run the segment ...
-niri msg output DP-3 mode 2560x1440@59.951
-niri msg output DP-3 scale 1.2
+niri msg output DP-5 mode 2560x1440@59.951
+niri msg output DP-5 scale 1.2
 ```
 
 Nothing is written to the config, so a restart restores it either way.
