@@ -95,29 +95,49 @@ nothing** — leave it standing on its first screen. What must stay unseen is th
 participant's first sight of that screen, not yours; you already know the
 application, and the window cannot be sized before the window exists.
 
-**Build it the day before** — `cargo build -p apimokka`. A debug build exists on
-this machine, but `cargo run` recompiles and relinks whenever a source file has
-changed, which can outlast the fifteen minutes; there is no release binary.
-Launch from the same tree you record the SHA of.
+**Build it the day before** — `cargo build -p apimokka` — and then launch the
+binary, not `cargo run`. Measured on 2026-12-15, a rebuild of the touched crate
+took **2.8 seconds**, so the fifteen minutes are not really at risk here; the
+reason to build early is the case that is not this one — a cleaned target
+directory or a changed dependency, where it is minutes. There is no release
+binary, so `target/debug/apimokka` is what you launch. Launch from the same tree
+you record the SHA of.
 
 Leaving it standing is safe: the application's only subscription listens for
 input events (`app.rs:4791`) and nothing is on a timer, so an app launched
 twenty minutes early is in the same state as one launched one minute early.
 
 ```sh
-cargo run -p apimokka                       # from the project root
-niri msg windows                            # note the apimokka window's Id
+cargo build -p apimokka                     # the day before, from the project root
+./target/debug/apimokka &                   # on the day
+niri msg windows | awk '/^Window ID/{id=$0} /Title: "apimokka"/{print id}'
 niri msg action move-window-to-floating --id ID
 niri msg action set-window-width  --id ID 880     # S2 only; S1 uses the native window
 niri msg action set-window-height --id ID 700
-niri msg windows                            # confirm it reads 880 x 700
+sleep 1                                     # the resize is not instant — see below
+niri msg windows | awk '/^Window ID 105/,/^$/'    # put YOUR Id here; confirm 880 x 700
 ```
 
-Supplied by the dev team and **not run against a live window** — the commands
-and their `--id` flags are verified to exist, the sequence is not. The last
-line is the check: if it does not read 880 x 700, stop and tell me rather than
-running the sitting at a size the evidence will not match. Record the window
-size you actually got in the log, not the one you intended.
+**Run against a live window on 2026-12-15 and it works, with two things worth
+knowing**, both found by running it:
+
+- **The window has no App ID** — it reports `App ID: ""` and `Title:
+  "apimokka"`, so find it by title, as the `awk` line above does, not by app id.
+  It opens **tiled** (1041.67 × 1144.17 here), which is why it must be floated
+  before either size command does anything.
+- **`niri msg windows` read immediately after the resize reports the old
+  size.** Twice, in two separate trials: the immediate read said `880 x 1144`,
+  then `1000 x 900` on the second trial, and in both cases a read a second later
+  said `880 x 700`, with no further command in between. **If it disagrees,
+  wait a second and read again before doing anything else** — do not repeat the
+  resize, which only sets a size that is already set and hides what happened.
+  This is the same lag as the capture rig's screenshot.
+
+If it still does not read 880 x 700 after a second read, stop and tell me rather
+than running the sitting at a size the evidence will not match. **Record the
+window size you actually got in the log, not the one you intended.** The numbers
+niri reports are logical pixels (this output is 2560×1440 at scale 1.2), which
+is the same 880×700 the L2 evidence uses.
 
 ## 5. The six goals — read verbatim, in this order: 2, 1, 3, 4, 5, 6
 
