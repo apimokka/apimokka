@@ -33,6 +33,15 @@ Two people from outside the project:
 > with you about the GUI — and that is §2's first question, which is where the
 > real exclusion lives.
 
+**There is no hurry and no substitute.** If the two people are not reachable
+yet, **M6 waits** — this programme is ordered, not scheduled, so waiting costs
+order and nothing else. What it must never cost is the definition: a second
+newcomer in Persona B's seat, or the dev team's scripted walkthrough standing in
+for a session, produces a document that looks like M6 and measures nothing new.
+M6 exists to answer the one question no work inside this project can answer, so
+only you can decide to narrow it, deliberately and on the record — I will not
+narrow it to keep the critical path moving.
+
 The messages are drafted in EN and JA, first contact through booking
 confirmation, in [`002-outreach-kit.md`](./002-outreach-kit.md) §1–§3. Send
 either language as it stands, or edit freely; only §4's constraints matter.
