@@ -11,18 +11,27 @@ page, nothing is lost.
 
 **Your part is four things**, and none of them can move to me or the dev team:
 choose two people, send the message, ask four questions, sit the sessions.
-MK-056 requires participants who have never contributed to this repository,
-and an architect in the room is a rescue waiting to happen — so I do not
-attend, and nothing I write can replace your being there.
+Both participants come **from outside the project entirely** — there is nobody
+else inside it. And an architect in the room is a rescue waiting to happen, so I
+do not attend; nothing I write can replace your being there.
 
 ---
 
 ## 1. Send (texts are already written)
 
-Two people, neither of whom has contributed to this repository:
+Two people from outside the project:
 
 - **A — Guided newcomer:** has never used apimock-rs.
 - **B — Expert:** has hand-written apimock-rs TOML.
+
+> **Corrected 2026-12-19, by the owner.** This said *"neither of whom has
+> contributed to this repository"*, which read as though you had a roster to
+> filter. You do not: `git shortlog --all` lists **one contributor, you**, so
+> MK-056's rule (its line 440) excludes exactly one person and no one else, and
+> it is not a test you have to apply to anybody. **What does need screening is
+> whether they have seen this work** — the RFCs, a screenshot, a conversation
+> with you about the GUI — and that is §2's first question, which is where the
+> real exclusion lives.
 
 The messages are drafted in EN and JA, first contact through booking
 confirmation, in [`002-outreach-kit.md`](./002-outreach-kit.md) §1–§3. Send

@@ -102,6 +102,18 @@ design discussion. Someone who has read our RFCs knows what the interface is
 trying to do, which is exactly the knowledge we are testing the interface to
 supply.
 
+> **Read correctly, 2026-12-19, after the owner pointed at it.** As a
+> *recruitment criterion* this costs nothing and screens nobody: `git shortlog
+> --all` lists **one contributor, the owner**, and the project has no other
+> members, so the rule excludes one person who was never going to sit in the
+> chair. Stated as a filter over candidates it is worse than useless — it
+> implies a roster to check. **The exclusion that does the work is exposure,
+> not contribution:** has this person seen the GUI, a screenshot of it, an RFC,
+> or heard the owner describe what it is trying to do? That is screening
+> question 1, and it is the one that disqualifies real candidates — especially
+> the strongest Persona B leads, who are the most likely to have seen the
+> repository.
+
 ---
 
 ## Screening — four questions
