@@ -269,9 +269,17 @@ fn the_predicate_has_one_definition_and_no_operation_is_keyed_to_an_identity() {
     assert!(!session.contains("fn root_draft_is_pending"));
     assert_eq!(predicate.matches("fn has_pending_drafts").count(), 1);
     // D-51: the operation key is as wide as the mapping that commits it.
-    let app = include_str!("../app.rs");
+    // Read through a normalisation: a Windows checkout may hold CRLF, and this
+    // census must not depend on the repository's line-ending configuration.
+    let app = include_str!("../app.rs").replace("\r\n", "\n");
+    // A `&str`: on an owned `String` this module's `iced_test::Selector::find`
+    // would shadow `str::find`.
+    let app = app.as_str();
     let start = app.find("enum TransientOperation").expect("the enum");
-    let enum_text = &app[start..start + app[start..].find("\n}\n").unwrap()];
+    let end = app[start..]
+        .find("\n}\n")
+        .expect("the enum's closing brace on a line of its own");
+    let enum_text = &app[start..start + end];
     for name in ["UnappliedField", "RespondField", "Unapplied"] {
         assert!(
             !enum_text.contains(name),

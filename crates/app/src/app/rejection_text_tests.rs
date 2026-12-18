@@ -235,13 +235,16 @@ pub(crate) fn unapplied(case: &Case) -> Unapplied {
 /// The variant names of an enum, read from the model's own source so a new
 /// variant joins the property without anyone typing it here.
 fn variants_of(source: &str, header: &str) -> Vec<String> {
+    // A Windows checkout may hold CRLF; read the source as LF so the split below
+    // does not depend on the repository's line-ending configuration.
+    let source = source.replace("\r\n", "\n");
     let body = source
         .split(header)
         .nth(1)
         .unwrap_or_else(|| panic!("{header} is in the model source"))
         .split("\n}")
         .next()
-        .unwrap();
+        .expect("split yields at least one part");
     body.lines()
         .map(str::trim)
         .filter(|line| line.chars().next().is_some_and(char::is_uppercase))
