@@ -968,6 +968,34 @@ Acceptance evidence is the collaborative capture in
 screenshots and a filled `RESULTS.md`. Phase 4 was out of scope by design and
 stays so; §7's unlocked workstreams were never authorized.
 
+### Carried to 0.73.0 — 2026-12-19, and it needed no design
+
+The owner authorized the move off the 0.42 pin. **It is a version string.**
+`snora = "0.73"` with no other edit:
+
+- the canonical gate passes (`cargo audit`, `cargo deny check licenses sources`,
+  clippy `-D warnings`, the oracles, the rig self-test), **exit 0**; the audit
+  delta against the pre-bump run is one line — 453 crates became 454, which is
+  `snora-interaction 0.73.0`, and nothing else entered the lockfile;
+- `sound` and `system` stay off, so MK-054's three unmaintained advisories stay
+  out of the tree;
+- **every captured pixel is unchanged.** One L2 run of
+  `scripts/ux/run-configuration.sh --theme light` on each side of the bump — the
+  worst case, because `light` is a preset that carries a non-zero shadow alpha
+  (`0.12`) where the two high-contrast presets carry `0.0` — and all six frames
+  are **byte-identical by MD5**: launch, routes, settings, drawer, editor and
+  the Test Rule dialog. The source says why: `design::render` zeroes a dialog's
+  shadow on purpose, *"border-defined, not shadow-defined"* (their RFC-039).
+  Identical MD5s across two independent runs also show the rig is
+  deterministic, which is worth knowing on its own.
+
+**What this does not adopt:** `targets`, `TextScale`, `elevation`, the four new
+presets, or the `control` and `list` widgets. Taking any of those is a design
+question with real consequences for MK-059 and D-56, and that is what the
+reserved **MK-062** is for. A version bump is not.
+
+Survey: `rfcs/handoffs/MK-058-snora-0-28-adoption/060-the-0-73-survey.md`.
+
 Acceptance of this design is recorded separately from authorization to
 implement. The project owner authorized implementation on 2026-08-04, assigned
 to the dev team. Authorization covers the scope defined here and nothing beyond

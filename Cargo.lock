@@ -3159,34 +3159,47 @@ dependencies = [
 
 [[package]]
 name = "snora"
-version = "0.42.0"
+version = "0.73.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d55c90d5249201fb8d50335ce42bb164b23a26d7c5c692a91b2845270555905"
+checksum = "1c9ea59e2d953f9811a88c627f4a9c8b63cde701480f3b830bce15fd2f4dceb9"
 dependencies = [
  "iced",
+ "iced_runtime",
  "snora-core",
  "snora-design",
+ "snora-interaction",
  "snora-style",
  "snora-widgets",
 ]
 
 [[package]]
 name = "snora-core"
-version = "0.42.0"
+version = "0.73.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "219a72e1bcfcf84ce5b4f4946ea71926a7cf623463e6358a316f8a2ca1da81e9"
+checksum = "b10127242b75543c057aadb91239ac2160001313592d6593e97eaf002c36e582"
 
 [[package]]
 name = "snora-design"
-version = "0.42.0"
+version = "0.73.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c926f7dcef26f657c041b89e16f52e1ba8e1031c7eb90af30693a53bbe176928"
+checksum = "33714c9061cf34d11c750252cb39cc203351d03fa427a96d6dac3acd1372b861"
+
+[[package]]
+name = "snora-interaction"
+version = "0.73.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e982b6449704a39db91b0d7eb866b7a6519ac8d8b6bd372155e554f54802f2f"
+dependencies = [
+ "iced",
+ "iced_core",
+ "iced_graphics",
+]
 
 [[package]]
 name = "snora-style"
-version = "0.42.0"
+version = "0.73.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c9e339a596b2ca4c771977a37909acb1cc053678131fbf88455e898d5030f22"
+checksum = "f9d278ad3caf63e294c39fb4eb0f81c0e3c542ad39568d9b7f91f927f6a4ff1a"
 dependencies = [
  "iced",
  "snora-design",
@@ -3194,13 +3207,14 @@ dependencies = [
 
 [[package]]
 name = "snora-widgets"
-version = "0.42.0"
+version = "0.73.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ed7e1be48606bb651b83b57e9b4eec3ed7674b7c12581e251e5325e6b0f2a4a"
+checksum = "de0a841af566c255bd2e81726732fbab0153c72d034c3dd942e06c51ec836eba"
 dependencies = [
  "iced",
  "snora-core",
  "snora-design",
+ "snora-interaction",
  "snora-style",
 ]
 
