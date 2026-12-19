@@ -43,6 +43,10 @@ impl WorkspacePort for MissingReceiptPort {
         self.calls.borrow_mut().save += 1;
         self.inner.save()
     }
+    fn revert_unsaved(&mut self) -> PortSnapshot {
+        self.inner.revert_unsaved()
+    }
+
     fn acknowledge_reload(&mut self) -> PortSnapshot {
         self.inner.acknowledge_reload()
     }
@@ -161,6 +165,10 @@ impl WorkspacePort for ControlledPort {
 
     fn save(&mut self) -> Result<SaveOutcome, SaveFailure> {
         self.inner.save()
+    }
+
+    fn revert_unsaved(&mut self) -> PortSnapshot {
+        self.inner.revert_unsaved()
     }
 
     fn acknowledge_reload(&mut self) -> PortSnapshot {

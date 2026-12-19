@@ -208,6 +208,10 @@ impl WorkspacePort for SaveProbePort {
         result
     }
 
+    fn revert_unsaved(&mut self) -> PortSnapshot {
+        self.inner.revert_unsaved()
+    }
+
     fn acknowledge_reload(&mut self) -> PortSnapshot {
         self.inner.acknowledge_reload()
     }

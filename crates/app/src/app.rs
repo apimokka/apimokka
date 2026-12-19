@@ -3884,9 +3884,24 @@ impl App {
         self.dirty_count = rule_dirty + fallback_dirty;
     }
 
-    /// Reset fallback drafts to their saved baselines. Canonical workspace
-    /// edits stay port-owned and are not mutated through this legacy drawer.
+    /// Discard what the drawer lists (task 070, D-24): the workspace files
+    /// through the port's revert, and the fallback drafts to their saved
+    /// baselines. One action, both kinds of change, so the button means what
+    /// the list above it says.
     fn discard_all_changes(&mut self) {
+        let selection_target = self.capture_selection_target();
+        if let Some(session) = self.snapshot.as_mut() {
+            if session.revert_unsaved() {
+                self.reconcile_selection(selection_target);
+                // A refusal that was about a draft the revert just dropped
+                // would now be pointing at nothing.
+                if self.transient_problem_kind == Some(TransientProblemKind::Operation) {
+                    self.clear_transient_problem();
+                }
+            } else {
+                self.enter_session_fault_if_any();
+            }
+        }
         let dirty_paths: Vec<String> = self
             .fallback_drafts
             .keys()
@@ -4747,6 +4762,10 @@ fn subtree_bindings(archive: &apimokka_model::ArchivedSubtree) -> Vec<(NodeId, N
 #[cfg(test)]
 #[path = "app/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "app/discard_tests.rs"]
+mod discard_tests;
 
 #[cfg(test)]
 #[path = "app/density.rs"]

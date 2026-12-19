@@ -505,6 +505,52 @@ impl WorkspaceSession {
         }
     }
 
+    /// Discard unsaved work (task 070): the port restores what the last save
+    /// left, identities included, and the session drops everything that
+    /// described the work that is gone. `false` when the session is faulted
+    /// or the port broke its contract (the session is then faulted).
+    ///
+    /// The undo and redo history is **cleared, deliberately**: every entry
+    /// describes a change that no longer exists, and keeping them would let
+    /// `Undo` re-apply a ghost.
+    pub(super) fn revert_unsaved(&mut self) -> bool {
+        if self.faulted {
+            return false;
+        }
+        let snapshot = self.port.revert_unsaved();
+        let leftover = (!snapshot.dirty_files().is_empty()).then(|| {
+            format!(
+                "revert left {} file(s) dirty: {:?}",
+                snapshot.dirty_files().len(),
+                snapshot
+                    .dirty_files()
+                    .iter()
+                    .map(|diff| diff.path.as_str())
+                    .collect::<Vec<_>>()
+            )
+        });
+        let adopted = self.adopt_snapshot(snapshot).err();
+        if let Some(problem) = adopted.or(leftover) {
+            self.enter_contract_fault(problem);
+            return false;
+        }
+        self.rule_drafts.clear();
+        self.condition_focus = None;
+        self.root_drafts = RootSettingDrafts {
+            listener_ip: self.latest.workspace().root_settings.listener_ip.clone(),
+            listener_port: self
+                .latest
+                .workspace()
+                .root_settings
+                .listener_port
+                .to_string(),
+            log_file: self.latest.workspace().root_settings.log_file.clone(),
+        };
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        true
+    }
+
     pub(super) fn acknowledge_reload(&mut self) {
         if self.faulted {
             return;

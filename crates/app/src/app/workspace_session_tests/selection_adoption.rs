@@ -71,6 +71,10 @@ impl WorkspacePort for SelectionAdoptionPort {
         }
     }
 
+    fn revert_unsaved(&mut self) -> PortSnapshot {
+        self.inner.revert_unsaved()
+    }
+
     fn acknowledge_reload(&mut self) -> PortSnapshot {
         if self.source == SelectionAdoptionSource::ReloadAcknowledgement {
             self.remove_selected_rule();

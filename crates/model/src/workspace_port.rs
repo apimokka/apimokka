@@ -16,6 +16,9 @@ mod mapping;
 mod memory;
 
 #[cfg(test)]
+mod memory_revert_tests;
+
+#[cfg(test)]
 mod memory_tests;
 
 #[cfg(test)]
@@ -882,6 +885,14 @@ pub trait WorkspacePort {
     fn apply(&mut self, transaction: EditTransaction) -> Result<EditOutcome, ApplyFailure>;
     fn validate(&self) -> ValidationReport;
     fn save(&mut self) -> Result<SaveOutcome, SaveFailure>;
+    /// Discard unsaved work: restore canonical state to what the last save
+    /// left, for exactly the files [`PortSnapshot::dirty_files`] lists, and
+    /// return the fresh snapshot (task 070). The inverse of `save` in scope.
+    ///
+    /// Identity survives: a rule that existed at the last save comes back as
+    /// the same rule (same [`NodeId`], conditions included); one added since
+    /// disappears. Writes nothing. After it `dirty_files` is empty.
+    fn revert_unsaved(&mut self) -> PortSnapshot;
     fn acknowledge_reload(&mut self) -> PortSnapshot;
     fn acknowledge_restart(&mut self) -> PortSnapshot;
 }

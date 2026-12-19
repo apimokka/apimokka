@@ -84,20 +84,85 @@ struct RootBaseline {
     file_tree_include: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+/// What a file looked like at the last save: its content **and the identities
+/// that content had** (task 070), so a revert can bring a deleted rule back as
+/// the same rule. Identity is carried but never compared: whether a file is
+/// dirty is a question about content, and a restored archive legitimately
+/// gets new ids (`rebound_nodes`) without the file having changed.
+#[derive(Debug, Clone)]
 struct SavedRuleSet {
+    id: RuleSetId,
     path: RuleSetPath,
     rules: Vec<SavedRule>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+impl PartialEq for SavedRuleSet {
+    fn eq(&self, other: &Self) -> bool {
+        self.path == other.path && self.rules == other.rules
+    }
+}
+
+#[derive(Debug, Clone)]
 struct SavedRule {
+    id: NodeId,
+    header_ids: Vec<NodeId>,
+    body_ids: Vec<NodeId>,
     rule_match: RuleMatch,
     headers: Vec<HeaderCondition>,
     body: Vec<BodyCondition>,
     respond: RespondDefinition,
     weight: Option<u32>,
     priority: Option<i32>,
+}
+
+impl PartialEq for SavedRule {
+    fn eq(&self, other: &Self) -> bool {
+        self.rule_match == other.rule_match
+            && self.headers == other.headers
+            && self.body == other.body
+            && self.respond == other.respond
+            && self.weight == other.weight
+            && self.priority == other.priority
+    }
+}
+
+impl SavedRuleSet {
+    /// A restored archive was given new ids; the baseline follows them, so a
+    /// later revert restores the rule under the id the session now knows.
+    fn rebind(&mut self, old: NodeId, new: NodeId) {
+        if self.id.0 == old {
+            self.id = RuleSetId(new);
+        }
+        for rule in &mut self.rules {
+            for id in std::iter::once(&mut rule.id)
+                .chain(rule.header_ids.iter_mut())
+                .chain(rule.body_ids.iter_mut())
+            {
+                if *id == old {
+                    *id = new;
+                }
+            }
+        }
+    }
+}
+
+impl RootBaseline {
+    fn restore_into(&self, settings: &mut RootSettings) {
+        settings.listener_ip = self.listener_ip.clone();
+        settings.listener_port = self.listener_port;
+        settings.tls_enabled = self.tls_enabled;
+        settings.tls_cert_file = self.tls_cert_file.clone();
+        settings.tls_key_file = self.tls_key_file.clone();
+        settings.log_level = self.log_level.clone();
+        settings.log_file = self.log_file.clone();
+        settings.log_format = self.log_format.clone();
+        settings.fallback_respond_dir = self.fallback_respond_dir.clone();
+        settings.strategy = self.strategy;
+        settings.file_tree_show_hidden = self.file_tree_show_hidden;
+        settings.file_tree_builtin_excludes = self.file_tree_builtin_excludes;
+        settings.file_tree_extra_excludes = self.file_tree_extra_excludes.clone();
+        settings.file_tree_include = self.file_tree_include.clone();
+    }
 }
 
 impl MemoryWorkspace {
@@ -544,6 +609,49 @@ impl MemoryWorkspace {
         Ok(())
     }
 
+    /// The inverse of `save` in scope: exactly the files `dirty_files()` lists
+    /// go back to what was last saved, **with the identities they had**.
+    ///
+    /// - a rule added since the save disappears;
+    /// - a rule deleted since the save returns under its original id (and so
+    ///   do its conditions, and a deleted rule set);
+    /// - an edited rule keeps its id and takes its saved content;
+    /// - a rule set whose content is unchanged is not touched at all, so ids
+    ///   re-issued by an undo stay what the session knows;
+    /// - files flagged dirty at import (`forced_dirty`) have no content to
+    ///   restore; the flag is the unsaved work, and it is dropped.
+    ///
+    /// Nothing is written and `runtime_pending` is not touched: that records
+    /// what *was saved*, which a revert does not undo.
+    fn revert_unsaved_inner(&mut self) {
+        self.saved_root.restore_into(&mut self.state.root_settings);
+
+        let mut kept = Vec::with_capacity(self.state.rule_sets.len());
+        for current in std::mem::take(&mut self.state.rule_sets) {
+            match self
+                .saved_rule_sets
+                .iter()
+                .find(|saved| saved.path == current.path)
+            {
+                // Added since the save: gone.
+                None => {}
+                Some(saved) if SavedRuleSet::from(&current) == *saved => kept.push(current),
+                Some(saved) => kept.push(restore_rule_set(saved, Some(current))),
+            }
+        }
+        // Deleted since the save: back, under its own id, at its saved place
+        // among the sets (clamped: the saved order is the order of the
+        // saved files, the live one may have moved).
+        for (position, saved) in self.saved_rule_sets.iter().enumerate() {
+            if !kept.iter().any(|current| current.path == saved.path) {
+                kept.insert(position.min(kept.len()), restore_rule_set(saved, None));
+            }
+        }
+        self.state.rule_sets = kept;
+        self.forced_dirty.clear();
+        refresh_validation(&mut self.state);
+    }
+
     fn mark_saved(&mut self, path: &WorkspaceRelativePath) {
         self.forced_dirty.remove(path);
         if path.as_str() == "apimock.toml" {
@@ -589,6 +697,13 @@ impl WorkspacePort for MemoryWorkspace {
         refresh_validation(&mut candidate);
         let mut seen = HashSet::new();
         changed.retain(|id| seen.insert(*id));
+        // A restored archive was re-issued ids: the saved baseline follows
+        // them (task 070), or a later revert would restore a stale identity.
+        for rebind in &rebound {
+            for saved in &mut self.saved_rule_sets {
+                saved.rebind(rebind.old_id, rebind.new_id);
+            }
+        }
         self.state = candidate;
         let snapshot = self.snapshot_inner();
         Ok(EditOutcome {
@@ -659,6 +774,11 @@ impl WorkspacePort for MemoryWorkspace {
             written_files,
             diffs,
         })
+    }
+
+    fn revert_unsaved(&mut self) -> PortSnapshot {
+        self.revert_unsaved_inner();
+        self.snapshot_inner()
     }
 
     fn acknowledge_reload(&mut self) -> PortSnapshot {
@@ -804,6 +924,7 @@ impl From<&RootSettings> for RootBaseline {
 impl From<&MemoryRuleSet> for SavedRuleSet {
     fn from(value: &MemoryRuleSet) -> Self {
         Self {
+            id: value.id,
             path: value.path.clone(),
             rules: value.rules.iter().map(SavedRule::from).collect(),
         }
@@ -813,6 +934,9 @@ impl From<&MemoryRuleSet> for SavedRuleSet {
 impl From<&MemoryRule> for SavedRule {
     fn from(value: &MemoryRule) -> Self {
         Self {
+            id: value.id,
+            header_ids: value.headers.iter().map(|value| value.id).collect(),
+            body_ids: value.body.iter().map(|value| value.id).collect(),
             rule_match: value.rule_match.clone(),
             headers: value
                 .headers
@@ -888,6 +1012,55 @@ fn changed_condition_ids<T>(
         CollectionEdit::Clear | CollectionEdit::Replace(_) => {
             current.iter().map(|value| value.id).collect()
         }
+    }
+}
+
+/// A saved rule set as live state, keeping what the live one still has
+/// (its validation is recomputed by the caller; a rule's trace flag survives
+/// when the same rule is still there).
+fn restore_rule_set(saved: &SavedRuleSet, current: Option<MemoryRuleSet>) -> MemoryRuleSet {
+    let rules = saved
+        .rules
+        .iter()
+        .map(|saved_rule| {
+            let traced = current
+                .as_ref()
+                .and_then(|set| set.rules.iter().find(|rule| rule.id == saved_rule.id))
+                .is_some_and(|rule| rule.matched_by_latest_trace);
+            let mut rule = MemoryRule::new(
+                saved_rule.id,
+                saved_rule.rule_match.clone(),
+                saved_rule
+                    .header_ids
+                    .iter()
+                    .zip(&saved_rule.headers)
+                    .map(|(id, condition)| ConditionWithId {
+                        id: *id,
+                        condition: condition.clone(),
+                    })
+                    .collect(),
+                saved_rule
+                    .body_ids
+                    .iter()
+                    .zip(&saved_rule.body)
+                    .map(|(id, condition)| ConditionWithId {
+                        id: *id,
+                        condition: condition.clone(),
+                    })
+                    .collect(),
+                saved_rule.respond.clone(),
+            );
+            rule.weight = saved_rule.weight;
+            rule.priority = saved_rule.priority;
+            rule.matched_by_latest_trace = traced;
+            rule
+        })
+        .collect();
+    MemoryRuleSet {
+        id: saved.id,
+        path: saved.path.clone(),
+        rules,
+        validation: NodeValidation::default(),
     }
 }
 

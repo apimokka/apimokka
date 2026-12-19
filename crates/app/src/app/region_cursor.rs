@@ -2487,13 +2487,11 @@ fn escape_closes_the_workspace_menu_over_the_drawer_not_the_drawer() {
 
 #[test]
 fn drawer_discard_opens_the_confirm_dialog_instead_of_discarding_immediately() {
-    // Task 034 (D-24's confirmation half only — the scope half, what
-    // `discard_all_changes` actually discards, is explicitly not this
-    // slice's to fix, per the handoff §4.2). Dirties a fallback file
-    // specifically, since the mock's own default dirty item (`main.toml`)
-    // is a rule set, which `discard_all_changes` never touched before this
-    // slice and still does not — this test is about the *routing* fix
-    // (through the confirm dialog, not direct), not the scope gap.
+    // Task 034 (D-24's confirmation half): this test is about the *routing*
+    // (through the confirm dialog, not direct). What Discard discards, the
+    // scope half, is task 070's and is tested in `discard_tests.rs`; this one
+    // dirties a fallback file because that is the simplest thing to check
+    // after Proceed.
     let mut a = expert_in_workspace();
     let path = a.snapshot.as_ref().unwrap().fallback_files[0].path.clone();
     a.fallback_drafts.insert(

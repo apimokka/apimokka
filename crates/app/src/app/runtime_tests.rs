@@ -121,6 +121,10 @@ impl WorkspacePort for RuntimeProbePort {
         }
     }
 
+    fn revert_unsaved(&mut self) -> PortSnapshot {
+        self.inner.revert_unsaved()
+    }
+
     fn acknowledge_reload(&mut self) -> PortSnapshot {
         let snapshot = self.inner.acknowledge_reload();
         let mut control = self.control.borrow_mut();
