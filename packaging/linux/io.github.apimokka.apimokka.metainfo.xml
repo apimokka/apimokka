@@ -46,12 +46,7 @@
        D-56) still stand ahead of it, so any screenshot committed now would be
        regenerated later. Add them at C6, from the final frames. -->
 
-  <!-- Release 0.11.0 goes here, with its date, in the tagging step: the tag
-       does not exist yet, and appstreamcli rejects a <release> with no date
-       (E: release-time-missing), so the entry is held back rather than faked.
-
   <releases>
-    <release version="0.11.0" date="YYYY-MM-DD"/>
+    <release version="0.11.0" date="2026-12-19"/>
   </releases>
-  -->
 </component>

@@ -1,61 +1,131 @@
 ## [Unreleased]
 
-### Changed
-
-- The engine crates are **apimock-rs 6** (`apimock-routing 6`, and
-  `apimock-config 6` as a test-only dev-dependency). Entries further down this
-  section describe work done against 5.10.0, which is what it was verified
-  against at the time; 6.0.0 documents the editing surface MK-053 had to infer,
-  and adoption changed no MK-053 decision (RFC MK-060). No production
-  filesystem, process, or trace-transport integration was added.
-
-- Source structure now follows module boundaries rather than accumulated size.
-  The central reducer, the routes screen, the mock fixtures, and the workspace
-  session test suite were split at their real boundaries; three inline test
-  modules moved to separate files; and `scripts/check-source-size.sh` now
-  enforces that every file above the 500-line signal carries a recorded
-  boundary decision — replacing a hand-maintained table that had gone stale
-  twice. No behaviour changed (RFC MK-057).
-
-- The MK-053 editing boundary is now verified by executing against the real
-  `apimock-config` 5.10.0 crate, adopted as a test-only dev-dependency and
-  pinned by a repository-owned oracle guard. Nine divergences from the
-  never-published 5.10.1 prose reference are classified and documented; one was
-  a genuine defect and is fixed (response delay is now range-checked to the
-  engine's `u32`). No MK-053 decision was contradicted. `MemoryWorkspace`
-  remains the application's only workspace implementation — no production
-  dependency, filesystem access, or production engine call was added
-  (RFC MK-055).
-
-- Release-decision checks now run through one repository-owned stable/MSRV,
-  strict-Clippy, audit, and governance gate. The full workspace is warning-free
-  under denied Clippy warnings. The fallback JSON editor remains editable as
-  plain text without iced's optional syntax-highlighter dependency chain, and
-  the retained Wayland build path now resolves patched `quick-xml` 0.41.0
-  (RFC MK-054).
-- Configuration editing now uses the RFC MK-053 `WorkspacePort` mapping
-  boundary instead of mutating render snapshots directly. Typed atomic edits,
-  stable condition identities, canonical/render snapshot correlation,
-  semantic undo/redo, runtime request correlation, and historical Global Save
-  reporting are covered by the in-memory contract suite. Production
-  filesystem, process, watcher, merge, and trace-transport integration remains
-  explicitly deferred.
-- Test Rule now evaluates supported conditions through the lockfile-resolved
-  apimock-routing 5.10.0 matcher primitives. Unsupported configured methods and
-  operators produce a distinct “Unable to verify” outcome; malformed input
-  produces Error; neither can be reported as Matched or No match. Exact i64,
-  engine wildcard, dotted-path, typed JSON, numeric, array, and presence
-  semantics have executable conformance coverage. The README and UI disclose
-  the supported matrix and link the detailed limitations page. A repository
-  guard rejects unreviewed matcher/parser version, source, checksum, or feature
-  drift (RFC MK-052).
-- Repository governance records now reconcile every RFC lifecycle entry with
-  the files on disk and the historical release record.
-- The snora 0.25 dependency is no longer vendored. The workspace manifest uses
-  the crates.io release, and `Cargo.lock` currently resolves `snora`,
-  `snora-core`, `snora-design`, and `snora-widgets` to 0.25.2.
+Nothing yet.
 
 ---
+
+## [0.11.0] — 2026-12-19
+
+Six months of work, and the first release entry since 0.10.0. The engine moved
+from apimock-rs 5.10.0 to **6.4.0**, snora from 0.25 to **0.73**, the keyboard
+and appearance milestones closed, and the application stopped calling itself a
+mockup — a word that was doing two jobs, and only one of them was still true.
+
+**About this entry.** Everything below was reviewed and recorded in
+`rfcs/done/` and the defect register as it landed; it did not reach this file.
+The changelog fell behind between June and December and was written up at the
+release. From now on a cycle does not close until its section is written.
+
+### Added
+
+**Keyboard operability, and a keyboard path through the primary scenarios**
+(M9, M12, RFC MK-023). Every primary scenario is reachable from the keyboard:
+focus order follows the reading order, the command palette and the overlay
+stack answer `Esc` in a defined priority, and the paths were verified by
+driving the real application with `wtype` rather than by reading the code.
+
+**Typography and readability** (M10, RFC MK-059). Type sizes, line lengths and
+muted-text contrast were re-derived from snora's own roles, and AA contrast is
+asserted in all four presets rather than assumed.
+
+**Test Rule verifies what the engine can verify** (RFC MK-052, continued).
+Six operator cases that the match test declined — URL `EndsWith`, header
+`EndsWith` / `Regex` / `Exists` / `Absent`, body `Regex` — are evaluated through
+the engine's own operators. They had been available since apimock-routing
+5.11.0; our mapping refused them before the engine was ever called, so no test
+could see the gap. A configured `PATCH` is matched as well, which the engine
+has supported since 6.3.0.
+
+**Rejections speak the user's language** (RFC MK-065). A refused edit names the
+field and the reason in the user's own locale, from one keyed vocabulary with
+no wildcard fallback, and the 49 sentence pairings are recorded by hand so a
+property cannot quietly re-point one.
+
+**Save reports what it did not apply** (RFC MK-064), and **a fallback save
+joins the history** (RFC MK-063): a save that silently dropped a field now says
+so, and a fallback file's save can be undone like any other edit.
+
+**Linux packaging assets.** A `.desktop` entry, an AppStream metainfo file and
+a 512×512 icon, under `packaging/linux/`, with the application id
+`io.github.apimokka.apimokka` declared once in the source and tied to both
+files by the compiler. The window now reports that id, so a Wayland compositor
+can match it to its desktop entry.
+
+### Changed
+
+**The engine is apimock-rs 6.4.0** (`apimock-routing`, with `apimock-config` as
+a test-only dev-dependency). 6.1 through 6.4 changed what a running server does
+— stricter CORS, request limits, percent-decoded URL paths, `PATCH` matchable,
+bare strategy names — but not the parts of it this application links: the match
+tests read the same operators, and no signature in use changed. Two
+repository-owned oracle guards pin the engine's version, checksum and feature
+set, so a compatible bump cannot change the matcher unreviewed.
+
+**snora is 0.73** (from 0.25, by way of 0.28 and 0.42), no longer vendored.
+Colours, typography, spacing, radius and focus are byte-identical across that
+range, so no pixel moved; the capture evidence from M8 survives the upgrade
+intact.
+
+**Format JSON keeps the keys in the order they were typed.** It previously
+sorted them. `serde_json`'s `preserve_order` is now declared on this
+workspace's own dependency rather than inherited from the engine's, because
+re-ordering a user's keys is a silent edit of their data.
+
+**Source structure follows module boundaries rather than accumulated size**
+(RFC MK-057): the central reducer, the routes screen, the mock fixtures and the
+workspace session suite were split at their real boundaries, and
+`scripts/check-source-size.sh` requires every file above the 500-line signal to
+carry a recorded boundary decision, replacing a table that had gone stale
+twice. No behaviour changed.
+
+**Release-decision checks run through one repository-owned gate** (RFC MK-054):
+stable and MSRV builds, strict Clippy with warnings denied, `cargo audit`,
+licence and source policy, and governance integrity.
+
+**Configuration editing goes through the MK-053 `WorkspacePort` mapping**
+instead of mutating render snapshots, with typed atomic edits, stable condition
+identities, semantic undo/redo and historical save reporting covered by an
+in-memory contract suite (RFCs MK-053, MK-055). `MemoryWorkspace` is still the
+only workspace implementation.
+
+**The wizard asks less and means more.** The queue-size field and the whole
+Trace section are gone — both were collected and discarded — a port that cannot
+be used is refused in place instead of being silently replaced by 8080, and the
+folder you type is the path the workspace is created with.
+
+**The README no longer calls the application a mockup**, and states the scope
+plainly instead: no file I/O, no live server, nothing persisted. `main` was
+fast-forwarded to the development line, which had been nineteen months stale.
+
+### Fixed
+
+- A port the user typed and that cannot be used was replaced by `8080` without
+  a word; it is now refused where it was typed (**D-47**).
+- The wizard collected a folder, showed a different one afterwards, and offered
+  no screen to correct it (**D-61**).
+- Two wizard controls changed nothing: a queue-size field (**D-59**) and a
+  trace section (**D-60**).
+- A source-reading test failed on Windows because it compared against `\r\n`
+  (**D-57**); the repository now normalises line endings through
+  `.gitattributes`.
+- The window set no application id at all, so no compositor could match it to a
+  desktop entry (**D-64**).
+- Test Rule reported five operator cases as unverifiable that the pinned engine
+  could already verify (**D-65**), and `UnsupportedReason` now has a single
+  variant, so that refusal cannot be written again.
+- Format JSON's key order was decided by a dependency's manifest rather than by
+  this project (**D-66**).
+- Muted-text contrast and a duplicated severity glyph (**D-13**, **D-14**); the
+  banner's colour pairings and labels (**D-21**, **D-25**, **D-27**); the
+  keyboard interaction model's gaps (**D-12**).
+
+### Known limits
+
+This release reads no files, runs and contacts no server, and keeps nothing:
+every workspace is built in memory at start-up. Matching is the engine's own
+`apimock-routing`, linked as an ordinary dependency, so what Test Rule reports
+is what the engine decides — within the limits recorded in
+`docs/src/match-test-conformance.md`.
 
 ## [0.10.0] — 2026-06-20
 

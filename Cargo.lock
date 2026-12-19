@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "apimokka"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "apimock-routing",
  "apimokka-i18n",
@@ -152,11 +152,11 @@ dependencies = [
 
 [[package]]
 name = "apimokka-i18n"
-version = "0.10.0"
+version = "0.11.0"
 
 [[package]]
 name = "apimokka-model"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "apimock-config",
  "http",
