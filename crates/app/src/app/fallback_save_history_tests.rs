@@ -353,3 +353,36 @@ fn a_save_that_wrote_no_fallback_says_it_did_not_push_an_entry() {
     assert!(!a.last_save_report.as_ref().unwrap().entry_pushed);
     assert!(a.notice.is_some(), "it confirms itself through the notice");
 }
+
+// ── Task 066 (D-66): Format JSON keeps the user's keys in the order typed ─
+
+/// A decision, not an accident. Formatting a user's JSON must not edit their
+/// data: an object whose keys are out of alphabetical order comes back with
+/// the same order. This holds because the workspace manifest declares
+/// `serde_json`'s `preserve_order` itself; before 6.4.0 of the engine arrived
+/// with that feature enabled, the same button sorted the keys.
+#[test]
+fn format_json_keeps_the_keys_in_the_order_they_were_typed_decision_d66() {
+    let mut a = workspace();
+    let path = a.fallback_saved.keys().min().unwrap().clone();
+    a.update(Message::SelectFileRoute(path.clone()));
+    a.fallback_drafts.insert(
+        path.clone(),
+        Content::with_text(r#"{"zebra":1,"apple":{"y":0,"b":[{"q":1,"a":2}]},"mango":3}"#),
+    );
+    a.update(Message::FallbackFileFormat);
+    let text = a.fallback_drafts.get(&path).unwrap().text();
+    let at = |needle: &str| {
+        text.find(needle)
+            .unwrap_or_else(|| panic!("{needle:?} missing from {text:?}"))
+    };
+    assert!(
+        at("\"zebra\"") < at("\"apple\"") && at("\"apple\"") < at("\"mango\""),
+        "top-level keys reordered: {text}"
+    );
+    assert!(at("\"y\"") < at("\"b\""), "nested keys reordered: {text}");
+    assert!(
+        at("\"q\"") < at("\"a\""),
+        "keys inside an array reordered: {text}"
+    );
+}

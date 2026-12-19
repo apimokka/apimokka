@@ -28,7 +28,7 @@ snora                       = { version = "0.73", default-features = false, feat
 iced_test                   = "0.14"   # dev only: the headless UI level (task 043)
 
 # Utility
-serde_json                  = "1"
+serde_json                  = { version = "1", features = ["preserve_order"] }   # owned here: Format JSON keeps the keys as typed (task 066); do not rely on a dependency enabling it
 uuid                        = { version = "1", features = ["v4"] }
 
 [profile.dev]

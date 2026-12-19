@@ -6,8 +6,8 @@ LC_ALL=C
 export LC_ALL
 
 readonly expected_source='registry+https://github.com/rust-lang/crates.io-index'
-readonly expected_config_version='6.0.0'
-readonly expected_config_checksum='70d8972cf7f30193d279d20b67e08250d777c19d8f7ec52cbeff84b909798e67'
+readonly expected_config_version='6.4.0'
+readonly expected_config_checksum='97384fe337ebf64dce60fe6478727fda6cd8487cd5d12121db6c9992bf8e7912'
 
 usage() {
     printf 'Usage: %s [repository-root]\n' "${0##*/}" >&2
