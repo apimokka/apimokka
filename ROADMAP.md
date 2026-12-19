@@ -334,6 +334,22 @@ changes. The one item worth measuring ahead of C6 is **the runtime dependency
 set on a clean Arch container** — needed whatever is published and whenever, and
 the only entry on the list this repository cannot answer for itself.
 
+**The L2 rig is load-sensitive, measured 2026-12-19.** Tasks 070 and 071 could
+not produce the six default frames, and neither could I in three runs: the
+`01-routes` frame showed the Dashboard and the `workspace-opened` checkpoint
+showed the **wizard**, so the scripted keystrokes were landing on the wrong
+control rather than merely late. `UX_PAUSE_SCALE=3` did not help. The cause was
+**another session building on this machine** — `cargo test -p snora
+--all-features` under `heat-guard.sh`, load average **15.3** against the 4–5
+at which the rig passes; the last green run, earlier the same day, was on a
+quiet machine, and the dev team's control run on a stashed tree failed
+identically. **Consequence for the programme: L2 capture evidence cannot be
+obtained while another team's job is running**, which is the owner's
+serialisation rule seen from the inside. Code review and the gate are
+unaffected — only the pixels are. When this happens the acceptance is held
+and the register row stays open; it is not waived on the argument that the
+change has no rendering path.
+
 **Measured 2026-12-19, at the owner's question — the freeze held and the record
 did not.** `v0.10.0` is intact and nothing was published, as intended. But
 `[Unreleased]` carries **eight bullets** and names **two** of the **forty**
