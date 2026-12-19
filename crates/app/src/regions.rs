@@ -272,15 +272,13 @@ pub enum SettingsField {
     AdvancedToggle,
     /// The log file path — an ordinary typed field since task 061 (D-42).
     LogFile,
-    /// Enable trace — a checkbox; `Enter` toggles it. Unlike the Wizard's
-    /// own trace checkbox (`WizardField::TraceEnable`), this one has a real
-    /// `on_toggle` wired, so it is live, not another disabled case.
+    /// Enable trace — a checkbox; `Enter` toggles it.
     TraceEnable,
 }
 
 /// One field or group in the Wizard's reading order (task 031 §2). Mirrors
 /// `screens::wizard::view`'s own section order and `app.wizard.section_open`
-/// disclosure exactly — required (name, folder), then Server/Starter/Trace,
+/// disclosure exactly — required (name, folder), then Server/Starter,
 /// each its own toggle region plus its body's fields only while open, then
 /// the action bar. The wizard was never assigned to a slice before this one
 /// (task 031 §1): `Region::order_for`'s `AppView::Wizard` arm was `vec![]`.
@@ -302,16 +300,6 @@ pub enum WizardField {
     /// The 3 starter radios — a multi-item group, present only while the
     /// Starter section is open.
     Starter,
-    /// The Trace section's own collapsible header button.
-    TraceToggle,
-    /// A disabled checkbox (task 031 §8, §4.2's known risk): rendered
-    /// `checkbox(true)` with no `.on_toggle` at all in
-    /// `screens::wizard.rs` — always on, un-settable from either input
-    /// device. The parallel case `SettingsField::LogFile`'s own doc comment
-    /// points to: kept reachable rather than skipped, `Enter` a no-op, for
-    /// the same consistency reasoning. Present only while the Trace section
-    /// is open.
-    TraceEnable,
     Cancel,
     /// Not named in task 031 §2's table, which lists only the form fields —
     /// included because scenario 2 ("create a workspace from the wizard")
@@ -1334,10 +1322,6 @@ impl Region {
                 if app.wizard.section_open[1] {
                     order.push(Region::Wizard(WizardField::Starter));
                 }
-                order.push(Region::Wizard(WizardField::TraceToggle));
-                if app.wizard.section_open[2] {
-                    order.push(Region::Wizard(WizardField::TraceEnable));
-                }
                 order.push(Region::Wizard(WizardField::Cancel));
                 order.push(Region::Wizard(WizardField::Create));
                 order
@@ -1784,24 +1768,16 @@ impl Region {
             (Region::Wizard(WizardField::StarterToggle), _) => {
                 Some(Message::WizardToggleSection(1))
             }
-            (Region::Wizard(WizardField::TraceToggle), _) => Some(Message::WizardToggleSection(2)),
             (Region::Wizard(WizardField::Starter), Cursor::Index(i)) => WIZARD_STARTER_ORDER
                 .get(*i)
                 .map(|&s| Message::WizardSetStarter(s)),
             (Region::Wizard(WizardField::Tls), _) => Some(Message::WizardSetTls(!app.wizard.tls)),
             (Region::Wizard(WizardField::Cancel), _) => Some(Message::WizardCancel),
             (Region::Wizard(WizardField::Create), _) => Some(Message::WizardCreate),
-            // Typing or disabled — not activation. `TraceEnable` here is
-            // the Wizard's hardcoded-`true`, no-`on_toggle` checkbox (task
-            // 031 §8), the parallel case `SettingsField::LogFile`'s doc
-            // comment points to.
+            // Typing — not activation.
             (
                 Region::Wizard(
-                    WizardField::Name
-                    | WizardField::Folder
-                    | WizardField::Host
-                    | WizardField::Port
-                    | WizardField::TraceEnable,
+                    WizardField::Name | WizardField::Folder | WizardField::Host | WizardField::Port,
                 ),
                 _,
             ) => None,

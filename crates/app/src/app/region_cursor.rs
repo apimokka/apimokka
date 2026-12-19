@@ -1459,11 +1459,6 @@ fn focus_id_is_some_only_for_the_editors_actual_text_inputs() {
     assert!(Region::Settings(SettingsField::Tls).focus_id().is_none());
     assert!(Region::Settings(SettingsField::Theme).focus_id().is_none());
     assert!(Region::Wizard(WizardField::Name).focus_id().is_some());
-    assert!(
-        Region::Wizard(WizardField::TraceEnable)
-            .focus_id()
-            .is_none()
-    );
     assert!(Region::Wizard(WizardField::Starter).focus_id().is_none());
 }
 
@@ -1519,7 +1514,6 @@ fn tab_walks_the_wizard_in_reading_order_once_every_section_is_open() {
     let mut a = wizard_from_welcome();
     a.update(Message::WizardToggleSection(0));
     a.update(Message::WizardToggleSection(1));
-    a.update(Message::WizardToggleSection(2));
     let expected = [
         Region::Wizard(WizardField::Name),
         Region::Wizard(WizardField::Folder),
@@ -1529,8 +1523,6 @@ fn tab_walks_the_wizard_in_reading_order_once_every_section_is_open() {
         Region::Wizard(WizardField::Tls),
         Region::Wizard(WizardField::StarterToggle),
         Region::Wizard(WizardField::Starter),
-        Region::Wizard(WizardField::TraceToggle),
-        Region::Wizard(WizardField::TraceEnable),
         Region::Wizard(WizardField::Cancel),
         Region::Wizard(WizardField::Create),
     ];
@@ -1598,7 +1590,6 @@ fn wizard_section_bodies_are_gated_by_their_own_open_state() {
     let mut a = wizard_from_welcome();
     assert!(!Region::order_for(&a).contains(&Region::Wizard(WizardField::Host)));
     assert!(!Region::order_for(&a).contains(&Region::Wizard(WizardField::Starter)));
-    assert!(!Region::order_for(&a).contains(&Region::Wizard(WizardField::TraceEnable)));
 
     a.update(Message::WizardToggleSection(0));
     assert!(Region::order_for(&a).contains(&Region::Wizard(WizardField::Host)));
@@ -1744,7 +1735,7 @@ fn the_log_file_ignores_enter_and_the_queue_size_readout_is_no_stop() {
 }
 
 #[test]
-fn settings_trace_enable_is_live_unlike_the_wizards_own_trace_checkbox() {
+fn settings_trace_enable_is_live() {
     let mut a = expert_in_workspace();
     settings_tab(&mut a);
     tab_until(&mut a, Region::Settings(SettingsField::TraceEnable));
@@ -1766,23 +1757,7 @@ fn settings_trace_enable_is_live_unlike_the_wizards_own_trace_checkbox() {
             .as_ref()
             .map(|t| t.enabled),
         before,
-        "unlike Settings' own LogFile/QueueSize, this checkbox has a real \
-         on_toggle wired"
-    );
-}
-
-#[test]
-fn wizard_trace_checkbox_is_reachable_but_enter_is_a_noop() {
-    let mut a = wizard_from_welcome();
-    a.update(Message::WizardToggleSection(2));
-    tab_until(&mut a, Region::Wizard(WizardField::TraceEnable));
-    a.update(Message::EnterPressed);
-    // No on_toggle is wired in `screens::wizard.rs` at all — nothing to
-    // assert changed; reaching here without panicking, with the cursor
-    // still on the same region, is the whole test.
-    assert_eq!(
-        a.focused_region,
-        Some(Region::Wizard(WizardField::TraceEnable))
+        "this checkbox has a real on_toggle wired"
     );
 }
 

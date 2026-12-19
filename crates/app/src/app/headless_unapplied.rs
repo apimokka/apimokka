@@ -1046,10 +1046,71 @@ fn the_wizard_does_not_ask_for_a_queue_size() {
         apimokka_model::AudienceMode::Expert,
     ));
     a.update(Message::GoWizard);
-    for section in 0..3 {
+    for section in 0..2 {
         a.update(Message::WizardToggleSection(section));
     }
     let mut live = Live::new(a, TYPING_WINDOW);
     assert!(live.probe().0.iter().all(|input| input.value != "1024"));
     assert!(!live.shows("Queue size"));
+}
+
+// ── Task 063 (D-60): the wizard asks nothing about trace ─────────────────
+
+#[test]
+fn the_wizard_draws_no_trace_section_in_either_locale_or_mode() {
+    use apimokka_i18n::Locale;
+    use apimokka_model::AudienceMode;
+    for locale in [Locale::En, Locale::Ja] {
+        for mode in [AudienceMode::Guided, AudienceMode::Expert] {
+            let mut a = App::new().0;
+            a.update(Message::ChooseAudienceMode(mode));
+            a.locale = locale;
+            a.update(Message::GoWizard);
+            // Every section open, so nothing hides behind a disclosure.
+            for section in 0..2 {
+                a.update(Message::WizardToggleSection(section));
+            }
+            let mut live = Live::new(a, TYPING_WINDOW);
+            let drawn: Vec<String> = live.texts().into_iter().map(|(text, _)| text).collect();
+            let named = |needle: &str| drawn.iter().any(|text| text.contains(needle));
+            assert!(
+                !named("Trace") && !named("trace") && !named("トレース"),
+                "{locale:?}/{mode:?}: {drawn:?}"
+            );
+            // The form still ends in its action bar.
+            assert!(
+                drawn.iter().any(|t| t == live.app.t(Key::BtnCancel))
+                    && drawn.iter().any(|t| t == live.app.t(Key::BtnCreate)),
+                "{locale:?}/{mode:?}: {drawn:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_wizards_walk_ends_in_cancel_then_create_with_every_section_open() {
+    use crate::regions::{Region, WizardField};
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::GoWizard);
+    for section in 0..2 {
+        a.update(Message::WizardToggleSection(section));
+    }
+    // A third toggle is not a section: it must not exist, nor panic.
+    a.update(Message::WizardToggleSection(2));
+    let order = Region::order_for(&a);
+    assert_eq!(
+        &order[order.len() - 2..],
+        &[
+            Region::Wizard(WizardField::Cancel),
+            Region::Wizard(WizardField::Create)
+        ]
+    );
+    assert_eq!(
+        order[order.len() - 3],
+        Region::Wizard(WizardField::Starter),
+        "nothing stands between the last section and the action bar"
+    );
 }

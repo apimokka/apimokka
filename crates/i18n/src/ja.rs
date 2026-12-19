@@ -83,8 +83,6 @@ pub fn t(key: Key) -> &'static str {
         Key::WizardSectionServerHint => "デフォルト: 127.0.0.1 : 8080、TLS無効",
         Key::WizardSectionStarter => "スターターコンテンツ",
         Key::WizardSectionStarterHint => "デフォルト: 基本REST + エラーサンプル",
-        Key::WizardSectionTrace => "トレース",
-        Key::WizardSectionTraceHint => "デフォルト: 有効、キュー1024件",
         Key::WizardFieldHost => "ホスト",
         Key::WizardFieldPort => "ポート",
         Key::WizardFieldTls => "TLS有効",
@@ -96,7 +94,6 @@ pub fn t(key: Key) -> &'static str {
             "Shop APIサンプル — 全機能の探索（2ルールセット、ストラテジー、フォールバック）"
         }
         Key::WizardStarterEmpty => "空のワークスペース — ルールなし",
-        Key::WizardTraceEnable => "トレースを有効にする",
         Key::WizardOverwriteGuide => "別のフォルダを選択するか、上書きを確認してください。",
         Key::WorkspaceMenuCurrent => "現在のワークスペース",
         Key::WorkspaceMenuOpen => "ワークスペースを開く…",

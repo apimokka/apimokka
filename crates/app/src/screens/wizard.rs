@@ -234,25 +234,6 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .into(),
     );
 
-    // Trace section
-    let trace = collapsible(
-        app,
-        WizardField::TraceToggle,
-        t(Key::WizardSectionTrace),
-        t(Key::WizardSectionTraceHint),
-        2,
-        column![cursor_wrap(
-            app,
-            WizardField::TraceEnable,
-            checkbox(true)
-                .label(t(Key::WizardTraceEnable))
-                .size(size::BODY)
-                .into(),
-        ),]
-        .spacing(space::S3)
-        .into(),
-    );
-
     let form = column![
         text(t(Key::WizardTitle)).size(size::TITLE),
         Space::new().height(space::S1),
@@ -265,7 +246,6 @@ pub fn view(app: &App) -> Element<'_, Message> {
         widgets::divider(),
         server,
         starter,
-        trace,
     ]
     .spacing(space::S4)
     .padding(Padding::from([space::S5, space::S6]));

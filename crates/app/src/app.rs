@@ -159,7 +159,7 @@ pub struct WizardState {
     pub port: String,
     pub tls: bool,
     pub starter: WizardStarter,
-    pub section_open: [bool; 3],
+    pub section_open: [bool; 2],
     /// D-47: why the port was refused, as the key of the sentence the save
     /// report speaks for that field. Set by a refused Create, cleared by the
     /// next keystroke in the port field. A `Key`, not text, so the line
@@ -176,7 +176,7 @@ impl Default for WizardState {
             port: "8080".into(),
             tls: false,
             starter: WizardStarter::Minimal,
-            section_open: [false; 3],
+            section_open: [false; 2],
             port_problem: None,
         }
     }
@@ -1116,7 +1116,7 @@ impl App {
                 self.wizard.tls = v;
             }
             Message::WizardToggleSection(i) => {
-                if i < 3 {
+                if i < 2 {
                     self.wizard.section_open[i] = !self.wizard.section_open[i];
                 }
             }

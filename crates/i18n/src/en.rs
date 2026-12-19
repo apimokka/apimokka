@@ -88,8 +88,6 @@ pub fn t(key: Key) -> &'static str {
         Key::WizardSectionServerHint => "Default: 127.0.0.1 : 8080, no TLS",
         Key::WizardSectionStarter => "Starter content",
         Key::WizardSectionStarterHint => "Default: basic REST + error samples",
-        Key::WizardSectionTrace => "Trace",
-        Key::WizardSectionTraceHint => "Default: enabled, 1024-event queue",
         Key::WizardFieldHost => "Host",
         Key::WizardFieldPort => "Port",
         Key::WizardFieldTls => "Enable TLS",
@@ -101,7 +99,6 @@ pub fn t(key: Key) -> &'static str {
             "Shop API example — explores all features (two rule sets, strategies, fallback files)"
         }
         Key::WizardStarterEmpty => "Empty workspace — no rules",
-        Key::WizardTraceEnable => "Enable trace",
         Key::WizardOverwriteGuide => "Choose another folder or confirm overwrite.",
 
         Key::WorkspaceMenuCurrent => "Current workspace",

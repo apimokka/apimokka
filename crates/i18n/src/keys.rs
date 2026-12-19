@@ -92,8 +92,6 @@ pub enum Key {
     WizardSectionServerHint,
     WizardSectionStarter,
     WizardSectionStarterHint,
-    WizardSectionTrace,
-    WizardSectionTraceHint,
     WizardFieldHost,
     WizardFieldPort,
     WizardFieldTls,
@@ -103,7 +101,6 @@ pub enum Key {
     WizardStarterMinimal, // "Minimal (GET /health → 200)"
     WizardStarterShopApi, // "Shop API example (two rule sets, strategies, fallback files)"
     WizardStarterEmpty,   // "Empty workspace"
-    WizardTraceEnable,
     WizardOverwriteGuide,
 
     // ── Workspace shell (S-03) ────────────────────────────────────────────

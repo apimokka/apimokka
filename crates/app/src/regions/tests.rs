@@ -130,7 +130,7 @@ fn order_for_is_one_region_on_welcome_and_three_in_order_on_dashboard() {
 fn order_for_on_the_wizard_is_required_fields_then_each_sections_toggle() {
     // Task 031 §1/§2: the wizard was never assigned to a slice before this
     // one (`order_for` returned `vec![]`). Fresh wizard state starts every
-    // section collapsed (`section_open: [false; 3]`), so none of their
+    // section collapsed (`section_open: [false; 2]`), so none of their
     // bodies are regions yet — only their own toggles are.
     use crate::regions::WizardField;
 
@@ -145,7 +145,6 @@ fn order_for_on_the_wizard_is_required_fields_then_each_sections_toggle() {
             Region::Wizard(WizardField::Folder),
             Region::Wizard(WizardField::ServerToggle),
             Region::Wizard(WizardField::StarterToggle),
-            Region::Wizard(WizardField::TraceToggle),
             Region::Wizard(WizardField::Cancel),
             Region::Wizard(WizardField::Create),
         ]
@@ -1416,7 +1415,6 @@ fn order_for_is_unaffected_by_a_stale_overlay_flag_on_dashboard_and_the_wizard()
             Region::Wizard(WizardField::Folder),
             Region::Wizard(WizardField::ServerToggle),
             Region::Wizard(WizardField::StarterToggle),
-            Region::Wizard(WizardField::TraceToggle),
             Region::Wizard(WizardField::Cancel),
             Region::Wizard(WizardField::Create),
         ]
