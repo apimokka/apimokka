@@ -720,12 +720,13 @@ fn the_history_gains_an_entry_only_when_the_value_changes() {
     type_text(&mut live, "x ."); // never parses
     assert_eq!(depth(&live), before + 1);
 
-    // Each digit is a new number, so a new value: the same as the delay and
-    // port fields.
+    // Each digit is a new number, a new stored value, but a run of typing in
+    // one field is one entry (task 071), the same as the delay and port
+    // fields: `17` is one step, not two.
     let mut live = emptied_priority_editor();
     let before = depth(&live);
     type_text(&mut live, "17");
-    assert_eq!(depth(&live), before + 2);
+    assert_eq!(depth(&live), before + 1);
 }
 
 // ── Body values (D-46) ────────────────────────────────────────────────────
@@ -927,13 +928,17 @@ fn undo_and_redo_show_the_restored_body_value() {
     let (mut live, index) = body_value_editor();
     retype(&mut live, index, "ab");
     live.app.update(Message::Undo);
-    assert_eq!(field(&mut live, index), "a");
+    // One run, one entry (task 071): Undo restores the value as it was before
+    // the run began, not the half-typed "a".
+    assert_eq!(field(&mut live, index), "create");
     live.app.update(Message::Redo);
     assert_eq!(field(&mut live, index), "ab");
 
     let (mut live, index) = body_value_editor();
     choose(&mut live, BodyOp::GreaterThan);
     retype(&mut live, index, "5");
+    // A save ends the run, so the second `5` is an entry of its own.
+    live.app.update(Message::Save);
     type_text(&mut live, "5");
     live.app.update(Message::Undo);
     assert_eq!(field(&mut live, index), "5.0");

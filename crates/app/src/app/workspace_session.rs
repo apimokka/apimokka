@@ -184,6 +184,10 @@ pub struct WorkspaceSession {
     pub prototype: PrototypeState,
     pub undo_stack: Vec<HistoryEntry>,
     pub redo_stack: Vec<HistoryEntry>,
+    /// Task 071: whether the entry on top of `undo_stack` is a run that the
+    /// next edit may extend. Set by the push that made it, cleared by every
+    /// other thing that touches the history.
+    pub undo_run_open: bool,
     pub condition_focus: Option<ConditionFocus>,
     pub faulted: bool,
     pub contract_fault: Option<String>,
@@ -260,6 +264,7 @@ impl WorkspaceSession {
             prototype,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            undo_run_open: false,
             condition_focus: None,
             faulted: false,
             contract_fault: None,
@@ -548,6 +553,7 @@ impl WorkspaceSession {
         };
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.undo_run_open = false;
         true
     }
 
@@ -621,6 +627,7 @@ impl WorkspaceSession {
         };
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.undo_run_open = false;
         self.faulted = true;
         self.contract_fault = Some(problem);
         self.contract_fault_adoption = Some(adoption);

@@ -530,8 +530,14 @@ fn clear_conditions_is_one_exact_undo_step() {
 #[test]
 fn semantic_history_is_capped_at_fifty_entries() {
     let mut app = expert();
+    // Alternating two fields: a run of edits to one field is one entry
+    // (task 071), so 55 entries need 55 changes of field.
     for value in 0..55 {
-        app.update(Message::RuleWeightChanged(value.to_string()));
+        if value % 2 == 0 {
+            app.update(Message::RuleWeightChanged(value.to_string()));
+        } else {
+            app.update(Message::RulePriorityChanged(value.to_string()));
+        }
     }
     assert_eq!(app.undo_stack().len(), 50);
 }

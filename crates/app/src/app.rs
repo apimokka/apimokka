@@ -43,6 +43,7 @@ use runtime::SessionGeneration;
 pub use runtime::{RuntimeAction, RuntimeInFlight, RuntimeRequestToken};
 use workspace_session::RulePrototype;
 mod drafts;
+mod history_run;
 mod rejection_text;
 mod unapplied_text;
 
@@ -2534,14 +2535,38 @@ impl App {
             return;
         };
         session.redo_stack.clear();
-        session.undo_stack.push(command);
-        if session.undo_stack.len() > UNDO_STACK_DEPTH {
-            session.undo_stack.remove(0);
+        // Task 071: a run of edits to one field of one node is one entry. It
+        // extends the entry on top only while the run is open, which any
+        // other push, undo, redo, save, revert or fault closes.
+        let extended = session.undo_run_open
+            && session
+                .undo_stack
+                .last_mut()
+                .is_some_and(|last| last.try_extend(&command));
+        if extended {
+            // Typing that ends where it began leaves nothing to undo.
+            if session
+                .undo_stack
+                .last()
+                .is_some_and(|last| last.is_net_zero())
+            {
+                session.undo_stack.pop();
+                session.undo_run_open = false;
+            }
+        } else {
+            session.undo_run_open = command.run_field().is_some();
+            session.undo_stack.push(command);
+            if session.undo_stack.len() > UNDO_STACK_DEPTH {
+                session.undo_stack.remove(0);
+            }
         }
         self.undo_banner_dismissed = false;
     }
 
     fn apply_undo(&mut self) {
+        if let Some(session) = self.snapshot.as_mut() {
+            session.undo_run_open = false;
+        }
         let Some(mut command) = self
             .snapshot
             .as_mut()
@@ -2699,6 +2724,9 @@ impl App {
     }
 
     fn apply_redo(&mut self) {
+        if let Some(session) = self.snapshot.as_mut() {
+            session.undo_run_open = false;
+        }
         let Some(mut command) = self
             .snapshot
             .as_mut()
@@ -3628,6 +3656,8 @@ impl App {
         dirty_fallback_keys.sort_by(|left, right| left.as_bytes().cmp(right.as_bytes()));
         let selection_target = self.capture_selection_target();
         let session = self.snapshot.as_mut()?;
+        // Task 071: a save ends the run of typing it interrupts.
+        session.undo_run_open = false;
         // MK-064: read before the save, from the one predicate. The save
         // writes what is stored and leaves every draft alone, so the list is
         // the same after it.
@@ -4766,6 +4796,10 @@ mod tests;
 #[cfg(test)]
 #[path = "app/discard_tests.rs"]
 mod discard_tests;
+
+#[cfg(test)]
+#[path = "app/history_run_tests.rs"]
+mod history_run_tests;
 
 #[cfg(test)]
 #[path = "app/density.rs"]

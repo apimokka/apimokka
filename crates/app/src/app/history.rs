@@ -125,7 +125,9 @@ fn url_path_edit_is_undoable() {
     let rule_id = a.snapshot.as_ref().unwrap().rule_sets[0].rules[0].id;
     a.update(Message::SelectRule(rule_id));
     a.update(Message::RuleSetUrlPath("/original".into()));
-    // Push a second edit so we can undo to /original
+    // Another field's edit between them ends the first run (task 071), so the
+    // second path edit is its own entry and Undo can stop at /original.
+    a.update(Message::RuleSetMethod("POST".into()));
     a.update(Message::RuleSetUrlPath("/modified".into()));
     let path = a.snapshot.as_ref().unwrap().rule_sets[0]
         .rules
