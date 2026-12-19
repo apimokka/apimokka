@@ -33,6 +33,29 @@ GET against request PATCH is a supported, verified non-match. The model retains
 unavailable choices so existing rule editing data is not destroyed, but Test
 Rule explains why it cannot verify them.
 
+> **Amendment, 2026-12-19 (tasks 068 and 069).** Everything below describes the
+> `apimock-routing` **5.10.0** contract and was accurate for it; this note says
+> where the pinned engine has since moved, and the record is otherwise left
+> as written. Five rows of the matrices below are **Supported now**, and so is
+> a configured PATCH:
+>
+> - URL `EndsWith` (`RuleOp::EndsWith`), header `EndsWith`
+>   (`HeaderOperator::EndsWith`), header `Regex` (`HeaderOperator::Regex`, a
+>   real regular expression), header `Exists` and `Absent` (decided by the
+>   engine's own `Headers::is_match` on key presence), and body `Regex`
+>   (`BodyOperator::Regex`, `regex::Regex::new`, a real regular expression,
+>   no longer literal containment): the primitives **arrived in 5.11.0** and
+>   were unchanged to 6.4.0. This list was not revisited when MK-060 re-pinned
+>   the engine, because the adapter refuses before the engine is called; **it
+>   went stale unnoticed until the survey of task 065.** Task 069 maps them.
+> - A configured PATCH (`HttpMethod::Patch`) arrived in **6.3.0**; task 068
+>   maps it. The Rule editor now accepts it, in two locales.
+>
+> After this amendment the only condition that reaches “Unable to verify” is a
+> configured method the engine does not match (HEAD, OPTIONS, TRACE, CONNECT,
+> an extension method). Where a row below says *Unsupported*, read **“at 5.10.0”**.
+> The evidence is `.git-exclude/release-evidence/2026-12-19-task069-*`.
+
 ## Context
 
 `App::run_stub_test` currently contains behavior that can produce false results:
@@ -359,7 +382,7 @@ for restored/internal state and executable conformance coverage.
 |---|---|---|---|---|
 | empty (Any) | Passed | Passed | Passed | Error: RequestMethod |
 | GET/POST/PUT/DELETE | Passed through corresponding `HttpMethod::is_match` | Failed through `is_match` | Failed through `is_match` | Error: RequestMethod |
-| PATCH | Unsupported | Unsupported | Unsupported | Error takes precedence over Unsupported |
+| PATCH | Unsupported *(at 5.10.0; Supported from 6.3.0 — see the amendment)* | Unsupported | Unsupported | Error takes precedence over Unsupported |
 | other valid standard or extension method | Unsupported | Unsupported | Unsupported | Error takes precedence over Unsupported |
 | malformed nonempty configured value | Error: Method condition | Error: Method condition | Error: Method condition | both method errors retained; aggregate Error |
 
@@ -380,7 +403,7 @@ table, including lowercase-standard request tokens.
 | Equal | Supported | `RuleOp::Equal::is_match` |
 | StartsWith | Supported | `RuleOp::StartsWith::is_match` |
 | Contains | Supported | `RuleOp::Contains::is_match` |
-| EndsWith | Unsupported | no `RuleOp` variant |
+| EndsWith | Unsupported at 5.10.0; **Supported from 5.11.0** (amended 2026-12-19) | no `RuleOp` variant at 5.10.0; `RuleOp::EndsWith::is_match` now |
 | WildCard | Supported | `RuleOp::WildCard::is_match` |
 | NotEqual | Supported | `RuleOp::NotEqual::is_match` |
 
@@ -391,10 +414,10 @@ table, including lowercase-standard request tokens.
 | Equal | Supported | `RuleOp::Equal::is_match` |
 | Contains | Supported | `RuleOp::Contains::is_match` |
 | StartsWith | Supported | `RuleOp::StartsWith::is_match` |
-| EndsWith | Unsupported | no `RuleOp` variant |
-| Regex | Unsupported | no accepted regex primitive |
-| Exists | Unsupported | no `RuleOp` variant |
-| Absent | Unsupported | no `RuleOp` variant |
+| EndsWith | Unsupported at 5.10.0; **Supported from 5.11.0** (amended 2026-12-19) | no `RuleOp` variant at 5.10.0; `HeaderOperator::EndsWith` now |
+| Regex | Unsupported at 5.10.0; **Supported from 5.11.0** (amended 2026-12-19) | no accepted regex primitive at 5.10.0; `HeaderOperator::Regex` now |
+| Exists | Unsupported at 5.10.0; **Supported from 5.11.0** (amended 2026-12-19) | no `RuleOp` variant at 5.10.0; `HeaderOperator::Exists` through `Headers::is_match` now |
+| Absent | Unsupported at 5.10.0; **Supported from 5.11.0** (amended 2026-12-19) | no `RuleOp` variant at 5.10.0; `HeaderOperator::Absent` through `Headers::is_match` now |
 | NotEqual | Supported | `RuleOp::NotEqual::is_match` after engine-compatible presence check |
 | WildCard | Supported | `RuleOp::WildCard::is_match` |
 
@@ -407,7 +430,7 @@ table, including lowercase-standard request tokens.
 | Contains | Supported | `BodyOperator::Contains::is_match` |
 | StartsWith | Supported | `BodyOperator::StartsWith::is_match` |
 | EndsWith | Supported | `BodyOperator::EndsWith::is_match` |
-| Regex | Unsupported | 5.10.0 performs literal containment; conflicts with reference intent |
+| Regex | Unsupported at 5.10.0; **Supported from 5.11.0** (amended 2026-12-19) | 5.10.0 performed literal containment; `BodyOperator::Regex` is a real regular expression now |
 | EqualTyped | Supported | `BodyOperator::EqualTyped::is_match` |
 | ArrayContains | Supported | `BodyOperator::ArrayContains::is_match` |
 | EqualNumber | Supported | `BodyOperator::EqualNumber::is_match` |
@@ -555,7 +578,9 @@ it exists. Adoption requires:
 
 If the future artifact's body `Regex` behavior remains literal containment, it
 remains unsupported under that name unless the integration contract is also
-revised. M2 must not label substring behavior as regex.
+revised. M2 must not label substring behavior as regex. *(Amended 2026-12-19: it
+did not remain so. From 5.11.0 body `Regex` is a real regular expression, and
+task 069 maps it, with a test that a literal-containment implementation fails.)*
 
 ## Implementation sequence
 

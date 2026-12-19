@@ -4,8 +4,9 @@ mod engine;
 mod input;
 mod result;
 
+use apimock_routing::rule_set::rule::when::request::headers::{HeaderConditionStatement, Headers};
 use apimokka_model::{BodyOp, RulePayload};
-use engine::{body_operator, method_operator, rule_operator};
+use engine::{body_operator, header_operator, method_operator, url_operator};
 use input::{parse_headers, parse_request_method};
 use result::aggregate;
 pub use result::{
@@ -55,13 +56,9 @@ pub fn evaluate(rule: Option<&RulePayload>, request: TestRequest<'_>) -> TestRul
     }
 
     if let Some(op) = rule.url_path_op {
-        let outcome = match rule_operator(op) {
-            Ok(engine_op) => pass_fail(engine_op.is_match(request.url_path, &rule.url_path)),
-            Err(reason) => ConditionOutcome::Unsupported { reason },
-        };
         conditions.push(ConditionResult {
             condition: ConditionIdentity::UrlPath,
-            outcome,
+            outcome: pass_fail(url_operator(op).is_match(request.url_path, &rule.url_path)),
         });
     }
 
@@ -136,36 +133,6 @@ pub fn unsupported_conditions(rule: Option<&RulePayload>) -> Vec<ConditionResult
             },
         });
     }
-    if let Some(op) = rule.url_path_op
-        && let Err(reason) = rule_operator(op)
-    {
-        results.push(ConditionResult {
-            condition: ConditionIdentity::UrlPath,
-            outcome: ConditionOutcome::Unsupported { reason },
-        });
-    }
-    for (index, header) in rule.headers.iter().enumerate() {
-        if let Err(reason) = rule_operator(header.op) {
-            results.push(ConditionResult {
-                condition: ConditionIdentity::Header {
-                    index,
-                    name: header.name.clone(),
-                },
-                outcome: ConditionOutcome::Unsupported { reason },
-            });
-        }
-    }
-    for (index, body) in rule.body.iter().enumerate() {
-        if let Err(reason) = body_operator(body.op) {
-            results.push(ConditionResult {
-                condition: ConditionIdentity::Body {
-                    index,
-                    path: body.path.clone(),
-                },
-                outcome: ConditionOutcome::Unsupported { reason },
-            });
-        }
-    }
     results
 }
 
@@ -196,14 +163,27 @@ fn evaluate_header(
             };
         }
     };
-    let operator = match rule_operator(condition.op) {
-        Ok(operator) => operator,
-        Err(reason) => return ConditionOutcome::Unsupported { reason },
-    };
-    let Some(actual) = headers.get(&name) else {
-        return ConditionOutcome::Failed;
-    };
-    pass_fail(operator.is_match(actual, &condition.value))
+    // The engine's own `Headers::is_match`, for every operator: value
+    // operators, and the presence operators `Exists` / `Absent`, which the
+    // engine decides by key presence. The request's headers were validated as
+    // visible ASCII when parsed, so every value converts.
+    let mut request_headers = http::HeaderMap::new();
+    for (name, value) in headers {
+        if let Ok(value) = http::HeaderValue::from_str(value) {
+            request_headers.insert(name.clone(), value);
+        }
+    }
+    let conditions = Headers(
+        std::iter::once((
+            name.as_str().to_owned(),
+            HeaderConditionStatement {
+                op: Some(header_operator(condition.op)),
+                value: condition.value.clone(),
+            },
+        ))
+        .collect(),
+    );
+    pass_fail(conditions.is_match(&request_headers, 0, 0))
 }
 
 fn evaluate_body(
@@ -213,10 +193,7 @@ fn evaluate_body(
     if let Err(reason) = validate_body_value(condition) {
         return Some(ConditionOutcome::Error { reason });
     }
-    let operator = match body_operator(condition.op) {
-        Ok(operator) => operator,
-        Err(reason) => return Some(ConditionOutcome::Unsupported { reason }),
-    };
+    let operator = body_operator(condition.op);
     let body = body?;
     let resolved = apimock_routing::util::json::json_value_by_jsonpath(body, &condition.path);
     Some(match (condition.op, resolved) {

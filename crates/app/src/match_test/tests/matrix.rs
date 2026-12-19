@@ -1,7 +1,7 @@
 use apimock_routing::rule_set::rule::when::request::rule_op::RuleOp as EngineRuleOp;
 use apimokka_model::{HeaderConditionPayload, HeaderOp, RulePayload, UrlPathOp};
 
-use super::super::{ConditionOutcome, TestRuleOutcome, UnsupportedReason};
+use super::super::{ConditionOutcome, TestRuleOutcome};
 use super::evaluate_rule;
 
 #[test]
@@ -78,7 +78,7 @@ fn configured_method_request_method_matrix() {
 }
 
 #[test]
-fn every_url_operator_has_positive_negative_or_unsupported_cases() {
+fn every_url_operator_has_a_positive_and_a_negative_case() {
     let cases = [
         (UrlPathOp::Equal, "/a", "/a", "/b", EngineRuleOp::Equal),
         (
@@ -96,6 +96,13 @@ fn every_url_operator_has_positive_negative_or_unsupported_cases() {
             EngineRuleOp::Contains,
         ),
         (
+            UrlPathOp::EndsWith,
+            "/end",
+            "/the/end",
+            "/end/more",
+            EngineRuleOp::EndsWith,
+        ),
+        (
             UrlPathOp::WildCard,
             "/a/*/?",
             "/a//x",
@@ -110,6 +117,8 @@ fn every_url_operator_has_positive_negative_or_unsupported_cases() {
             EngineRuleOp::NotEqual,
         ),
     ];
+    // Every operator the editor offers is in the table (task 069).
+    assert_eq!(UrlPathOp::all().len(), cases.len());
     for (operator, configured, passing, failing, oracle) in cases {
         assert!(oracle.is_match(passing, configured));
         assert!(!oracle.is_match(failing, configured));
@@ -129,16 +138,6 @@ fn every_url_operator_has_positive_negative_or_unsupported_cases() {
             "{operator:?} negative"
         );
     }
-    let unsupported = RulePayload {
-        url_path: "end".into(),
-        url_path_op: Some(UrlPathOp::EndsWith),
-        ..RulePayload::default()
-    };
-    assert_eq!(
-        evaluate_rule(&unsupported, "GET", "end", "", "").outcome,
-        TestRuleOutcome::Unsupported
-    );
-    assert_eq!(UrlPathOp::all().len(), 6);
 }
 
 #[test]
@@ -162,7 +161,7 @@ fn wildcard_uses_engine_zero_many_one_and_unicode_semantics() {
 }
 
 #[test]
-fn every_header_operator_has_positive_negative_or_unsupported_cases() {
+fn every_header_operator_has_a_positive_and_a_negative_case() {
     let supported = [
         (
             HeaderOp::Equal,
@@ -186,6 +185,14 @@ fn every_header_operator_has_positive_negative_or_unsupported_cases() {
             EngineRuleOp::StartsWith,
         ),
         (
+            HeaderOp::EndsWith,
+            "fix",
+            "pre-fix",
+            "fix-pre",
+            EngineRuleOp::EndsWith,
+        ),
+        (HeaderOp::Regex, "^a.c$", "abc", "xabc", EngineRuleOp::Regex),
+        (
             HeaderOp::NotEqual,
             "token",
             "other",
@@ -200,6 +207,8 @@ fn every_header_operator_has_positive_negative_or_unsupported_cases() {
             EngineRuleOp::WildCard,
         ),
     ];
+    // Seven value operators here plus the two presence operators below.
+    assert_eq!(HeaderOp::all().len(), supported.len() + 2);
     for (operator, configured, passing, failing, oracle) in supported {
         assert!(oracle.is_match(passing, configured));
         assert!(!oracle.is_match(failing, configured));
@@ -225,22 +234,41 @@ fn every_header_operator_has_positive_negative_or_unsupported_cases() {
         TestRuleOutcome::NoMatch,
         "header values remain case-sensitive"
     );
-    for operator in [
-        HeaderOp::EndsWith,
-        HeaderOp::Regex,
-        HeaderOp::Exists,
-        HeaderOp::Absent,
+    // The two presence operators carry no value: the engine decides them by
+    // whether the key is there at all. The value text must not matter.
+    for (operator, with_header, without_header) in [
+        (
+            HeaderOp::Exists,
+            TestRuleOutcome::Matched,
+            TestRuleOutcome::NoMatch,
+        ),
+        (
+            HeaderOp::Absent,
+            TestRuleOutcome::NoMatch,
+            TestRuleOutcome::Matched,
+        ),
     ] {
-        let result = evaluate_rule(&header_rule(operator, "x"), "GET", "/", "x-test: x", "");
-        assert_eq!(result.outcome, TestRuleOutcome::Unsupported);
-        assert!(matches!(
-            result.conditions[1].outcome,
-            ConditionOutcome::Unsupported {
-                reason: UnsupportedReason::HeaderOperator(found)
-            } if found == operator
-        ));
+        for value in ["", "ignored"] {
+            let rule = header_rule(operator, value);
+            assert_eq!(
+                evaluate_rule(&rule, "GET", "/", "X-Test: anything", "").outcome,
+                with_header,
+                "{operator:?} with the header, value {value:?}"
+            );
+            assert_eq!(
+                evaluate_rule(&rule, "GET", "/", "x-other: anything", "").outcome,
+                without_header,
+                "{operator:?} without the header, value {value:?}"
+            );
+        }
+        // An empty header value is still a present header.
+        let rule = header_rule(operator, "");
+        assert_eq!(
+            evaluate_rule(&rule, "GET", "/", "x-test:", "").outcome,
+            with_header,
+            "{operator:?} with an empty value"
+        );
     }
-    assert_eq!(HeaderOp::all().len(), 9);
 }
 
 fn header_rule(operator: HeaderOp, value: &str) -> RulePayload {
@@ -273,4 +301,28 @@ fn a_configured_patch_matches_a_patch_request_and_not_a_get_task_068() {
     );
     let miss = evaluate_rule(&rule, "GET", "/", "", "");
     assert_eq!(miss.outcome, TestRuleOutcome::NoMatch);
+}
+
+#[test]
+fn header_regex_is_a_regular_expression_not_containment() {
+    // The engine's own `HeaderOperator::Regex` (task 069). A literal-containment
+    // implementation passes the second case and fails the first; a real regex
+    // is the reverse.
+    let rule = header_rule(HeaderOp::Regex, "^a.c$");
+    assert_eq!(
+        evaluate_rule(&rule, "GET", "/", "x-test: abc", "").outcome,
+        TestRuleOutcome::Matched,
+        "a real regex: `.` is any character and the anchors hold"
+    );
+    assert_eq!(
+        evaluate_rule(&rule, "GET", "/", "x-test: ^a.c$", "").outcome,
+        TestRuleOutcome::NoMatch,
+        "the pattern's own text is not a match for the pattern: that is containment"
+    );
+    // An invalid pattern is the engine's no-match: never a panic, never a pass.
+    let invalid = header_rule(HeaderOp::Regex, "(");
+    assert_eq!(
+        evaluate_rule(&invalid, "GET", "/", "x-test: (", "").outcome,
+        TestRuleOutcome::NoMatch
+    );
 }

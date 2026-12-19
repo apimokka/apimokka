@@ -307,21 +307,6 @@ fn unsupported_label(app: &App, reason: &UnsupportedReason) -> String {
         UnsupportedReason::ConfiguredMethod(method) => {
             format!("{}: {method}", app.t(Key::TestRuleReasonUnsupportedMethod))
         }
-        UnsupportedReason::UrlOperator(operator) => format!(
-            "{}: {} {operator}",
-            app.t(Key::TestRuleReasonUnsupportedOperator),
-            app.t(Key::TestRulePath)
-        ),
-        UnsupportedReason::HeaderOperator(operator) => format!(
-            "{}: {} {operator}",
-            app.t(Key::TestRuleReasonUnsupportedOperator),
-            app.t(Key::TestRuleHeaders)
-        ),
-        UnsupportedReason::BodyOperator(operator) => format!(
-            "{}: {} {operator}",
-            app.t(Key::TestRuleReasonUnsupportedOperator),
-            app.t(Key::TestRuleBody)
-        ),
     }
 }
 

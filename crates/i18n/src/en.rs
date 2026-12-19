@@ -327,7 +327,6 @@ pub fn t(key: Key) -> &'static str {
         Key::TestRuleConditionUnsupported => "unsupported",
         Key::TestRuleConditionError => "error",
         Key::TestRuleReasonUnsupportedMethod => "configured method is unsupported",
-        Key::TestRuleReasonUnsupportedOperator => "operator is unsupported",
         Key::TestRuleReasonNoSelection => "no rule is selected",
         Key::TestRuleReasonInvalidMethod => "method is invalid",
         Key::TestRuleReasonInvalidHeader => "header input is invalid",

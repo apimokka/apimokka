@@ -315,7 +315,6 @@ pub fn t(key: Key) -> &'static str {
         Key::TestRuleConditionUnsupported => "未対応",
         Key::TestRuleConditionError => "エラー",
         Key::TestRuleReasonUnsupportedMethod => "設定されたメソッドは未対応です",
-        Key::TestRuleReasonUnsupportedOperator => "演算子は未対応です",
         Key::TestRuleReasonNoSelection => "ルールが選択されていません",
         Key::TestRuleReasonInvalidMethod => "メソッドが無効です",
         Key::TestRuleReasonInvalidHeader => "ヘッダー入力が無効です",

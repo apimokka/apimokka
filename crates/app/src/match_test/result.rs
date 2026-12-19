@@ -1,5 +1,3 @@
-use apimokka_model::{BodyOp, HeaderOp, UrlPathOp};
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TestRuleOutcome {
     Matched,
@@ -39,10 +37,9 @@ pub enum ConditionOutcome {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UnsupportedReason {
+    /// A configured method the engine does not match (HEAD, OPTIONS, an
+    /// extension method). Every operator the Rule editor offers is verifiable.
     ConfiguredMethod(String),
-    UrlOperator(UrlPathOp),
-    HeaderOperator(HeaderOp),
-    BodyOperator(BodyOp),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

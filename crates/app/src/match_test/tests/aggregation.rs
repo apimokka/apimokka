@@ -51,7 +51,7 @@ fn precedence_is_error_then_unsupported_then_failed_then_passed() {
 }
 
 #[test]
-fn malformed_body_outranks_unsupported_body_regex() {
+fn a_malformed_body_is_an_error_and_a_regex_condition_on_it_is_not_evaluated() {
     let rule = RulePayload {
         body: vec![BodyConditionPayload {
             path: "name".into(),
@@ -62,10 +62,11 @@ fn malformed_body_outranks_unsupported_body_regex() {
     };
     let result = evaluate_rule(&rule, "GET", "/", "", "not-json");
     assert_eq!(result.outcome, TestRuleOutcome::Error);
-    assert!(matches!(
-        result.conditions[1].outcome,
-        ConditionOutcome::Unsupported { .. }
-    ));
+    assert_eq!(
+        result.conditions.len(),
+        1,
+        "only the method: the body never parsed, so the condition has nothing to run on"
+    );
 }
 
 #[test]
@@ -78,18 +79,34 @@ fn unused_header_and_body_input_is_ignored() {
 }
 
 #[test]
-fn failed_sibling_cannot_hide_any_unsupported_operator_family() {
+fn a_failed_sibling_cannot_hide_an_unsupported_method() {
+    // The only Unable-to-verify cause left is a configured method the engine
+    // does not match (task 069 removed the five operator causes).
+    let rule = RulePayload {
+        method: "HEAD".into(),
+        url_path: "/expected".into(),
+        url_path_op: Some(UrlPathOp::Equal),
+        ..RulePayload::default()
+    };
+    assert_eq!(
+        evaluate_rule(&rule, "GET", "/failed", "", "").outcome,
+        TestRuleOutcome::Unsupported
+    );
+}
+
+#[test]
+fn the_five_former_operator_refusals_are_ordinary_conditions_now() {
+    // They used to outrank a failed sibling as Unable to verify. They are
+    // evaluated like every other condition: a failed sibling fails the rule.
     let url = RulePayload {
-        method: "GET".into(),
         url_path: "end".into(),
         url_path_op: Some(UrlPathOp::EndsWith),
         ..RulePayload::default()
     };
     assert_eq!(
-        evaluate_rule(&url, "POST", "not-end", "", "").outcome,
-        TestRuleOutcome::Unsupported
+        evaluate_rule(&url, "GET", "not-the", "", "").outcome,
+        TestRuleOutcome::NoMatch
     );
-
     for operator in [
         HeaderOp::EndsWith,
         HeaderOp::Regex,
@@ -106,13 +123,17 @@ fn failed_sibling_cannot_hide_any_unsupported_operator_family() {
             }],
             ..RulePayload::default()
         };
-        assert_eq!(
+        assert_ne!(
             evaluate_rule(&rule, "GET", "/failed", "x-test: x", "").outcome,
             TestRuleOutcome::Unsupported,
-            "{operator:?} must outrank a failed URL sibling"
+            "{operator:?} is no longer Unable to verify"
+        );
+        assert_eq!(
+            evaluate_rule(&rule, "GET", "/failed", "x-test: x", "").outcome,
+            TestRuleOutcome::NoMatch,
+            "{operator:?}: the failed URL sibling fails the rule"
         );
     }
-
     let body = RulePayload {
         url_path: "/expected".into(),
         url_path_op: Some(UrlPathOp::Equal),
@@ -125,7 +146,11 @@ fn failed_sibling_cannot_hide_any_unsupported_operator_family() {
     };
     assert_eq!(
         evaluate_rule(&body, "GET", "/failed", "", r#"{"name":"a"}"#).outcome,
-        TestRuleOutcome::Unsupported
+        TestRuleOutcome::NoMatch
+    );
+    assert_eq!(
+        evaluate_rule(&body, "GET", "/expected", "", r#"{"name":"a"}"#).outcome,
+        TestRuleOutcome::Matched
     );
 }
 
@@ -182,10 +207,6 @@ fn global_diagnostics_and_condition_results_have_stable_order() {
             super::super::ConditionResult {
                 condition: super::super::ConditionIdentity::Header { .. },
                 ..
-            },
-            super::super::ConditionResult {
-                condition: super::super::ConditionIdentity::Body { .. },
-                ..
             }
         ]
     ));
@@ -195,8 +216,6 @@ fn global_diagnostics_and_condition_results_have_stable_order() {
             reason: EvaluationError::InvalidConfiguredMethod(_)
         }
     ));
-    assert!(matches!(
-        result.conditions[3].outcome,
-        ConditionOutcome::Unsupported { .. }
-    ));
+    // A malformed body leaves no body condition to evaluate.
+    assert_eq!(result.conditions.len(), 3);
 }

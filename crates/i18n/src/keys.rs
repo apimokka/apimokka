@@ -354,7 +354,6 @@ pub enum Key {
     TestRuleConditionUnsupported,
     TestRuleConditionError,
     TestRuleReasonUnsupportedMethod,
-    TestRuleReasonUnsupportedOperator,
     TestRuleReasonNoSelection,
     TestRuleReasonInvalidMethod,
     TestRuleReasonInvalidHeader,

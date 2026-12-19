@@ -2,7 +2,7 @@
 
 Test Rule is a local diagnostic dry run. It does not send network traffic. Its
 supported comparisons call leaf matcher primitives from the **`apimock-routing`
-6.0.0** crate fixed in `Cargo.lock`. The manifest accepts the 6.x compatibility
+6.4.0** crate fixed in `Cargo.lock`. The manifest accepts the 6.x compatibility
 line, but a later resolved artifact is not an adopted matcher until its
 provenance and conformance evidence are reviewed — `scripts/check-matcher-oracle.sh`
 pins the version and checksum so a drift cannot pass unreviewed.
@@ -37,7 +37,9 @@ Test Rule fails closed:
 
 - **Matched** — every applicable condition was evaluated and passed.
 - **No match** — every condition was evaluable and at least one failed.
-- **Unable to verify** — at least one condition has no adopted matcher primitive.
+- **Unable to verify** — a configured method the engine does not match (HEAD,
+  OPTIONS, TRACE, CONNECT, an extension method). Every operator the Rule editor
+  offers has an engine primitive and is verified.
 - **Error** — request input or configured rule data is invalid or ambiguous.
 
 The aggregate order is Error, Unable to verify, No match, then Matched. A failed
@@ -62,20 +64,25 @@ state, but the dialog does not currently provide free-form method entry.
 | Family | Supported | Unable to verify |
 |---|---|---|
 | Configured method | Any, GET, POST, PUT, PATCH, DELETE | HEAD and every other valid but unmapped standard/extension constraint |
-| URL path | Equal, StartsWith, Contains, WildCard, NotEqual | EndsWith |
-| Header | Equal, Contains, StartsWith, NotEqual, WildCard | EndsWith, Regex, Exists, Absent |
-| JSON body | Equal, EqualString, Contains, StartsWith, EndsWith, EqualTyped, ArrayContains, EqualNumber, GreaterThan, LessThan, GreaterOrEqual, LessOrEqual, EqualInteger, ArrayLengthEqual, ArrayLengthAtLeast, Exists, Absent | Regex |
+| URL path | Equal, StartsWith, Contains, EndsWith, WildCard, NotEqual | — |
+| Header | Equal, Contains, StartsWith, EndsWith, Regex, Exists, Absent, NotEqual, WildCard | — |
+| JSON body | Equal, EqualString, Contains, StartsWith, EndsWith, Regex, EqualTyped, ArrayContains, EqualNumber, GreaterThan, LessThan, GreaterOrEqual, LessOrEqual, EqualInteger, ArrayLengthEqual, ArrayLengthAtLeast, Exists, Absent | — |
 
-Body Regex is unavailable because the engine's implementation performs literal
-substring containment despite the regex operation name. Test Rule does not
-present containment as regex behavior.
+**Amended 2026-12-19 (task 069).** URL `EndsWith`, header `EndsWith`, `Regex`,
+`Exists` and `Absent`, and body `Regex` were listed here as unable to verify.
+That was accurate at 5.10.0. The primitives arrived in 5.11.0 and were
+unchanged to 6.4.0; the list went stale unnoticed until the survey of task 065.
+They now call the engine's own variants (`RuleOp::EndsWith`,
+`HeaderOperator::EndsWith` / `Regex` / `Exists` / `Absent`, `BodyOperator::Regex`).
+`Regex` is a real regular expression in the engine (`regex::Regex::new`) and in
+both header and body; an invalid pattern is the engine's no-match. History is
+kept in [RFC MK-052](../../rfcs/done/MK-052-test-rule-matcher-conformance.md).
 
-**Re-derived against 6.0.0 at M11** (RFC MK-060) and unchanged. 6.0.0 added
-`Regex`/`NotRegex` to `UrlPathOp` and `NotRegex` to `HeaderOp`, but `BodyOp`'s
-seven additions are the four `Not*` families, `MapHasKey`, `MapDoesNotHaveKey`
-and `StructuralContains` — **no new body regex operator**, so the reason above
-still holds. Every verdict in the matrix above was re-derived at that upgrade;
-none moved. Our operator enums remain strict subsets of the engine's in all
+**What the 6.0.0 re-derivation (RFC MK-060, M11) missed.** It looked at what
+6.0.0 added (`Regex`/`NotRegex` on `UrlPathOp`, `NotRegex` on `HeaderOp`, and
+four `Not*` families, `MapHasKey`, `MapDoesNotHaveKey` and `StructuralContains`
+on `BodyOp`), not at what 5.11.0 had already added, so it concluded that nothing
+moved. The amendment above is the correction. Our operator enums remain strict subsets of the engine's in all
 three families, so this surface cannot express a condition the engine would
 reject.
 
@@ -84,7 +91,9 @@ reject.
 - Wildcard uses the engine grammar: `*` matches zero or more characters and `?`
   matches one Unicode scalar value.
 - Header names are case-insensitive and values are case-sensitive. Missing
-  headers fail every supported header comparison, including NotEqual.
+  headers fail every header comparison, including NotEqual, **except** `Absent`,
+  which passes exactly when the header is missing; `Exists` and `Absent` ignore
+  the configured value.
 - Header input is one `name: value` entry per line. The first colon separates
   name and value; blank lines are ignored. Duplicate names are errors rather
   than being joined or overwritten.

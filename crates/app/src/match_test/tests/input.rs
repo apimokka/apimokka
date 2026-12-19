@@ -125,7 +125,7 @@ fn malformed_request_method_omits_supported_dependent_method_condition() {
 }
 
 #[test]
-fn unsupported_header_still_demands_and_validates_complete_request_input() {
+fn a_regex_header_condition_still_demands_and_validates_complete_request_input() {
     let rule = RulePayload {
         headers: vec![HeaderConditionPayload {
             name: "x-test".into(),
@@ -138,9 +138,10 @@ fn unsupported_header_still_demands_and_validates_complete_request_input() {
         let result = evaluate_rule(&rule, "GET", "/", headers, "");
         assert_eq!(result.outcome, TestRuleOutcome::Error);
         assert_eq!(result.diagnostics.len(), 1);
-        assert!(matches!(
+        assert_eq!(
             result.conditions[1].outcome,
-            super::super::ConditionOutcome::Unsupported { .. }
-        ));
+            super::super::ConditionOutcome::Failed,
+            "evaluated against what did parse, not skipped"
+        );
     }
 }

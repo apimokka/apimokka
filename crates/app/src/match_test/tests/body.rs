@@ -5,7 +5,7 @@ use super::super::TestRuleOutcome;
 use super::evaluate_rule;
 
 #[test]
-fn every_body_operator_has_positive_negative_or_unsupported_cases() {
+fn every_body_operator_has_a_positive_and_a_negative_case() {
     let cases = [
         (BodyOp::Equal, "42", r#"{"v":42}"#, r#"{"v":41}"#),
         (BodyOp::EqualString, "42", r#"{"v":"42"}"#, r#"{"v":"41"}"#),
@@ -27,6 +27,7 @@ fn every_body_operator_has_positive_negative_or_unsupported_cases() {
             r#"{"v":"the-end"}"#,
             r#"{"v":"other"}"#,
         ),
+        (BodyOp::Regex, "^a.c$", r#"{"v":"abc"}"#, r#"{"v":"xabc"}"#),
         (BodyOp::EqualTyped, "42", r#"{"v":42}"#, r#"{"v":"42"}"#),
         (
             BodyOp::ArrayContains,
@@ -60,6 +61,8 @@ fn every_body_operator_has_positive_negative_or_unsupported_cases() {
         (BodyOp::Exists, "", r#"{"v":null}"#, r#"{}"#),
         (BodyOp::Absent, "", r#"{}"#, r#"{"v":null}"#),
     ];
+    // Every operator the editor offers is in the table (task 069).
+    assert_eq!(BodyOp::all().len(), cases.len());
     for (operator, configured, passing, failing) in cases {
         assert_engine_oracle(operator, configured, passing, failing);
         let rule = body_rule(operator, configured);
@@ -74,12 +77,29 @@ fn every_body_operator_has_positive_negative_or_unsupported_cases() {
             "{operator:?} negative"
         );
     }
-    let regex = body_rule(BodyOp::Regex, "^value$");
+}
+
+#[test]
+fn body_regex_is_a_regular_expression_not_containment() {
+    // The engine's own `BodyOperator::Regex` (task 069). Containment passes
+    // the second case and fails the first; a real regex is the reverse.
+    let rule = body_rule(BodyOp::Regex, "^a.c$");
     assert_eq!(
-        evaluate_rule(&regex, "GET", "/", "", r#"{"v":"value"}"#).outcome,
-        TestRuleOutcome::Unsupported
+        evaluate_rule(&rule, "GET", "/", "", r#"{"v":"abc"}"#).outcome,
+        TestRuleOutcome::Matched,
+        "a real regex: `.` is any character and the anchors hold"
     );
-    assert_eq!(BodyOp::all().len(), 18);
+    assert_eq!(
+        evaluate_rule(&rule, "GET", "/", "", r#"{"v":"^a.c$"}"#).outcome,
+        TestRuleOutcome::NoMatch,
+        "the pattern's own text is not a match for the pattern: that is containment"
+    );
+    // An invalid pattern is the engine's no-match: never a panic, never a pass.
+    let invalid = body_rule(BodyOp::Regex, "(");
+    assert_eq!(
+        evaluate_rule(&invalid, "GET", "/", "", r#"{"v":"("}"#).outcome,
+        TestRuleOutcome::NoMatch
+    );
 }
 
 #[test]
