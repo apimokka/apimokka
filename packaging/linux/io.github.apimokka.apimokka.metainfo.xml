@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.apimokka.apimokka</id>
+
+  <name>apimokka</name>
+  <summary>A desktop interface for apimock-rs, as an in-memory prototype</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+
+  <developer id="io.github.apimokka">
+    <name>apimokka</name>
+  </developer>
+
+  <description>
+    <p>
+      apimokka is a desktop interface for apimock-rs, the Rhai-scriptable HTTP
+      mock server: workspace management, visual rule editing, request tracing,
+      server settings and a choice between a guided and an expert layout.
+    </p>
+    <!-- C6 DELETES THIS PARAGRAPH, not rewrites it: it states the scope of the
+         prototype and is true only until the engine is integrated. -->
+    <p>
+      This release is a prototype and has deliberate limits. It reads no files,
+      does not run or connect to a server, and keeps nothing: every workspace is
+      built in memory when the application starts, and nothing you do in it is
+      saved.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.apimokka.apimokka.desktop</launchable>
+
+  <url type="homepage">https://github.com/apimokka/apimokka</url>
+  <url type="bugtracker">https://github.com/apimokka/apimokka/issues</url>
+  <url type="vcs-browser">https://github.com/apimokka/apimokka</url>
+
+  <content_rating type="oars-1.1"/>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+
+  <!-- No <screenshots> yet, on purpose. Flathub requires at least one at
+       submission, and submission is C6. Two tasks that move pixels (D-35,
+       D-56) still stand ahead of it, so any screenshot committed now would be
+       regenerated later. Add them at C6, from the final frames. -->
+
+  <!-- Release 0.11.0 goes here, with its date, in the tagging step: the tag
+       does not exist yet, and appstreamcli rejects a <release> with no date
+       (E: release-time-missing), so the entry is held back rather than faked.
+
+  <releases>
+    <release version="0.11.0" date="YYYY-MM-DD"/>
+  </releases>
+  -->
+</component>

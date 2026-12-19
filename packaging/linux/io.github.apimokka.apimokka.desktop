@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=apimokka
+GenericName=Mock server interface
+Comment=A desktop interface prototype for apimock-rs: no file I/O, no live server, nothing persisted
+Exec=apimokka
+Icon=io.github.apimokka.apimokka
+Terminal=false
+Categories=Development;WebDevelopment;
+Keywords=mock;api;http;rest;apimock;
+StartupWMClass=io.github.apimokka.apimokka
