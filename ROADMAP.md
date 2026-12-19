@@ -334,6 +334,41 @@ changes. The one item worth measuring ahead of C6 is **the runtime dependency
 set on a clean Arch container** — needed whatever is published and whenever, and
 the only entry on the list this repository cannot answer for itself.
 
+**Measured 2026-12-19, at the owner's question — the freeze held and the record
+did not.** `v0.10.0` is intact and nothing was published, as intended. But
+`[Unreleased]` carries **eight bullets** and names **two** of the **forty**
+implemented RFCs (MK-057, and MK-060 only because it was added the same day).
+Six months of accepted work is absent from it: **snora 0.42 → 0.73**,
+**apimock-rs 6**, **M9** keyboard operability, **M10** typography and
+readability, **M12** the keyboard interaction model, **task 021**'s contrast
+work, and every register closure — D-42, D-47, D-57, D-59, D-60, D-61. It is all
+recorded in `rfcs/done/` and in the register below, so nothing is lost; it is
+simply not in the file a reader of the repository would open. **That is my
+omission**: I reviewed every one of those tasks and never once required the
+changelog line as exit evidence, and the freeze is what made the absence
+invisible — with no release boundary, nothing ever forced the section to be
+read.
+
+**The rule that stops it recurring, in force from today:** a **cycle does not
+close until its `CHANGELOG` section is written**, the same shape as *a push is
+not finished until its CI run is green*. Per-task entries are not required; the
+cycle's section is.
+
+**The cadence I recommend, if the owner wants minor versions** — all four
+boundaries are **tags on this repository only**, which by the paragraph below
+claim nothing, with crates.io and AUR still at C6:
+
+| Version | Cut at | Carries |
+|---|---|---|
+| **0.11.0** | end of **C4**, the engine adoption | everything since 0.10.0: apimock-rs 6.0 → 6.4, snora 0.42 → 0.73, M9, M10, M12, task 021, and whatever of C8 has landed |
+| **0.12.0** | after **M6** and the findings its sittings produce | the UX acceptance evidence and its consequences |
+| **0.13.0** | at **R2 GO** | the integration-ready specification state |
+| — | **C6** | publishes a number that already exists; it does not invent one |
+
+Under 0.x semver the minor is the only release lever, so each of those is a minor
+and patches are reserved for a defect found after a tag. **Not authorized;
+recorded as the recommendation.**
+
 **If a public artifact is wanted sooner, the one honest shape is a GitHub tag
 and release on this repository only**, labelled a UI/UX prototype with the
 README's *"mockup only — no file I/O, no live server connection"* line promoted
