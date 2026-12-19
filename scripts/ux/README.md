@@ -70,6 +70,20 @@ The matrix forces the software renderer via `.cargo/config.toml` (`[env]`).
   point builds first through `ux_build_app`, which takes `CARGO_BUILD_JOBS`
   with the release gate's default (8). Raise it per invocation, never in the
   script.
+- **The rig measures the machine before it launches anything** (task 072).
+  `ux_machine_guard` reads the 1-minute load average, the GPU busy percent
+  (`unknown` where the machine has no `gpu_busy_percent`, never zero) and the
+  number of processes holding the render node, writes them to
+  `<name>-MACHINE.env` (and into the frame manifest) **whether the run goes
+  ahead or not**, and refuses above a load of 8.0 with the numbers in the
+  message. The line is **provisional**: a guess from two data points (seven
+  runs failed at 15.0-15.8, one passed at 2.87), on a 32-core machine, so it is
+  about competing work, not cores; the records are there so it can be set from
+  evidence. It does **not** wait for the machine to quiet down, and does not
+  retry: it refuses, says the number, and exits. `UX_IGNORE_LOAD=1` runs anyway
+  and the record says `overridden`. The refusal comes before the repeat-limit
+  ledger, so a refused run is not a run of the set. Your own build or test run
+  counts: let it finish before you start the rig.
 - `rig-selftest.sh` (no display needed, in the release gate) proves each of
   these refuses what it should. It stubs `niri` and `wtype`, so it runs on a
   CI runner and can never reach a real session.

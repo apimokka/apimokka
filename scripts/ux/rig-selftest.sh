@@ -160,5 +160,76 @@ rm "$home/log.md"
 expect fail "subject refuses to reuse a state directory" env UX_SUBJECT_HOME="$home" bash "$subj" serve "$work/s1" t3
 says "a fresh subject gets a fresh directory" "…for that reason"
 
+# 10. The machine guard (task 072). The readings come from seams, so nothing
+#     here loads the machine: a file for the load average, one for the GPU, and
+#     a stub `fuser` for the render node.
+rm -f "$work/stub-calls"   # sections 6 and 8 recorded their own; this section is checked on its own
+printf '#!/bin/sh\necho "4242 4343"\n' > "$work/stubs/fuser"
+chmod +x "$work/stubs/fuser"
+touch "$work/render-node"
+loadfile="$work/loadavg"
+gpufile="$work/gpu"
+echo 40 > "$gpufile"
+guard() { # guard <load line text> [record] — runs the guard against injected readings
+    printf '%s\n' "$1" > "$loadfile"
+    UX_LOADAVG_FILE="$loadfile" UX_GPU_BUSY_FILE="$gpufile" UX_RENDER_NODE="$work/render-node" \
+        bash -c "source '$script_dir/lib.sh'; ux_machine_guard ${2:+'$2'}"
+}
+expect fail "the guard refuses at a load above the line" guard "15.3 14.1 9.0 3/900 123" "$work/rec-refused"
+says "load average 15.3" "…naming what was measured"
+says "needs <= 8.0" "…and the line"
+says "provisional" "…saying the line is a guess"
+says "GPU busy 40%" "…with the GPU reading"
+says "2 process(es) on the render node" "…and the render-node holders"
+says "UX_IGNORE_LOAD=1" "…and the way past it"
+says "Nothing was launched" "…and that it stopped"
+expect ok "…and the refusal still recorded the machine" grep -q '^MACHINE_VERDICT=refused$' "$work/rec-refused"
+expect ok "…with the load" grep -q '^MACHINE_LOAD_1MIN=15.3$' "$work/rec-refused"
+expect ok "…the GPU" grep -q '^MACHINE_GPU_BUSY_PERCENT=40$' "$work/rec-refused"
+expect ok "…and the holders" grep -q '^MACHINE_RENDER_HOLDERS=2$' "$work/rec-refused"
+expect ok "UX_IGNORE_LOAD=1 runs anyway" env UX_IGNORE_LOAD=1 bash -c "$(declare -f guard); loadfile='$loadfile'; gpufile='$gpufile'; script_dir='$script_dir'; work='$work'; guard '15.3 14.1 9.0 3/900 123' '$work/rec-override'"
+says "UX_IGNORE_LOAD=1: running although" "…and says it did"
+expect ok "…recording that it was overridden" grep -q '^MACHINE_VERDICT=overridden$' "$work/rec-override"
+expect ok "a load of exactly the line passes" guard "8.00 7.0 5.0 1/900 1" "$work/rec-line"
+expect ok "…and is recorded ok" grep -q '^MACHINE_VERDICT=ok$' "$work/rec-line"
+expect fail "a load just above the line is refused" guard "8.01 7.0 5.0 1/900 1"
+expect ok "a quiet machine passes" guard "2.87 3.0 3.0 1/900 1" "$work/rec-quiet"
+expect ok "an absent GPU reading is unknown, not zero" env UX_GPU_BUSY_FILE=/nonexistent UX_LOADAVG_FILE="$loadfile" UX_RENDER_NODE=/nonexistent bash -c "source '$script_dir/lib.sh'; ux_machine_guard '$work/rec-unknown'"
+expect ok "…recorded as unknown" grep -q '^MACHINE_GPU_BUSY_PERCENT=unknown$' "$work/rec-unknown"
+expect ok "…and so are the holders" grep -q '^MACHINE_RENDER_HOLDERS=unknown$' "$work/rec-unknown"
+expect fail "an unreadable load average is refused, not assumed idle" env UX_LOADAVG_FILE=/nonexistent bash -c "source '$script_dir/lib.sh'; ux_machine_guard"
+says "could not be read" "…for that reason"
+
+# …and at the entry point, the refusal comes BEFORE the repeat-limit ledger, so
+# a refused run does not use up one of a capture set's two. Run in a copy of
+# the scripts so the real ledger is out of reach whatever the guard does.
+mkdir -p "$work/repo/scripts"
+cp -r "$script_dir" "$work/repo/scripts/ux"
+echo "15.3 14.1 9.0 3/900 123" > "$loadfile"
+expect fail "run-configuration.sh refuses on a busy machine" env UX_LOADAVG_FILE="$loadfile" UX_GPU_BUSY_FILE="$gpufile" bash "$work/repo/scripts/ux/run-configuration.sh" --name busy --width 10 --height 10 --out-dir "$work/busy-out"
+says "load average 15.3" "…with the number"
+expect ok "…before the ledger was touched" test ! -e "$work/repo/.git-exclude/release-evidence/.capture-runs"
+expect ok "…with the machine recorded for the run" grep -q '^MACHINE_VERDICT=refused$' "$work/busy-out/busy-MACHINE.env"
+# The manifest carries the three numbers, pass or fail.
+mkpng_rec="$work/rec-quiet"
+expect ok "the manifest lists the machine readings" bash -c "python3 - '$work/f.png' <<'PY'
+import sys, zlib, struct
+w = h = 8
+rows = b''.join(b'\x00' + bytes([244, 244, 250]) * w for _ in range(h))
+def chunk(k, d): return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
+open(sys.argv[1], 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+PY
+bash '$script_dir/manifest.sh' --theme light --renderer wgpu --machine '$work/rec-quiet' --out '$work/man.md' '$work/f.png'"
+expect ok "…the load" grep -q 'MACHINE_LOAD_1MIN` = 2.87' "$work/man.md"
+expect ok "…the GPU" grep -q 'MACHINE_GPU_BUSY_PERCENT` = 40' "$work/man.md"
+expect ok "…the holders" grep -q 'MACHINE_RENDER_HOLDERS` = 2' "$work/man.md"
+
+# The guard and its refusals never reached a display tool either.
+if [[ -e "$work/stub-calls" ]]; then
+    printf 'WRONG a display tool was invoked by the machine guard: %s\n' "$(cat "$work/stub-calls")"; fail=1
+else
+    printf 'ok    the machine guard invoked no display tool\n'
+fi
+
 if (( fail )); then printf 'rig self-test FAILED\n'; exit 1; fi
 printf 'rig self-test passed\n'

@@ -24,6 +24,9 @@ source "$script_dir/lib.sh"
 # shellcheck source=scripts/ux/app-nav.sh
 source "$script_dir/app-nav.sh"
 
+# Task 072: a smoke test that fails on a busy machine says so, not "no window".
+ux_machine_guard
+
 binary="$repository_root/target/debug/apimokka"
 ux_build_app "$repository_root"
 [[ -x "$binary" ]] || ux_die "binary not found after the build: $binary"

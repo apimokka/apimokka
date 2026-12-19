@@ -52,6 +52,109 @@ ux_pause() {
     sleep "$(awk -v d="$1" -v k="${UX_PAUSE_SCALE:-1}" 'BEGIN { print d * k }')"
 }
 
+# ── The machine, before the first key (task 072) ────────────────────────────
+#
+# The rig sends keystrokes to a nested compositor that has to be *scheduled* to
+# receive them. When other work holds the machine, the keys land on whatever
+# the compositor last drew: seven consecutive runs on 2026-12-19 drove the
+# wrong control (the wizard, the Dashboard) at a 1-minute load of 15.0-15.8,
+# and the eighth, at 2.87 with the GPU idle, was byte-exact at the same code.
+# `UX_PAUSE_SCALE` does not help: the renderer is not slow, the input races a
+# compositor that is not running.
+#
+# So the rig measures first, records what it saw, and refuses above a line.
+# It does NOT wait for the machine to go quiet (a rig that blocks hides in a
+# pipeline and nobody learns why), does not retry, and reads nothing of any
+# other project (their locks are theirs).
+
+# The line is PROVISIONAL. It is a guess from two data points: runs failed at
+# 15.0-15.8 and one passed at 2.87. This machine has 32 cores, so the line is
+# not about cores, it is about competing work. Every run records its three
+# readings (ux_machine_guard, below), so after a dozen runs the line can be set
+# from evidence instead of from one bad afternoon: a pass at load 9 is as
+# informative as a failure at 7. Change it here and say why in the commit.
+UX_LOAD_LINE=8.0
+
+# ux_machine_readings -> prints "<load1> <gpu-busy-percent|unknown> <holders|unknown>"
+#
+# The three seams a test can set, so no test has to load the machine:
+#   UX_LOADAVG_FILE   instead of /proc/loadavg
+#   UX_GPU_BUSY_FILE  instead of the first /sys/class/drm/card*/device/gpu_busy_percent
+#   UX_RENDER_NODE    instead of /dev/dri/renderD128 (holders are counted with `fuser`)
+# A reading that cannot be had is "unknown", never zero: some machines have no
+# gpu_busy_percent, and a missing `fuser` is not an idle GPU.
+ux_machine_readings() {
+    local load=unknown gpu=unknown holders=unknown file node pids
+    file=${UX_LOADAVG_FILE:-/proc/loadavg}
+    if [[ -r "$file" ]]; then
+        read -r load _ < "$file" || load=unknown
+        [[ "$load" =~ ^[0-9]+([.][0-9]+)?$ ]] || load=unknown
+    fi
+    if [[ -n "${UX_GPU_BUSY_FILE:-}" ]]; then
+        file=$UX_GPU_BUSY_FILE
+    else
+        file=$(ls /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1)
+    fi
+    if [[ -n "$file" && -r "$file" ]]; then
+        read -r gpu < "$file" || gpu=unknown
+        [[ "$gpu" =~ ^[0-9]+$ ]] || gpu=unknown
+    fi
+    node=${UX_RENDER_NODE:-/dev/dri/renderD128}
+    if [[ -e "$node" ]] && command -v fuser >/dev/null 2>&1; then
+        # fuser prints the pids on stdout (the node's name goes to stderr) and
+        # exits non-zero when nothing holds it: that is a count of zero.
+        pids=$(fuser -- "$node" 2>/dev/null || true)
+        # shellcheck disable=SC2086
+        holders=$(printf '%s\n' $pids | grep -c . || true)
+    fi
+    printf '%s %s %s\n' "$load" "$gpu" "$holders"
+}
+
+# ux_machine_guard [record-file]
+#
+# Measure, record, and refuse above the line. Call it FIRST in every entry
+# point, before the repeat-limit ledger (a refused run must not use up one of
+# a capture set's two runs) and before anything is launched.
+#
+# The record is written whether the run is allowed or not, as KEY=value lines:
+#   MACHINE_LOAD_1MIN, MACHINE_GPU_BUSY_PERCENT, MACHINE_RENDER_HOLDERS,
+#   MACHINE_LOAD_LINE, MACHINE_VERDICT (ok | refused | overridden)
+# `UX_IGNORE_LOAD=1` runs anyway, like the rig's other escapes, and says so.
+ux_machine_guard() {
+    local record=${1:-} load gpu holders verdict=ok
+    read -r load gpu holders < <(ux_machine_readings)
+    if [[ "$load" == unknown ]]; then
+        verdict=refused
+    elif awk -v l="$load" -v m="$UX_LOAD_LINE" 'BEGIN { exit !(l + 0 > m + 0) }'; then
+        verdict=refused
+    fi
+    if [[ "$verdict" == refused && "${UX_IGNORE_LOAD:-}" == 1 ]]; then
+        verdict=overridden
+    fi
+    if [[ -n "$record" ]]; then
+        mkdir -p -- "$(dirname -- "$record")"
+        {
+            printf 'MACHINE_LOAD_1MIN=%s\n' "$load"
+            printf 'MACHINE_GPU_BUSY_PERCENT=%s\n' "$gpu"
+            printf 'MACHINE_RENDER_HOLDERS=%s\n' "$holders"
+            printf 'MACHINE_LOAD_LINE=%s (provisional)\n' "$UX_LOAD_LINE"
+            printf 'MACHINE_VERDICT=%s\n' "$verdict"
+        } > "$record"
+    fi
+    ux_log "machine: load ${load} (line ${UX_LOAD_LINE}, provisional), GPU busy ${gpu}%, render-node holders ${holders}: ${verdict}"
+    case "$verdict" in
+        ok) return 0 ;;
+        overridden)
+            ux_log "UX_IGNORE_LOAD=1: running although the machine is above the line; the numbers are in the record"
+            return 0
+            ;;
+    esac
+    if [[ "$load" == unknown ]]; then
+        ux_die "the 1-minute load average could not be read (${UX_LOADAVG_FILE:-/proc/loadavg}), so the rig cannot tell whether the machine is too busy. Set UX_IGNORE_LOAD=1 to run anyway. Nothing was launched."
+    fi
+    ux_die "load average ${load} (the rig needs <= ${UX_LOAD_LINE}, a provisional line set from two runs); GPU busy ${gpu}%, ${holders} process(es) on the render node. Something else is using this machine, a build or another session's tests. The capture rig cannot drive the app reliably while the machine is loaded: its keystrokes land on the wrong control. Wait for it to finish, or set UX_IGNORE_LOAD=1 to run anyway. Nothing was launched."
+}
+
 # ── The build, inside the CPU and heat budget ───────────────────────────────
 
 # ux_build_app <repo-root>

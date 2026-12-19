@@ -12,7 +12,12 @@
 #     (a name asserting a theme its pixels contradict).
 #
 # Usage: bash scripts/ux/manifest.sh --theme <light|dark|hclight|hcdark> \
-#          --renderer <wgpu|software> --out <manifest.md> frame.png[@overlay]...
+#          --renderer <wgpu|software> [--machine <machine.env>] \
+#          --out <manifest.md> frame.png[@overlay]...
+#
+# --machine (task 072): the record `ux_machine_guard` wrote at launch (load
+# average, GPU busy, render-node holders). It is copied into the manifest so
+# every run, passing or failing, says how busy the machine was.
 #
 # A frame suffixed @overlay is dimmed by a scrim (dialog, drawer) or is not a
 # workspace screen (the mode picker has no top bar): it still counts toward
@@ -31,13 +36,14 @@
 set -uo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || exit 2
-theme= renderer= out=
+theme= renderer= out= machine=
 frames=()
 while (( $# > 0 )); do
     case "$1" in
         --theme) theme=$2; shift 2 ;;
         --renderer) renderer=$2; shift 2 ;;
         --out) out=$2; shift 2 ;;
+        --machine) machine=$2; shift 2 ;;
         *) frames+=("$1"); shift ;;
     esac
 done
@@ -66,6 +72,11 @@ declare -A seen
 {
     printf '# Frame manifest — theme `%s`, renderer `%s`\n\n' "$theme" "$renderer"
     printf 'Expected ground class (top bar fill): %s\n\n' "$theme"
+    if [[ -n "$machine" ]]; then
+        printf 'Machine at launch (task 072):\n\n'
+        if [[ -s "$machine" ]]; then sed 's/^/- `/; s/=/` = /' "$machine"; else printf -- '- not recorded\n'; fi
+        printf '\n'
+    fi
     printf '| Frame | MD5 | Ground pixel | Check |\n|---|---|---|---|\n'
 } > "$out"
 

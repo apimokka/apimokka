@@ -136,6 +136,8 @@ serve() {
     evidence=$(cd -- "$evidence_arg" && pwd -P)
     [[ ! -e "$evidence/steps.tsv" ]] ||
         ux_die "$evidence already holds a walkthrough; a re-run gets its own directory"
+    # Task 072: measure and record before the ledger, so a refusal is not a run.
+    ux_machine_guard "$evidence/machine.env"
     ux_note_capture_set "$repository_root/.git-exclude/release-evidence/.capture-runs" "$evidence|walkthrough"
     rm -f -- "$session/state.env" "$session/stop" "$session/steps.tsv" "$handover"/*.png
     : > "$session/steps.tsv"
@@ -286,6 +288,7 @@ manifests() {
         first=no
         (( ${#args[@]} > 0 )) || continue
         bash "$script_dir/manifest.sh" --theme "$theme" --renderer wgpu \
+            --machine "$EVIDENCE/machine.env" \
             --out "$EVIDENCE/MANIFEST-$theme.md" "${args[@]}" || status=1
     done
     return "$status"

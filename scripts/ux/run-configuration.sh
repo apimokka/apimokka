@@ -104,6 +104,10 @@ mkdir -p -- "$out_dir"
 out_dir=$(cd -- "$out_dir" && pwd -P) || ux_die "cannot resolve --out-dir to an absolute path"
 mkdir -p -- "$out_dir/_checkpoints"
 
+# Task 072: measure the machine before anything else, record it, refuse above
+# the line. Before the ledger below: a refused run is not a run of the set.
+ux_machine_guard "$out_dir/${name}-MACHINE.env"
+
 # The repeat limit (GUI rules): a ledger OUTSIDE the evidence directory, so
 # deleting a directory to re-run does not reset the count.
 ux_note_capture_set "$repository_root/.git-exclude/release-evidence/.capture-runs" "$out_dir|$name"
@@ -269,6 +273,7 @@ prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-03-drawer.
 # Frame integrity: names, MD5s and measured ground, failing the run on a
 # duplicated frame or a theme contradicted by its own pixels.
 bash "$script_dir/manifest.sh" --theme "$theme" --renderer "$renderer" \
+    --machine "$out_dir/${name}-MACHINE.env" \
     --out "$out_dir/${name}-MANIFEST.md" \
     "$out_dir/${name}-00-launch.png@overlay" \
     "$out_dir/${name}-01-routes.png" \
@@ -300,6 +305,7 @@ cat >"$out_dir/${name}-RESULTS.md" <<EOF
 | Renderer (requested / measured) | $renderer / $renderer_measured |
 | Backend (measured) | $backend_measured |
 | Entry state | Returning (opened the mock's default workspace) |
+| Machine at launch | load $(sed -n 's/^MACHINE_LOAD_1MIN=//p' "$out_dir/${name}-MACHINE.env"), GPU busy $(sed -n 's/^MACHINE_GPU_BUSY_PERCENT=//p' "$out_dir/${name}-MACHINE.env")%, render-node holders $(sed -n 's/^MACHINE_RENDER_HOLDERS=//p' "$out_dir/${name}-MACHINE.env") ($(sed -n 's/^MACHINE_VERDICT=//p' "$out_dir/${name}-MACHINE.env")) |
 
 Screenshots: \`${name}-00-launch.png\`, \`${name}-01-routes.png\`,
 \`${name}-02-settings.png\`, \`${name}-03-drawer.png\`,
