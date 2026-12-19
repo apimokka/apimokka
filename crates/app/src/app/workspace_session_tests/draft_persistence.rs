@@ -21,10 +21,10 @@ fn invalid_rule_draft_survives_without_changing_canonical_state() {
         .rule_match()
         .clone();
 
-    app.update(Message::RuleSetMethod("PATCH".into()));
+    app.update(Message::RuleSetMethod("HEAD".into()));
 
     let session = app.snapshot.as_ref().unwrap();
-    assert_eq!(session.rule_draft(rule_id).unwrap().payload.method, "PATCH");
+    assert_eq!(session.rule_draft(rule_id).unwrap().payload.method, "HEAD");
     assert_eq!(
         session.latest().rule(rule_id).unwrap().rule_match(),
         &canonical_before
@@ -170,7 +170,7 @@ fn semantic_noop_keeps_the_typed_text_without_history_or_dirty_change() {
 fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
     let mut app = expert();
     let rule_id = app.selection.rule.unwrap();
-    app.update(Message::RuleSetMethod("PATCH".into()));
+    app.update(Message::RuleSetMethod("HEAD".into()));
     app.update(Message::SettingsSetHost("invalid-ip".into()));
     app.update(Message::RespondSetStatus("201 Created".into()));
     app.update(Message::RespondSetDelay("-1".into()));
@@ -203,7 +203,7 @@ fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
             .unwrap()
             .payload
             .method,
-        "PATCH"
+        "HEAD"
     );
     assert_eq!(
         app.snapshot.as_ref().unwrap().root_drafts.listener_ip,
@@ -228,7 +228,7 @@ fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
             .unwrap()
             .payload
             .method,
-        "PATCH"
+        "HEAD"
     );
     assert_eq!(
         app.snapshot.as_ref().unwrap().root_drafts.listener_ip,
@@ -247,7 +247,7 @@ fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
     let mut rule_app = expert();
     let rule_id = rule_app.selection.rule.unwrap();
     rule_app.update(Message::RuleSetUrlPath("/field-scoped".into()));
-    rule_app.update(Message::RuleSetMethod("PATCH".into()));
+    rule_app.update(Message::RuleSetMethod("HEAD".into()));
     rule_app.update(Message::Undo);
     // D-51: URL path and method are one group, so undoing the path restores
     // the method text too, and the rejection about it goes.
@@ -269,7 +269,7 @@ fn undo_and_redo_preserve_invalid_drafts_of_other_groups_and_settings() {
         .rule_match()
         .clone();
     assert_eq!(draft.method, stored.method().unwrap_or_default());
-    assert_ne!(draft.method, "PATCH");
+    assert_ne!(draft.method, "HEAD");
     assert!(rule_app.last_problem.is_none());
 }
 
@@ -279,7 +279,7 @@ fn refresh_acknowledgement_preserves_unrelated_invalid_drafts() {
     app.update(Message::SettingsSetPort("9000".into()));
     app.update(Message::Save);
     let rule = app.selection.rule.unwrap();
-    app.update(Message::RuleSetMethod("PATCH".into()));
+    app.update(Message::RuleSetMethod("HEAD".into()));
     app.update(Message::SettingsSetHost("invalid-ip".into()));
     match app.runtime_phase() {
         RuntimeEffect::Reload => app.update(Message::ReloadConfig),
@@ -295,7 +295,7 @@ fn refresh_acknowledgement_preserves_unrelated_invalid_drafts() {
             .unwrap()
             .payload
             .method,
-        "PATCH"
+        "HEAD"
     );
     assert_eq!(
         app.snapshot.as_ref().unwrap().root_drafts.listener_ip,

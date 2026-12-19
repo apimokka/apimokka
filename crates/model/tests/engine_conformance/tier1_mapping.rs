@@ -74,7 +74,7 @@ fn every_url_path_operator_is_accepted_by_the_real_engine() {
     }
 }
 
-// ── Method domain (Any, GET, POST, PUT, DELETE) ─────────────────────────
+// ── Method domain (Any, GET, POST, PUT, PATCH, DELETE) ──────────────────
 
 #[test]
 fn every_accepted_method_value_is_accepted_by_the_real_engine() {
@@ -82,7 +82,7 @@ fn every_accepted_method_value_is_accepted_by_the_real_engine() {
     let mut workspace = apimock_config::Workspace::load(root).expect("load fixture workspace");
     let rule_id = first_rule_node(&workspace.snapshot());
 
-    for method in ["", "GET", "POST", "PUT", "DELETE"] {
+    for method in ["", "GET", "POST", "PUT", "PATCH", "DELETE"] {
         let canonical = workspace_port::map_rule_match("", None, method).expect("valid rule match");
         let (url_path, url_path_op, mapped_method) = to_engine::rule_match_payload(&canonical);
         let mut rule = apimock_config::RulePayload::default();

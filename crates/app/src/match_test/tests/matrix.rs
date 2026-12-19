@@ -6,7 +6,7 @@ use super::evaluate_rule;
 
 #[test]
 fn configured_method_request_method_matrix() {
-    for configured in ["GET", "POST", "PUT", "DELETE"] {
+    for configured in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
         let rule = RulePayload {
             method: configured.into(),
             ..RulePayload::default()
@@ -15,10 +15,16 @@ fn configured_method_request_method_matrix() {
             evaluate_rule(&rule, configured, "/", "", "").outcome,
             TestRuleOutcome::Matched
         );
-        for request in ["PATCH", "PURGE"] {
+        // Every other method of the set, and an unrelated extension method,
+        // is a verified non-match.
+        for request in ["GET", "POST", "PUT", "PATCH", "DELETE", "PURGE"] {
+            if request == configured {
+                continue;
+            }
             assert_eq!(
                 evaluate_rule(&rule, request, "/", "", "").outcome,
-                TestRuleOutcome::NoMatch
+                TestRuleOutcome::NoMatch,
+                "configured {configured} vs request {request}"
             );
         }
     }
@@ -40,7 +46,9 @@ fn configured_method_request_method_matrix() {
         TestRuleOutcome::Matched
     );
 
-    for configured in ["PATCH", "HEAD", "PURGE"] {
+    // Methods the engine does not match (HEAD, and anything outside its set):
+    // PATCH left this list at apimock-routing 6.3.0 (task 068).
+    for configured in ["HEAD", "PURGE"] {
         let rule = RulePayload {
             method: configured.into(),
             ..RulePayload::default()
@@ -244,4 +252,25 @@ fn header_rule(operator: HeaderOp, value: &str) -> RulePayload {
         }],
         ..RulePayload::default()
     }
+}
+
+#[test]
+fn a_configured_patch_matches_a_patch_request_and_not_a_get_task_068() {
+    // The engine's own `HttpMethod::Patch` (apimock-routing 6.3.0), not a
+    // reimplementation: positive, negative, and no leftover Unsupported.
+    let rule = RulePayload {
+        method: "PATCH".into(),
+        ..RulePayload::default()
+    };
+    let hit = evaluate_rule(&rule, "PATCH", "/", "", "");
+    assert_eq!(hit.outcome, TestRuleOutcome::Matched);
+    assert!(
+        hit.conditions
+            .iter()
+            .all(|c| !matches!(c.outcome, ConditionOutcome::Unsupported { .. })),
+        "{:?}",
+        hit.conditions
+    );
+    let miss = evaluate_rule(&rule, "GET", "/", "", "");
+    assert_eq!(miss.outcome, TestRuleOutcome::NoMatch);
 }

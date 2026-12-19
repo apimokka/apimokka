@@ -128,10 +128,10 @@ pub(crate) fn cases() -> Vec<Case> {
         refused(map_rule_match("/x", None, "")),
     );
     rule_case(
-        "method the mapping refuses (the picker offers PATCH)",
+        "method the mapping refuses (HEAD: the engine matches only five)",
         rule_match,
         match_field(RuleMatchDraftField::Method),
-        refused(map_rule_match("", None, "PATCH")),
+        refused(map_rule_match("", None, "HEAD")),
     );
     let respond = TransientOperation::Respond { rule_id };
     let respond_field = |field| UnappliedField::Respond { rule_id, field };
@@ -563,7 +563,9 @@ fn the_walk() -> Vec<(FieldErrorKind, Reach)> {
         ),
         (
             K::InvalidMethod,
-            Screen("rule: the method picker offers PATCH, which the mapping refuses"),
+            Contract(
+                "a method outside GET, POST, PUT, PATCH, DELETE; the Method card offers only those",
+            ),
         ),
         (
             K::InvalidHeaderName,
@@ -980,4 +982,31 @@ fn a_lone_unapplied_rule_reads_its_own_banner_and_sentence_and_the_drawer_agrees
         Locale::Ja.t(Key::UnappliedBannerMany),
         "保存しました。{count} 件の変更が適用されていません。"
     );
+}
+
+// ── Task 068: the method sentence, written by hand ───────────────────────
+//
+// The table above pins *which* sentence a pair says, never its words. The
+// words of this one name the methods the engine matches, so they are recorded
+// here, verbatim and by hand, in both locales: apimock-routing 6.3.0 added
+// PATCH, and a sentence that omits it is false.
+
+#[test]
+fn the_method_sentence_names_the_five_methods_the_engine_matches_in_both_locales() {
+    use apimokka_i18n::Locale;
+    let expected = [
+        (
+            Locale::En,
+            "Method must be GET, POST, PUT, PATCH or DELETE, or empty for any method.",
+        ),
+        (
+            Locale::Ja,
+            "メソッドは GET、POST、PUT、PATCH、DELETE のいずれか、または空（すべてのメソッド）で指定してください。",
+        ),
+    ];
+    for (locale, sentence) in expected {
+        let mut a = App::new().0;
+        a.locale = locale;
+        assert_eq!(a.t(Key::ReasonMethod), sentence, "{locale:?}");
+    }
 }

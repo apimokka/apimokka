@@ -47,9 +47,10 @@ misleading No match.
 ## Capability matrix
 
 Configured method constraints are different from request methods. GET, POST,
-PUT, and DELETE constraints are supported. A configured PATCH, HEAD, OPTIONS,
-CONNECT, TRACE, or extension method is unavailable in the adopted engine and is
-reported as Unable to verify. A request may use any syntactically valid standard
+PUT, PATCH, and DELETE constraints are supported (PATCH since apimock-routing
+6.3.0, task 068). A configured HEAD, OPTIONS, CONNECT, TRACE, or extension
+method is unavailable in the adopted engine and is reported as Unable to
+verify. A request may use any syntactically valid standard
 or extension method: configured GET against request PATCH is a verified No
 match. An empty configured method means Any and passes every valid request
 method.
@@ -60,7 +61,7 @@ state, but the dialog does not currently provide free-form method entry.
 
 | Family | Supported | Unable to verify |
 |---|---|---|
-| Configured method | Any, GET, POST, PUT, DELETE | PATCH and every other valid but unmapped standard/extension constraint |
+| Configured method | Any, GET, POST, PUT, PATCH, DELETE | HEAD and every other valid but unmapped standard/extension constraint |
 | URL path | Equal, StartsWith, Contains, WildCard, NotEqual | EndsWith |
 | Header | Equal, Contains, StartsWith, NotEqual, WildCard | EndsWith, Regex, Exists, Absent |
 | JSON body | Equal, EqualString, Contains, StartsWith, EndsWith, EqualTyped, ArrayContains, EqualNumber, GreaterThan, LessThan, GreaterOrEqual, LessOrEqual, EqualInteger, ArrayLengthEqual, ArrayLengthAtLeast, Exists, Absent | Regex |

@@ -31,7 +31,7 @@ fn selection_error_has_no_condition_results() {
 #[test]
 fn precedence_is_error_then_unsupported_then_failed_then_passed() {
     let mut rule = RulePayload {
-        method: "PATCH".into(),
+        method: "HEAD".into(),
         url_path: "/expected".into(),
         url_path_op: Some(UrlPathOp::Equal),
         ..RulePayload::default()

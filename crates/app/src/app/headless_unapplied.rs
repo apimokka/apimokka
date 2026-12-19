@@ -341,7 +341,7 @@ fn a_shared_mapping_is_taken_apart_and_each_field_is_named_alone() {
     // The match group: method alone.
     draft_mut(a).payload.respond.status = "201 Created".into();
     draft_mut(a).response_delay = "120".into();
-    draft_mut(a).payload.method = "PATCH".into();
+    draft_mut(a).payload.method = "HEAD".into();
     let method = found(a);
     assert_eq!(method.len(), 1, "{method:?}");
     assert_eq!(

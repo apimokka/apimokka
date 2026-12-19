@@ -567,7 +567,9 @@ pub fn t(key: Key) -> &'static str {
         Key::ReasonUrlPathWithoutOperator => {
             "A URL path needs an operator. Choose how the path is compared."
         }
-        Key::ReasonMethod => "Method must be GET, POST, PUT or DELETE, or empty for any method.",
+        Key::ReasonMethod => {
+            "Method must be GET, POST, PUT, PATCH or DELETE, or empty for any method."
+        }
         Key::ReasonHeaderName => "A header name can contain letters, digits and - only.",
         Key::ReasonNoValue => "Exists and Absent take no value.",
         Key::ReasonBodyPath => "Use a dotted path such as user.id or items.0.sku — not JSONPath.",

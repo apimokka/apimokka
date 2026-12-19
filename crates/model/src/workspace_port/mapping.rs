@@ -93,7 +93,7 @@ pub fn map_rule_match(
 
     let method = match method {
         "" => None,
-        "GET" | "POST" | "PUT" | "DELETE" => Some(method.to_owned()),
+        "GET" | "POST" | "PUT" | "PATCH" | "DELETE" => Some(method.to_owned()),
         _ => return Err(FieldError::new("method", FieldErrorKind::InvalidMethod)),
     };
     Ok(RuleMatch {

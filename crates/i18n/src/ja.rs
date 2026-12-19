@@ -552,7 +552,7 @@ pub fn t(key: Key) -> &'static str {
             "URL パスには演算子が必要です。比較方法を選択してください。"
         }
         Key::ReasonMethod => {
-            "メソッドは GET、POST、PUT、DELETE のいずれか、または空（すべてのメソッド）で指定してください。"
+            "メソッドは GET、POST、PUT、PATCH、DELETE のいずれか、または空（すべてのメソッド）で指定してください。"
         }
         Key::ReasonHeaderName => "ヘッダー名には英数字と - のみ使用できます。",
         Key::ReasonNoValue => "Exists と Absent は値を取りません。",

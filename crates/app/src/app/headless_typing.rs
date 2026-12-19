@@ -1344,11 +1344,26 @@ fn undoing_a_respond_group_commit_restores_every_field_of_the_group() {
 }
 
 #[test]
-fn a_match_group_commit_clears_a_rejection_keyed_to_another_of_its_fields() {
+fn patch_is_a_method_the_rule_takes_and_head_is_not() {
+    // apimock-routing 6.3.0 matches PATCH (task 068); HEAD it still refuses.
     let mut live = editor_on_rule(2);
     let a = &mut live.app;
     a.update(Message::RuleSetMethod("PATCH".into()));
-    assert!(problem(a).is_some(), "PATCH is not a method the rule takes");
+    assert_eq!(problem(a), None, "PATCH is accepted");
+    assert!(nothing_pending(a));
+    let (shown, stored) = match_draft_and_stored(a);
+    assert_eq!(shown, stored);
+    assert_eq!(stored[2], "PATCH", "and it is stored");
+    a.update(Message::RuleSetMethod("HEAD".into()));
+    assert!(problem(a).is_some(), "HEAD is still refused");
+}
+
+#[test]
+fn a_match_group_commit_clears_a_rejection_keyed_to_another_of_its_fields() {
+    let mut live = editor_on_rule(2);
+    let a = &mut live.app;
+    a.update(Message::RuleSetMethod("HEAD".into()));
+    assert!(problem(a).is_some(), "HEAD is not a method the rule takes");
     a.update(Message::RuleSetUrlPath("/y".into()));
     assert!(problem(a).is_some(), "the method still does not map");
     a.update(Message::RuleSetMethod("GET".into()));
@@ -1368,7 +1383,7 @@ fn undoing_a_match_group_commit_restores_every_field_of_the_group() {
     let mut live = editor_on_rule(2);
     let a = &mut live.app;
     let (_, before) = match_draft_and_stored(a);
-    a.update(Message::RuleSetMethod("PATCH".into()));
+    a.update(Message::RuleSetMethod("HEAD".into()));
     a.update(Message::RuleSetUrlPath("/y".into()));
     a.update(Message::RuleSetMethod("GET".into()));
     a.update(Message::Undo);

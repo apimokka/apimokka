@@ -96,12 +96,16 @@ fn rule_match_maps_all_url_operators_and_method_domain() {
         assert_eq!(mapped.method(), Some("GET"));
     }
     assert_eq!(map_rule_match("", None, "").unwrap().method(), None);
-    for method in ["GET", "POST", "PUT", "DELETE"] {
-        assert!(map_rule_match("", None, method).is_ok());
+    // The five methods apimock-routing 6.3.0 matches (task 068: PATCH joined).
+    for method in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
+        assert!(map_rule_match("", None, method).is_ok(), "{method}");
     }
     assert!(map_rule_match("", Some(UrlPathOp::Equal), "").is_err());
     assert!(map_rule_match("/x", None, "").is_err());
-    assert!(map_rule_match("", None, "PATCH").is_err());
+    // Not matchable by the engine (HEAD, with its own reason there), nor
+    // anything outside its set.
+    assert!(map_rule_match("", None, "HEAD").is_err());
+    assert!(map_rule_match("", None, "PURGE").is_err());
 }
 
 #[test]

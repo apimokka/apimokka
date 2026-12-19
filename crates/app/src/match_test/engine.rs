@@ -19,6 +19,9 @@ pub(super) fn method_operator(configured: &str) -> Result<Option<HttpMethod>, Ev
         Some(HttpMethod::Put)
     } else if configured.eq_ignore_ascii_case("DELETE") {
         Some(HttpMethod::Delete)
+    } else if configured.eq_ignore_ascii_case("PATCH") {
+        // Matchable from apimock-routing 6.3.0 (`HttpMethod::Patch`, RFC 082).
+        Some(HttpMethod::Patch)
     } else {
         None
     };

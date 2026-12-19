@@ -88,7 +88,7 @@ fn dirty_first_fallback(app: &mut App, content: &str) -> (String, String) {
 fn workspace_replacement_requires_confirmation_and_cancel_preserves_session() {
     let mut app = expert();
     let old_rule = app.selection.rule.unwrap();
-    app.update(Message::RuleSetMethod("PATCH".into()));
+    app.update(Message::RuleSetMethod("HEAD".into()));
     app.update(Message::OpenWorkspace("another".into()));
 
     assert!(matches!(
@@ -104,7 +104,7 @@ fn workspace_replacement_requires_confirmation_and_cancel_preserves_session() {
             .unwrap()
             .payload
             .method,
-        "PATCH"
+        "HEAD"
     );
 
     app.update(Message::ConfirmCancel);
@@ -197,7 +197,7 @@ fn wizard_creation_is_confirmed_atomically_and_resets_fallback_state() {
         .unwrap_or_else(|| app.snapshot.as_ref().unwrap().rule_sets[0].rules[0].id);
     app.update(Message::SelectRule(rule));
     app.update(Message::RuleSetUrlPath("/canonical-dirty".into()));
-    app.update(Message::RuleSetMethod("PATCH".into()));
+    app.update(Message::RuleSetMethod("HEAD".into()));
     app.update(Message::SettingsSetHost("invalid-ip".into()));
     app.update(Message::GoWizard);
     app.update(Message::WizardSetName("wizard-new".into()));
@@ -241,7 +241,7 @@ fn failed_session_admission_preserves_the_complete_old_session() {
     app.update(Message::RuleSetUrlPath(
         "/dirty-before-failed-admission".into(),
     ));
-    app.update(Message::RuleSetMethod("PATCH".into()));
+    app.update(Message::RuleSetMethod("HEAD".into()));
     app.update(Message::RuleWeightChanged("23".into()));
     let (fallback_path, fallback_baseline) =
         dirty_first_fallback(&mut app, "{\"failed-admission\":true}");
@@ -261,7 +261,7 @@ fn failed_session_admission_preserves_the_complete_old_session() {
     assert_eq!(app.selection.file_route, selection_before.file_route);
     assert_eq!(session.undo_stack.len(), history);
     assert_eq!(session.prototype.rule_extras[&rule], prototype);
-    assert_eq!(session.rule_draft(rule).unwrap().payload.method, "PATCH");
+    assert_eq!(session.rule_draft(rule).unwrap().payload.method, "HEAD");
     assert_eq!(app.fallback_saved[&fallback_path], fallback_baseline);
     assert_eq!(
         app.fallback_drafts[&fallback_path].text(),
