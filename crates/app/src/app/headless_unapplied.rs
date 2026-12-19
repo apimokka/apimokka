@@ -1114,3 +1114,78 @@ fn the_wizards_walk_ends_in_cancel_then_create_with_every_section_open() {
         "nothing stands between the last section and the action bar"
     );
 }
+
+// ── Task 064 (D-61): the folder is where the workspace is ────────────────
+
+/// Create a workspace through the wizard with `folder` typed and `starter`
+/// chosen; return the app on the Workspace view.
+fn created_with_folder(starter: super::WizardStarter, folder: &str) -> App {
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::GoWizard);
+    a.update(Message::WizardSetName("fresh".into()));
+    a.update(Message::WizardSetStarter(starter));
+    a.update(Message::WizardSetFolder(folder.into()));
+    a.update(Message::WizardCreate);
+    assert_eq!(a.snapshot.as_ref().expect("created").meta.name, "fresh");
+    a
+}
+
+#[test]
+fn the_path_shown_is_the_folder_typed_for_every_starter() {
+    use super::WizardStarter::{Empty, Minimal, ShopApi};
+    for starter in [Empty, Minimal, ShopApi] {
+        let mut a = created_with_folder(starter, "/srv/mocks");
+        let session = a.snapshot.as_ref().unwrap();
+        assert_eq!(session.meta.path, "/srv/mocks/apimock.toml", "{starter:?}");
+        assert_eq!(session.identity.path, "/srv/mocks/apimock.toml");
+        // And the screen that shows it says the same.
+        a.update(Message::ToggleWorkspaceMenu);
+        let mut live = Live::new(a, TYPING_WINDOW);
+        assert!(live.shows("/srv/mocks/apimock.toml"), "{starter:?}");
+        assert!(!live.shows("~/fresh/apimock.toml"), "{starter:?}");
+    }
+}
+
+#[test]
+fn an_empty_or_blank_folder_keeps_the_default_path_for_every_starter() {
+    use super::WizardStarter::{Empty, Minimal, ShopApi};
+    for starter in [Empty, Minimal, ShopApi] {
+        for folder in ["", "   "] {
+            let a = created_with_folder(starter, folder);
+            assert_eq!(
+                a.snapshot.as_ref().unwrap().meta.path,
+                "~/fresh/apimock.toml",
+                "{starter:?} / {folder:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_folder_is_joined_as_text_with_one_separator_and_nothing_else() {
+    for (typed, shown) in [
+        ("/srv/mocks/", "/srv/mocks/apimock.toml"),
+        ("  /srv/mocks  ", "/srv/mocks/apimock.toml"),
+        ("~/work/../x", "~/work/../x/apimock.toml"),
+        (r"C:\mocks\", r"C:\mocks\apimock.toml"),
+        ("relative dir", "relative dir/apimock.toml"),
+        ("/", "/apimock.toml"),
+    ] {
+        let a = created_with_folder(super::WizardStarter::Minimal, typed);
+        assert_eq!(a.snapshot.as_ref().unwrap().meta.path, shown, "{typed:?}");
+    }
+}
+
+#[test]
+fn the_dashboard_lists_recent_workspaces_not_the_one_just_created() {
+    // Recorded so the next reader does not look for the typed folder there:
+    // the Dashboard's rows are the fixed recent list, a different source from
+    // the created workspace's `meta.path`.
+    let a = created_with_folder(super::WizardStarter::Empty, "/srv/mocks");
+    let rows = crate::regions::dashboard_filtered_workspaces(&a);
+    assert!(rows.iter().all(|row| row.name != "fresh"));
+    assert!(rows.iter().all(|row| !row.path.contains("/srv/mocks")));
+}

@@ -3986,6 +3986,14 @@ impl App {
                 workspace
             }
         };
+        // D-61: the folder the user typed is where the workspace is, so it is
+        // the path every screen shows. One place, after the seed is built, so
+        // the three starters cannot disagree. Text only: nothing is opened,
+        // resolved, expanded or checked (we open no files).
+        let mut seed = seed;
+        if let Some(path) = wizard_config_path(&self.wizard.folder) {
+            seed.meta.path = path;
+        }
         if !self.install_workspace(seed) {
             return;
         }
@@ -4637,6 +4645,23 @@ fn rebind_command(command: &mut HistoryEntry, map: &std::collections::HashMap<No
 /// command palette and the mode picker. Clamps a selection index to a list
 /// that may have shrunk (typing narrows the palette's filter): never selects
 /// out of range, and an empty list always clears the selection.
+/// D-61: the config-file path a new workspace is created with, from the
+/// folder the wizard collected. `None` when the field is empty, so the
+/// starter's own default stands. Joined as text with exactly one separator;
+/// nothing is normalised, resolved, expanded (`~`) or canonicalised.
+fn wizard_config_path(folder: &str) -> Option<String> {
+    let folder = folder.trim();
+    if folder.is_empty() {
+        return None;
+    }
+    let separator = if folder.ends_with(['/', '\\']) {
+        ""
+    } else {
+        "/"
+    };
+    Some(format!("{folder}{separator}apimock.toml"))
+}
+
 fn clamp_selection(selected: Option<usize>, list_len: usize) -> Option<usize> {
     if list_len == 0 {
         return None;
