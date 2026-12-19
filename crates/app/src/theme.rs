@@ -216,6 +216,17 @@ pub fn muted(t: &Theme) -> Color {
     to_iced_color(tokens_for(t).palette.text_muted)
 }
 
+/// Text on a filled (primary) button — D-68, task 075. The foreground the
+/// theme pairs with the button's own fill (`primary.base`), the very colour the
+/// button's label is drawn in, so a second piece of text on the same button
+/// reads as the label does. **Never `muted` here**: `muted` is guaranteed
+/// against the container surfaces, and on a primary fill it measures 1.36:1.
+/// Task 036's banner principle, applied to a button: on a surface with one
+/// guaranteed colour, reuse it; never dim it or invent a second pairing.
+pub fn on_primary(t: &Theme) -> Color {
+    t.extended_palette().primary.base.text
+}
+
 /// MK-064 §4c: the standing line on a field that does not hold what is
 /// stored. The theme's own `text_primary` token — the foreground every preset
 /// guarantees on the surfaces a field sits on — at full strength, not the

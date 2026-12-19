@@ -767,3 +767,117 @@ fn text_input_style_starts_from_iced_default() {
         assert_eq!(focus_ours.width, 2.0, "{} focus width", p.name);
     }
 }
+
+// ── D-68 (task 075): text on a filled control ─────────────────────────────
+//
+// §7.1's `muted_surfaces` is five *container* styles, so it could not see the
+// one place muted text had been put on a saturated fill: the shortcut on the
+// Undo and Redo buttons, `theme::muted` on the primary fill, 1.36:1. A button
+// fill is not a container. This is the sibling fixture: each entry is a piece
+// of text drawn on a filled control, and the control's own style supplies the
+// fill, in every state it can be seen in.
+
+use iced::widget::button::{self, Status as ButtonStatus};
+
+/// The states a filled button is drawn in while it can carry its text.
+const BUTTON_STATES: [(&str, ButtonStatus); 3] = [
+    ("active", ButtonStatus::Active),
+    ("hovered", ButtonStatus::Hovered),
+    ("pressed", ButtonStatus::Pressed),
+];
+
+/// Every colour of text drawn on a filled control, with the control's style.
+/// Add a line here when text is put on a filled button or chip.
+fn filled_control_text(
+    t: &Theme,
+) -> Vec<(
+    &'static str,
+    Color,
+    &'static str,
+    ButtonStatus,
+    button::Style,
+)> {
+    let mut rows = Vec::new();
+    for (state, status) in BUTTON_STATES {
+        // The Undo button and the Redo button share the pairing: the shortcut
+        // beside the label, on the default (primary) button.
+        for name in ["undo button shortcut", "redo button shortcut"] {
+            rows.push((
+                name,
+                on_primary(t),
+                state,
+                status,
+                button::primary(t, status),
+            ));
+        }
+    }
+    rows
+}
+
+fn button_fill(style: &button::Style) -> Color {
+    match style.background {
+        Some(Background::Color(c)) => c,
+        other => panic!("expected a solid button fill, got {other:?}"),
+    }
+}
+
+#[test]
+fn text_on_a_filled_control_meets_aa_in_all_presets_and_states() {
+    let mut failures = Vec::new();
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let page = page_of(&t);
+        // An empty fixture would pass every assertion below, saying nothing.
+        let rows = filled_control_text(&t);
+        assert!(
+            rows.len() >= 6,
+            "the fixture lists the Undo and Redo shortcuts in three states"
+        );
+        for (name, text, state, _, style) in rows {
+            let r = ratio(text, over(button_fill(&style), page));
+            println!("{} {name} ({state}): {r:.2}:1", p.name);
+            if r < 4.5 {
+                failures.push(format!("{} {name} {state} {r:.2}:1", p.name));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "below AA 4.5:1: {failures:?}");
+}
+
+#[test]
+fn the_shortcut_is_the_colour_the_buttons_label_is_drawn_in() {
+    // Task 036's rule: one guaranteed colour, reused, never dimmed.
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        assert_eq!(
+            on_primary(&t),
+            button::primary(&t, ButtonStatus::Active).text_color,
+            "{}: the shortcut and the label share a colour",
+            p.name
+        );
+    }
+}
+
+#[test]
+fn the_fixture_would_have_seen_the_old_pairing() {
+    // The defect, pinned as a number so the fixture is known to be able to
+    // fail: muted text on the primary fill is nowhere near AA in any preset.
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let page = page_of(&t);
+        let fill = over(
+            button_fill(&button::primary(&t, ButtonStatus::Active)),
+            page,
+        );
+        let r = ratio(muted(&t), fill);
+        println!(
+            "{} muted on the primary fill: {r:.2}:1 (the D-68 defect)",
+            p.name
+        );
+        assert!(
+            r < 4.5,
+            "{}: {r:.2}:1 — if muted now passes, this fixture's premise is gone",
+            p.name
+        );
+    }
+}

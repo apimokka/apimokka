@@ -34,7 +34,8 @@
 #     [--walk-conditions (Expert, needs --rule 2: Tab the region cursor to the\n#        header value and a body value so the application's own scroll-snap\n#        brings them into view at any window height; 07/08 frames)] \
 #     [--redo-banner (task 073: after the editor frame, move the rule down and
 #        undo it, which leaves a redo pending and nothing to undo, and keep
-#        the redo banner as <name>-09-redo-banner.png. The edit stays in the
+#        the redo banner as <name>-09-redo-banner.png (and the Undo banner the
+#        edit raised, one step earlier, as <name>-10-undo-banner.png). The edit stays in the
 #        frames that follow, so this is a run of its own, never the default
 #        set whose six frames are compared byte for byte.)] \
 #     --out-dir <dir>
@@ -252,6 +253,10 @@ fi
 if [[ "$redo_banner" == yes ]]; then
     ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 4 "to-move-down"
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "move-down"
+    # The edit has just pushed an undo entry: this is the Undo banner, which
+    # had never been captured (task 075).
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-10-undo-banner.png")
+    extra_frames+=("$out_dir/${name}-10-undo-banner.png")
     undo_it() { ux_wtype_ctrl_key "$nested_display" z; ux_pause 0.3; }
     undo_it
     ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/undone.png" prev_hash yes undo_it

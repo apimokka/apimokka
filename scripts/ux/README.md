@@ -197,7 +197,8 @@ bash scripts/ux/run-mandatory-combinations.sh \
 
 # the redo banner (task 073): add --redo-banner to a run of its own. It moves
 # the first rule down and undoes it, leaving a redo and nothing to undo, and
-# keeps <name>-09-redo-banner.png. Never the default set: the edit stays in the
+# keeps <name>-09-redo-banner.png and, from the step before,
+# <name>-10-undo-banner.png. Never the default set: the edit stays in the
 # frames that follow.
 
 # one configuration, re-run after a fix:

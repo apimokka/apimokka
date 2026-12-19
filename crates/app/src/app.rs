@@ -4912,6 +4912,10 @@ mod tests_mk023_slice9;
 mod tests_headless;
 
 #[cfg(test)]
+#[path = "app/filled_control_text_tests.rs"]
+mod filled_control_text_tests;
+
+#[cfg(test)]
 #[path = "app/banner_labels.rs"]
 mod tests_banner_labels;
 

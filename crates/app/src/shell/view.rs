@@ -333,7 +333,7 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
                         // existing gap rather than restructuring with spacing.
                         text(format!(" {}", accelerator::display(Accelerator::Undo)))
                             .size(size::LABEL)
-                            .color(theme::muted(&app.theme())),
+                            .color(theme::on_primary(&app.theme())),
                     ]
                     .spacing(2),
                 )
@@ -383,7 +383,7 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
                         // palette reads, never a literal.
                         text(format!(" {}", accelerator::display(Accelerator::Redo)))
                             .size(size::LABEL)
-                            .color(theme::muted(&app.theme())),
+                            .color(theme::on_primary(&app.theme())),
                     ]
                     .spacing(2),
                 )
