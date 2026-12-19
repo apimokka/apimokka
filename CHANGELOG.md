@@ -2,6 +2,13 @@
 
 ### Changed
 
+- The engine crates are **apimock-rs 6** (`apimock-routing 6`, and
+  `apimock-config 6` as a test-only dev-dependency). Entries further down this
+  section describe work done against 5.10.0, which is what it was verified
+  against at the time; 6.0.0 documents the editing surface MK-053 had to infer,
+  and adoption changed no MK-053 decision (RFC MK-060). No production
+  filesystem, process, or trace-transport integration was added.
+
 - Source structure now follows module boundaries rather than accumulated size.
   The central reducer, the routes screen, the mock fixtures, and the workspace
   session test suite were split at their real boundaries; three inline test
@@ -757,10 +764,18 @@ Navigation and button-style refinements per design review.
 
 ## [0.9.1] — 2026-05-23
 
-Complete restart. The v0.1–v0.5 implementation is archived in
-`rfcs/archive/` (MK-001..MK-020, all marked Superseded). The new
-implementation follows the MK-021..MK-037 RFC series, which was derived
-from the v1.0.0 UI/UX and GUI workflow design document.
+Complete restart. The superseded **design series** — MK-001..MK-020 — is
+archived in `rfcs/archive/`, all marked Superseded, and the new
+implementation follows MK-021..MK-037, derived from the UI/UX and GUI
+workflow design document.
+
+> **Corrected 2026-12-19.** This paragraph said *"the v0.1–v0.5
+> implementation"* and the section below said *"what is new in v0.6.0"*.
+> Those were design-iteration numbers, and they collide exactly with the
+> project's real released versions — `0.1.0` through `0.8.3` are tagged in
+> this repository and were a different application (see **Before 0.9** at the
+> foot of this file). Nothing about the releases changed; only the wording,
+> which read as a second, contradictory history.
 
 ### What was replaced
 
@@ -774,7 +789,7 @@ All screen code was discarded and rewritten from scratch:
 - `app.rs` — MK-035 state machines (server, save, trace) cleanly separated
 - All 12 screens rewritten
 
-### What is new in v0.6.0
+### What is new in this restart
 
 **Design system (MK-022)**
 - 6-step spacing scale: `space.S1`(4) → `space.S6`(24)
@@ -834,3 +849,22 @@ All screen code was discarded and rewritten from scratch:
 - Overlay priority: confirm > workspace-menu > palette > test-rule > path-assistant > drawer
 
 ---
+
+## Before 0.9 — a different application
+
+Releases **0.1.0 through 0.8.3** (2025-03-14 to 2025-05-13, all 28 tagged in this
+repository) were a desktop GUI built on **fltk-rs**, against **apimock-rs v4**
+at the latest. **0.9 onwards is a new implementation**: iced 0.14 and snora,
+against **apimock-rs 6**, whose API is refined and which adds support for AI
+agents. The git history is one line — `0.8.3` is an ancestor of the current
+commit — and the old releases keep their tags; none of them was withdrawn.
+
+Two things a reader should know rather than infer:
+
+- **This file begins at 0.9.1.** The fltk application's releases are not
+  described here. That is deliberate: they document a different program, and
+  restating them would add a second story, not continuity.
+- **The 0.9.x and 0.10.0 entries predate this repository line.** They were
+  written while that work was developed, and arrived here in one commit
+  (`18912e0`, 2026-07-15), which is why their dates are earlier than any commit
+  that contains their code. The dates are the work's, not this line's.
