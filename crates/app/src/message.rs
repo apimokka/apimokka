@@ -239,6 +239,7 @@ pub enum Message {
 
     // ── Settings ──────────────────────────────────────────────────────────
     SettingsSetHost(String),
+    SettingsSetLogFile(String),
     SettingsSetPort(String),
     SettingsSetTls(bool),
     SettingsSetLogLevel(String),

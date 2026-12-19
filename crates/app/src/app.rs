@@ -13,7 +13,7 @@
 
 use apimokka_i18n::{Key, Locale};
 use apimokka_model::workspace_port::{
-    FieldErrorKind, map_response, map_rule_match, parse_rule_set_path,
+    FieldErrorKind, map_response, map_root_setting, map_rule_match, parse_rule_set_path,
 };
 use apimokka_model::{
     CollectionEdit, ConditionEdit, EditIntent, EditOutcome, EditTransaction, FieldError, NodeId,
@@ -161,6 +161,11 @@ pub struct WizardState {
     pub starter: WizardStarter,
     pub queue_size: String,
     pub section_open: [bool; 3],
+    /// D-47: why the port was refused, as the key of the sentence the save
+    /// report speaks for that field. Set by a refused Create, cleared by the
+    /// next keystroke in the port field. A `Key`, not text, so the line
+    /// follows the locale.
+    pub port_problem: Option<Key>,
 }
 
 impl Default for WizardState {
@@ -174,6 +179,7 @@ impl Default for WizardState {
             starter: WizardStarter::Minimal,
             queue_size: "1024".into(),
             section_open: [false; 3],
+            port_problem: None,
         }
     }
 }
@@ -1106,6 +1112,7 @@ impl App {
             }
             Message::WizardSetPort(v) => {
                 self.wizard.port = v;
+                self.wizard.port_problem = None;
             }
             Message::WizardSetTls(v) => {
                 self.wizard.tls = v;
@@ -1119,6 +1126,12 @@ impl App {
                 }
             }
             Message::WizardCreate => {
+                // D-47: a refusal comes before the discard prompt — a user
+                // must not be asked to discard work for a workspace that
+                // will not be made.
+                if self.wizard_port_or_refuse().is_none() {
+                    return;
+                }
                 if self.requires_workspace_confirmation() {
                     self.update(Message::ConfirmRequest(ConfirmAction::CreateWorkspace));
                 } else {
@@ -1775,6 +1788,12 @@ impl App {
                     WorkspaceRootKey::ListenerIpAddress,
                     WorkspaceEditValue::String(v),
                 );
+            }
+            Message::SettingsSetLogFile(v) => {
+                if let Some(session) = self.snapshot.as_mut() {
+                    session.root_drafts.log_file = v.clone();
+                }
+                self.update_root_setting(WorkspaceRootKey::LogFile, WorkspaceEditValue::String(v));
             }
             Message::SettingsSetPort(v) => {
                 if let Some(session) = self.snapshot.as_mut() {
@@ -2903,6 +2922,9 @@ impl App {
             WorkspaceRootKey::ListenerPort => {
                 session.root_drafts.listener_port = session.root_settings.listener_port.to_string();
             }
+            WorkspaceRootKey::LogFile => {
+                session.root_drafts.log_file = session.root_settings.log_file.clone();
+            }
             _ => {}
         }
     }
@@ -3900,6 +3922,43 @@ impl App {
         self.recompute_dirty();
     }
 
+    /// The wizard's port text as a port, by the one definition of a valid
+    /// listener port: the mapping the Settings field and the save already use.
+    fn wizard_port_checked(&self) -> Result<u16, FieldError> {
+        let value = self
+            .wizard
+            .port
+            .trim()
+            .parse::<i64>()
+            .map_err(|_| FieldError::new("root_value", FieldErrorKind::InvalidInteger))?;
+        map_root_setting(
+            WorkspaceRootKey::ListenerPort,
+            WorkspaceEditValue::Integer(value),
+        )?;
+        u16::try_from(value)
+            .map_err(|_| FieldError::new("root_value", FieldErrorKind::ValueOutOfRange))
+    }
+
+    /// D-47: the port that will create the workspace, or `None`. When it
+    /// cannot, the Server section opens and the port's own sentence stands
+    /// under the field; nothing is created and nothing is substituted.
+    fn wizard_port_or_refuse(&mut self) -> Option<u16> {
+        match self.wizard_port_checked() {
+            Ok(port) => {
+                self.wizard.port_problem = None;
+                Some(port)
+            }
+            Err(error) => {
+                self.wizard.port_problem = Some(rejection_text::reason_key(
+                    rejection_text::ReasonSubject::Root(WorkspaceRootKey::ListenerPort),
+                    &error.kind,
+                ));
+                self.wizard.section_open[0] = true;
+                None
+            }
+        }
+    }
+
     fn create_workspace_from_wizard(&mut self) {
         let name = if self.wizard.name.trim().is_empty() {
             "my-mock".to_string()
@@ -3911,7 +3970,13 @@ impl App {
         } else {
             self.wizard.host.trim().to_string()
         };
-        let port = self.wizard.port.trim().parse::<u16>().unwrap_or(8080);
+        // D-47: there is no fallback port. The Create handler has already
+        // refused a bad one; this is the same check at the point of use, so a
+        // route that skips the handler (the confirm dialog) cannot create on
+        // a port the user did not type.
+        let Some(port) = self.wizard_port_or_refuse() else {
+            return;
+        };
         let tls = self.wizard.tls;
         let seed = match self.wizard.starter {
             WizardStarter::Empty => mock::blank_workspace(&name, &host, port, tls),

@@ -117,57 +117,69 @@ pub fn view(app: &App) -> Element<'_, Message> {
         t(Key::WizardSectionServer),
         t(Key::WizardSectionServerHint),
         0,
-        column![
-            row![
-                widgets::field(
-                    t(Key::WizardFieldHost),
-                    cursor_wrap(
-                        app,
-                        WizardField::Host,
-                        click_focus(
+        iced::widget::Column::new()
+            .push(
+                row![
+                    widgets::field(
+                        t(Key::WizardFieldHost),
+                        cursor_wrap(
+                            app,
                             WizardField::Host,
-                            text_input("127.0.0.1", &w.host)
-                                .id(wizard_field_id(WizardField::Host).unwrap())
-                                .on_input(Message::WizardSetHost)
-                                .style(theme::text_input_style)
-                                .size(size::BODY)
-                                .padding(Padding::from([space::S2, space::S3]))
-                                .width(Length::Fill),
+                            click_focus(
+                                WizardField::Host,
+                                text_input("127.0.0.1", &w.host)
+                                    .id(wizard_field_id(WizardField::Host).unwrap())
+                                    .on_input(Message::WizardSetHost)
+                                    .style(theme::text_input_style)
+                                    .size(size::BODY)
+                                    .padding(Padding::from([space::S2, space::S3]))
+                                    .width(Length::Fill),
+                            )
                         )
-                    )
-                ),
-                widgets::field(
-                    t(Key::WizardFieldPort),
-                    cursor_wrap(
-                        app,
-                        WizardField::Port,
-                        click_focus(
+                    ),
+                    widgets::field(
+                        t(Key::WizardFieldPort),
+                        cursor_wrap(
+                            app,
                             WizardField::Port,
-                            text_input("8080", &w.port)
-                                .id(wizard_field_id(WizardField::Port).unwrap())
-                                .on_input(Message::WizardSetPort)
-                                .style(theme::text_input_style)
-                                .size(size::BODY)
-                                .padding(Padding::from([space::S2, space::S3]))
-                                .width(Length::Fixed(100.0)),
+                            click_focus(
+                                WizardField::Port,
+                                text_input("8080", &w.port)
+                                    .id(wizard_field_id(WizardField::Port).unwrap())
+                                    .on_input(Message::WizardSetPort)
+                                    .style(theme::text_input_style)
+                                    .size(size::BODY)
+                                    .padding(Padding::from([space::S2, space::S3]))
+                                    .width(Length::Fixed(100.0)),
+                            )
                         )
-                    )
-                ),
-            ]
-            .spacing(space::S3)
-            .align_y(Alignment::End),
-            cursor_wrap(
+                    ),
+                ]
+                .spacing(space::S3)
+                .align_y(Alignment::End),
+            )
+            // D-47: why the port was refused — the sentence the save report
+            // speaks for this field. Not a child at all until a Create is
+            // refused, so no gap is added and the captured layout does not
+            // move.
+            .extend(app.wizard.port_problem.map(|key| -> Element<'_, Message> {
+                text(t(key))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small())
+                    .color(theme::unapplied_text(&app.theme()))
+                    .into()
+            }))
+            .push(cursor_wrap(
                 app,
                 WizardField::Tls,
                 checkbox(w.tls)
                     .label(t(Key::WizardFieldTls))
                     .on_toggle(Message::WizardSetTls)
                     .size(size::BODY)
-                    .into()
-            ),
-        ]
-        .spacing(space::S3)
-        .into(),
+                    .into(),
+            ))
+            .spacing(space::S3)
+            .into(),
     );
 
     // Starter section

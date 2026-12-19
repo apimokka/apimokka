@@ -66,7 +66,7 @@ const EXPECTED_CONTROL_COUNTS: &[(&str, usize)] = &[
     ("screens/routes/script_viewer.rs", 0),
     ("screens/routes/sidebar.rs", 8),
     ("screens/routes/trace_activity.rs", 2),
-    ("screens/settings.rs", 7),
+    ("screens/settings.rs", 8),
     ("screens/test_rule.rs", 7),
     ("screens/trace.rs", 8),
     ("screens/welcome.rs", 2),

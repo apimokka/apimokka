@@ -81,6 +81,7 @@ impl App {
                 WorkspaceEditValue::Enum(root.strategy.label().into())
             }
             WorkspaceRootKey::TlsEnabled => WorkspaceEditValue::Boolean(root.tls_enabled),
+            WorkspaceRootKey::LogFile => WorkspaceEditValue::String(root.log_file.clone()),
             WorkspaceRootKey::LogLevel => WorkspaceEditValue::Enum(root.log_level.clone()),
             _ => return None,
         };

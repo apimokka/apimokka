@@ -134,6 +134,9 @@ impl RuleEditorDraft {
 pub struct RootSettingDrafts {
     pub listener_ip: String,
     pub listener_port: String,
+    /// D-42: the log file as typed, kept apart from the stored value like the
+    /// listener's two, so a refused path stays on screen and is reported.
+    pub log_file: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -246,6 +249,7 @@ impl WorkspaceSession {
         let root_drafts = RootSettingDrafts {
             listener_ip: latest.workspace().root_settings.listener_ip.clone(),
             listener_port: latest.workspace().root_settings.listener_port.to_string(),
+            log_file: latest.workspace().root_settings.log_file.clone(),
         };
         Self {
             port,
@@ -567,6 +571,7 @@ impl WorkspaceSession {
                 .root_settings
                 .listener_port
                 .to_string(),
+            log_file: self.latest.workspace().root_settings.log_file.clone(),
         };
         self.undo_stack.clear();
         self.redo_stack.clear();

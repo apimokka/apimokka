@@ -845,3 +845,182 @@ fn the_longest_reason_banners_fit_the_smallest_window() {
     a.notice = Some(text.clone());
     measure("rule banner", a, &text, &[]);
 }
+
+// ── Task 061 (D-47): the wizard does not substitute a port ───────────────
+
+fn wizard_with_port(locale: apimokka_i18n::Locale, port: &str) -> App {
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.locale = locale;
+    a.update(Message::GoWizard);
+    a.update(Message::WizardSetPort(port.into()));
+    a
+}
+
+#[test]
+fn a_port_that_is_no_port_makes_no_workspace_and_says_the_ports_sentence() {
+    use apimokka_i18n::Locale;
+    use apimokka_model::{FieldError, WorkspaceRootKey, workspace_port::FieldErrorKind};
+    for locale in [Locale::En, Locale::Ja] {
+        for bad in ["80x", "70000", "0", "", "  ", "-1", "65536", "8080.5", "٨٠"] {
+            let mut a = wizard_with_port(locale, bad);
+            a.update(Message::WizardCreate);
+            assert!(a.snapshot.is_none(), "{bad:?} created a workspace");
+            assert_eq!(a.view, AppView::Wizard, "{bad:?} left the wizard");
+            assert!(a.notice.is_none(), "{bad:?} said it succeeded");
+            assert!(a.last_problem.is_none() && a.confirm_dialog.is_none());
+            assert!(
+                a.wizard.section_open[0],
+                "{bad:?}: the Server section stays shut over its own error"
+            );
+            // The sentence is the one the save report speaks for this field.
+            let want = a.rejection_sentence(
+                crate::app::rejection_text::ReasonSubject::Root(WorkspaceRootKey::ListenerPort),
+                &FieldError::new("root_value", FieldErrorKind::InvalidInteger),
+            );
+            assert_eq!(
+                a.wizard.port_problem.map(|key| a.t(key).to_owned()),
+                Some(want),
+                "{bad:?} in {locale:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_valid_port_creates_the_workspace_on_that_port() {
+    for good in ["1", "8080", " 9090 ", "65535"] {
+        let mut a = wizard_with_port(apimokka_i18n::Locale::En, good);
+        a.update(Message::WizardCreate);
+        let session = a.snapshot.as_ref().expect(good);
+        assert_eq!(
+            session.root_settings.listener_port,
+            good.trim().parse::<u16>().unwrap()
+        );
+        assert!(a.wizard.port_problem.is_none());
+    }
+}
+
+#[test]
+fn typing_in_the_port_takes_the_sentence_away() {
+    let mut a = wizard_with_port(apimokka_i18n::Locale::En, "80x");
+    a.update(Message::WizardCreate);
+    assert!(a.wizard.port_problem.is_some());
+    a.update(Message::WizardSetPort("80".into()));
+    assert!(a.wizard.port_problem.is_none());
+}
+
+#[test]
+fn a_refused_port_does_not_ask_to_discard_the_open_workspace() {
+    // Unsaved work is open: a good port would raise the discard prompt. A bad
+    // one must not — the user would be asked to lose work for nothing.
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::OpenWorkspace("test".into()));
+    a.update(Message::SettingsSetLogFile("logs/a.log".into()));
+    assert!(a.requires_workspace_confirmation(), "test setup sanity");
+    a.update(Message::GoWizard);
+    a.update(Message::WizardSetPort("70000".into()));
+    a.update(Message::WizardCreate);
+    assert!(a.confirm_dialog.is_none());
+    assert_eq!(
+        a.snapshot.as_ref().unwrap().root_settings.log_file,
+        "logs/a.log"
+    );
+    assert!(a.wizard.port_problem.is_some());
+}
+
+#[test]
+fn the_refusal_is_drawn_under_the_port_in_the_wizard() {
+    let mut a = wizard_with_port(apimokka_i18n::Locale::En, "70000");
+    a.update(Message::WizardCreate);
+    let sentence = a.t(Key::ReasonPortRange).to_owned();
+    let mut live = Live::new(a, TYPING_WINDOW);
+    assert!(live.shows(&sentence));
+    live.app.update(Message::WizardSetPort("80".into()));
+    assert!(!live.shows(&sentence));
+}
+
+#[test]
+fn no_fallback_port_stands_in_the_wizards_create_path() {
+    // The defect was `parse().unwrap_or(8080)`. 8080 stays the placeholder
+    // and the untouched field's default, never a value substituted for text
+    // the user typed.
+    let source = include_str!("../app.rs").replace("\r\n", "\n");
+    assert!(!source.contains("unwrap_or(8080)"));
+}
+
+// ── Task 061 (D-42): the log file takes a keystroke ──────────────────────
+
+#[test]
+fn the_log_file_takes_typing_and_the_save_lists_it() {
+    let mut live = settings_page();
+    live.focus_start_of("");
+    for c in "a.log".chars() {
+        live.type_char(c);
+    }
+    let session = live.app.snapshot.as_ref().unwrap();
+    assert_eq!(session.root_settings.log_file, "a.log");
+    assert_eq!(session.root_drafts.log_file, "a.log");
+    assert!(live.app.dirty_count > 0, "the edit is a pending change");
+}
+
+#[test]
+fn a_log_path_that_is_refused_stays_typed_and_is_named_by_the_save() {
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::OpenWorkspace("test".into()));
+    a.update(Message::SettingsSetLogFile("/abs/path.log".into()));
+    let session = a.snapshot.as_ref().unwrap();
+    assert_eq!(session.root_drafts.log_file, "/abs/path.log");
+    assert_eq!(session.root_settings.log_file, "");
+    let unapplied = session.unapplied_root();
+    assert!(
+        unapplied.iter().any(|u| matches!(
+            u.field,
+            UnappliedField::Root(apimokka_model::WorkspaceRootKey::LogFile)
+        ) && u.reason.is_some()),
+        "{unapplied:?}"
+    );
+    assert!(a.last_problem.is_some(), "the refusal is said at once");
+}
+
+#[test]
+fn undoing_a_log_path_puts_the_old_text_back_in_the_field() {
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::OpenWorkspace("test".into()));
+    a.update(Message::SettingsSetLogFile("logs/a.log".into()));
+    a.update(Message::Undo);
+    let session = a.snapshot.as_ref().unwrap();
+    assert_eq!(session.root_settings.log_file, "");
+    assert_eq!(session.root_drafts.log_file, "");
+}
+
+#[test]
+fn the_confirm_route_cannot_create_on_a_port_nobody_typed() {
+    // A good port raises the discard prompt; the text is then spoiled before
+    // the prompt is answered. Proceeding must refuse, not substitute.
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::OpenWorkspace("test".into()));
+    a.update(Message::SettingsSetLogFile("logs/a.log".into()));
+    a.update(Message::GoWizard);
+    a.update(Message::WizardSetName("new-one".into()));
+    a.update(Message::WizardCreate);
+    assert!(a.confirm_dialog.is_some(), "test setup sanity");
+    a.update(Message::WizardSetPort("80x".into()));
+    a.update(Message::ConfirmProceed);
+    assert_ne!(a.snapshot.as_ref().unwrap().meta.name, "new-one");
+    assert!(a.wizard.port_problem.is_some());
+}

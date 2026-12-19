@@ -143,12 +143,18 @@ impl WorkspaceSession {
         for key in [
             WorkspaceRootKey::ListenerIpAddress,
             WorkspaceRootKey::ListenerPort,
+            WorkspaceRootKey::LogFile,
         ] {
             let (typed, stored, stored_text): (Result<V, FieldError>, V, String) = match key {
                 WorkspaceRootKey::ListenerIpAddress => (
                     Ok(V::String(drafts.listener_ip.clone())),
                     V::String(self.root_settings.listener_ip.clone()),
                     self.root_settings.listener_ip.clone(),
+                ),
+                WorkspaceRootKey::LogFile => (
+                    Ok(V::String(drafts.log_file.clone())),
+                    V::String(self.root_settings.log_file.clone()),
+                    self.root_settings.log_file.clone(),
                 ),
                 _ => (
                     drafts

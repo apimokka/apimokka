@@ -338,6 +338,14 @@ fn push_logs_trace_sections<'a>(
 
     use crate::regions::SettingsField;
 
+    // D-42: the text as typed, like the host and port above it.
+    let log_file = app
+        .snapshot
+        .as_ref()
+        .map_or(s.log_file.as_str(), |session| {
+            session.root_drafts.log_file.as_str()
+        });
+
     page = page.push(section(
         app,
         Key::SettingsSectionLogs,
@@ -349,8 +357,9 @@ fn push_logs_trace_sections<'a>(
                 SettingsField::LogFile,
                 click_focus(
                     SettingsField::LogFile,
-                    text_input("", &s.log_file)
+                    text_input("", log_file)
                         .id(crate::regions::settings_field_id(SettingsField::LogFile).unwrap())
+                        .on_input(Message::SettingsSetLogFile)
                         .style(theme::text_input_style)
                         .size(size::BODY)
                         .padding(Padding::from([space::S2, space::S3]))

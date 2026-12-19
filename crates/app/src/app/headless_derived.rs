@@ -88,10 +88,7 @@ const RECORDED_IDS: &[&str] = &[
 ];
 
 /// Fields that take no typing at all.
-const UNTYPABLE: &[(&str, &str)] = &[
-    ("mk023-settings-log-file", "no `on_input` (D-42)"),
-    ("mk023-settings-queue-size", "no `on_input` (D-42)"),
-];
+const UNTYPABLE: &[(&str, &str)] = &[("mk023-settings-queue-size", "no `on_input` (D-42)")];
 
 // ── Surfaces ──────────────────────────────────────────────────────────────
 

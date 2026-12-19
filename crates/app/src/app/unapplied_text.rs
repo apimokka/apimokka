@@ -41,6 +41,9 @@ impl App {
                 apimokka_model::WorkspaceRootKey::ListenerIpAddress => {
                     self.t(Key::SettingsHost).to_owned()
                 }
+                apimokka_model::WorkspaceRootKey::LogFile => {
+                    self.t(Key::SettingsLogFile).to_owned()
+                }
                 _ => self.t(Key::SettingsPort).to_owned(),
             },
             UnappliedField::RuleMatch { field, .. } => self

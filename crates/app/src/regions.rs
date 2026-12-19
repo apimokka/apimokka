@@ -1782,9 +1782,10 @@ impl Region {
             // D-19 (task 032): same reasoning as `UrlPathOp` above — applies
             // to all four cyclers, not only the editor's three.
             (Region::Settings(SettingsField::Locale), _) => self.cycle_value(app, 1),
-            // Typing or disabled — not activation (task 031 §8: `LogFile`
-            // and `QueueSize` have no `on_input` wired at all; `Enter` must
-            // agree with the click that already does nothing).
+            // Typing or disabled — not activation. `LogFile` takes typing
+            // since task 061 (D-42); `QueueSize` still has no `on_input` (its
+            // path is held, see the task 061 review request). `Enter` must
+            // agree with the click either way.
             (
                 Region::Settings(
                     SettingsField::Host
