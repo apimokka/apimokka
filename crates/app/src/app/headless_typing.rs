@@ -1739,6 +1739,273 @@ fn the_recovery_button_names_its_action_in_both_locales_and_retry_does_not_open_
     }
 }
 
+// ── The trace switch tells the truth (task 076, D-62) ─────────────────────
+//
+// Off stops new events; it does not erase what was observed. Three cases:
+// on (as ever), off with events (they stay, under a strip), off with none
+// (an empty state that names the cause, never "trigger your app or curl").
+
+fn trace_screen(locale: Locale, recording: bool) -> Live {
+    let mut a = setup(
+        Surface::Trace,
+        Some(AudienceMode::Expert),
+        locale,
+        ThemeChoice::Light,
+    );
+    if !recording {
+        a.update(Message::SettingsSetTraceEnabled(false));
+    }
+    assert_eq!(a.trace_recording_off(), !recording, "setup sanity");
+    Live::new(a, TYPING_WINDOW)
+}
+
+fn every_event_is_listed(live: &mut Live) -> bool {
+    let paths: Vec<String> = live
+        .app
+        .trace
+        .iter()
+        .map(|event| event.request.url_path.clone())
+        .collect();
+    assert!(!paths.is_empty(), "the fixture is populated");
+    paths.iter().all(|path| live.shows(path))
+}
+
+#[test]
+fn recording_off_with_events_keeps_them_listed_under_a_strip() {
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, false);
+        assert!(
+            live.shows(locale.t(Key::TraceRecordingOffNote)),
+            "{locale:?}: the strip"
+        );
+        assert!(
+            every_event_is_listed(&mut live),
+            "{locale:?}: every event still listed"
+        );
+        assert!(
+            !live.shows(locale.t(Key::TraceRecordingOffEmpty))
+                && !live.shows(locale.t(Key::TraceEmptyMessage)),
+            "{locale:?}: not an empty state"
+        );
+    }
+}
+
+#[test]
+fn recording_on_shows_neither_strip_nor_the_off_wording() {
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, true);
+        assert!(
+            !live.shows(locale.t(Key::TraceRecordingOffNote)),
+            "{locale:?}"
+        );
+        assert!(every_event_is_listed(&mut live), "{locale:?}");
+
+        // On and empty: today's message, unchanged.
+        let mut live = trace_screen(locale, true);
+        live.app.update(Message::TraceClear);
+        assert!(live.app.trace.is_empty(), "setup sanity");
+        assert!(live.shows(locale.t(Key::TraceEmptyMessage)), "{locale:?}");
+        assert!(
+            !live.shows(locale.t(Key::TraceRecordingOffEmpty)),
+            "{locale:?}"
+        );
+    }
+}
+
+#[test]
+fn recording_off_with_no_events_names_the_cause_and_gives_no_advice_to_make_requests() {
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, false);
+        live.app.update(Message::TraceClear);
+        assert!(live.app.trace.is_empty(), "setup sanity");
+        assert!(
+            live.shows(locale.t(Key::TraceRecordingOffEmpty)),
+            "{locale:?}"
+        );
+        assert!(
+            !live.shows(locale.t(Key::TraceEmptyMessage)),
+            "{locale:?}: advice to make a request that will not be recorded"
+        );
+        assert!(
+            !live.shows(locale.t(Key::TraceRecordingOffNote)),
+            "{locale:?}: no second strip"
+        );
+    }
+}
+
+#[test]
+fn the_switch_hides_nothing_and_changes_no_event() {
+    let mut live = trace_screen(Locale::En, true);
+    let order = |a: &App| {
+        a.trace
+            .iter()
+            .map(|e| (e.event_id, e.request.url_path.clone()))
+            .collect::<Vec<_>>()
+    };
+    let before = order(&live.app);
+    let ticks = |a: &App| -> Vec<bool> {
+        a.snapshot
+            .as_ref()
+            .unwrap()
+            .rule_sets
+            .iter()
+            .flat_map(|set| set.rules.iter().map(|rule| rule.matched_by_latest_trace))
+            .collect()
+    };
+    let ticked = ticks(&live.app);
+    live.app.update(Message::SettingsSetTraceEnabled(false));
+    assert_eq!(
+        order(&live.app),
+        before,
+        "no event cleared, filtered or reordered"
+    );
+    assert_eq!(
+        ticks(&live.app),
+        ticked,
+        "the matched tick does not depend on the flag"
+    );
+    live.app
+        .update(Message::SwitchTab(crate::selection::WorkspaceTab::Trace));
+    assert_eq!(
+        live.app.tab,
+        crate::selection::WorkspaceTab::Trace,
+        "the tab is still there"
+    );
+    assert!(live.shows(Locale::En.t(Key::TraceTitle)));
+}
+
+/// The index of a rule that has recent matches, and of one that has none.
+fn rules_with_and_without_matches(a: &App) -> (NodeId, NodeId) {
+    let rules: Vec<_> = a
+        .snapshot
+        .as_ref()
+        .unwrap()
+        .rule_sets
+        .iter()
+        .flat_map(|set| set.rules.iter())
+        .collect();
+    let has = rules
+        .iter()
+        .find(|rule| {
+            !crate::screens::routes::trace_activity::recent_matching_events(a, rule).is_empty()
+        })
+        .expect("the fixture has a rule with recent matches")
+        .id;
+    let none = rules
+        .iter()
+        .find(|rule| {
+            crate::screens::routes::trace_activity::recent_matching_events(a, rule).is_empty()
+        })
+        .expect("and one without")
+        .id;
+    (has, none)
+}
+
+fn editor_footer(locale: Locale, recording: bool, with_matches: bool) -> Live {
+    let mut a = setup(
+        Surface::RoutesEmpty,
+        Some(AudienceMode::Expert),
+        locale,
+        ThemeChoice::Light,
+    );
+    let (has, none) = rules_with_and_without_matches(&a);
+    a.update(Message::SelectRule(if with_matches { has } else { none }));
+    if !recording {
+        a.update(Message::SettingsSetTraceEnabled(false));
+    }
+    Live::new(a, TYPING_WINDOW)
+}
+
+#[test]
+fn the_editor_footer_has_the_trace_screens_two_cases() {
+    use apimokka_i18n::Key;
+    for locale in [Locale::En, Locale::Ja] {
+        // No matches: on says what it always said; off names the switch.
+        let mut live = editor_footer(locale, true, false);
+        assert!(
+            live.shows(locale.t(Key::RoutesNoRecentMatches)),
+            "{locale:?}"
+        );
+        assert!(
+            !live.shows(locale.t(Key::RoutesTraceRecordingOffNoMatches)),
+            "{locale:?}"
+        );
+        let mut live = editor_footer(locale, false, false);
+        assert!(
+            live.shows(locale.t(Key::RoutesTraceRecordingOffNoMatches)),
+            "{locale:?}"
+        );
+        assert!(
+            !live.shows(locale.t(Key::RoutesNoRecentMatches)),
+            "{locale:?}"
+        );
+
+        // Matches: they stay listed; off adds the note, on adds nothing.
+        let mut live = editor_footer(locale, true, true);
+        assert!(
+            !live.shows(locale.t(Key::TraceRecordingOffNote)),
+            "{locale:?}"
+        );
+        let listed = |live: &mut Live| {
+            let rule = live.app.selected_rule().unwrap().clone();
+            let paths: Vec<String> =
+                crate::screens::routes::trace_activity::recent_matching_events(&live.app, &rule)
+                    .iter()
+                    .map(|event| event.request.url_path.clone())
+                    .collect();
+            paths.iter().all(|path| live.shows(path))
+        };
+        assert!(
+            listed(&mut live),
+            "{locale:?}: matches listed with recording on"
+        );
+        let mut live = editor_footer(locale, false, true);
+        assert!(
+            live.shows(locale.t(Key::TraceRecordingOffNote)),
+            "{locale:?}"
+        );
+        assert!(
+            listed(&mut live),
+            "{locale:?}: matches still listed with recording off"
+        );
+    }
+}
+
+#[test]
+fn the_off_wording_describes_the_switch_and_promises_no_event() {
+    // Task 076 item 6: the application receives no event whether the flag is
+    // on or off, so no copy may say that turning it on brings any.
+    for locale in [Locale::En, Locale::Ja] {
+        for key in [
+            Key::TraceRecordingOffNote,
+            Key::TraceRecordingOffEmpty,
+            Key::RoutesTraceRecordingOffNoMatches,
+        ] {
+            let words = locale.t(key);
+            let lower = words.to_lowercase();
+            for promise in [
+                "will appear",
+                "will show",
+                "start to",
+                "begin to",
+                "will be recorded",
+                "表示されます",
+                "記録されます",
+                "始まります",
+            ] {
+                assert!(
+                    !lower.contains(promise),
+                    "{locale:?} {key:?} promises an outcome: {words}"
+                );
+            }
+            assert!(
+                words.contains("Settings") || words.contains("設定"),
+                "{locale:?} {key:?} says where the switch is"
+            );
+        }
+    }
+}
+
 #[path = "headless_derived.rs"]
 mod derived;
 

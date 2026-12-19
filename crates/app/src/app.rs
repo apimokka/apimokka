@@ -4608,6 +4608,18 @@ impl App {
         self.selected_rule().map(|rule| &rule.payload)
     }
 
+    /// Task 076 (D-62): the Settings switch for trace recording is off.
+    ///
+    /// Off stops **new** events; it never erases or hides what was observed.
+    /// With no workspace open there is no switch to read, which is the default
+    /// path (recording on), so the answer is `false`.
+    pub(crate) fn trace_recording_off(&self) -> bool {
+        self.snapshot
+            .as_ref()
+            .and_then(|session| session.prototype.trace.as_ref())
+            .is_some_and(|trace| !trace.enabled)
+    }
+
     pub(crate) fn undo_stack(&self) -> &[HistoryEntry] {
         self.snapshot
             .as_ref()

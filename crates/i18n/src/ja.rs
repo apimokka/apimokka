@@ -110,6 +110,9 @@ pub fn t(key: Key) -> &'static str {
         Key::RoutesRecentTraceActivity => "最近のトレースアクティビティ",
         Key::RoutesViewAllInTrace => "トレースですべて表示 →",
         Key::RoutesNoRecentMatches => "このルールに最近のマッチはありません。",
+        Key::RoutesTraceRecordingOffNoMatches => {
+            "このルールに最近のマッチはありません。トレースの記録はオフです。切り替えは「設定」の「トレース」にあります。"
+        }
         Key::RoutesJumpToTraceEvent => "ジャンプ →",
         Key::UrlPathCardTitle => "URL パス",
         Key::UrlPathField => "/api/orders",
@@ -164,6 +167,12 @@ pub fn t(key: Key) -> &'static str {
         Key::TraceClear => "クリア",
         Key::TraceEmptyMessage => {
             "まだリクエストがありません。アプリを操作するか、サーバーにcurlしてください。"
+        }
+        Key::TraceRecordingOffNote => {
+            "トレースの記録はオフです。以下は以前に観測されたイベントです。切り替えは「設定」の「トレース」にあります。"
+        }
+        Key::TraceRecordingOffEmpty => {
+            "トレースの記録はオフで、観測されたイベントもありません。切り替えは「設定」の「トレース」にあります。"
         }
         Key::TraceDroppedEvents => "件のイベントが削除されました（キュー満杯）",
         Key::TraceMatchedLabel => "マッチ",

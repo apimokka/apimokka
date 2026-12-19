@@ -201,6 +201,11 @@ bash scripts/ux/run-mandatory-combinations.sh \
 # <name>-10-undo-banner.png. Never the default set: the edit stays in the
 # frames that follow.
 
+# the Trace screen with recording off (task 076): --mode expert --trace-off, a
+# run of its own. From Settings it Shift+Tabs to the Trace checkbox, Enters,
+# goes to Trace through the palette, and keeps <name>-11-trace-off.png (with
+# the checkbox frames beside it, so the switch is seen to be what changed).
+
 # one configuration, re-run after a fix:
 bash scripts/ux/run-configuration.sh \
   --name combo1 --width 880 --height 700 --mode guided --locale ja \

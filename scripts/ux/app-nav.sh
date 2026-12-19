@@ -161,6 +161,7 @@ _ux_palette_search() {
                 save_diff) echo "保存差分" ;;
                 toggle_theme) echo "テーマ" ;;
                 test_rule) echo "ルールをテスト" ;;
+                trace) echo "トレースへ移動" ;;
                 *) ux_die "_ux_palette_search: no ja text known for '$cmd'" ;;
             esac ;;
         en)
@@ -170,6 +171,7 @@ _ux_palette_search() {
                 save_diff) echo "save diff" ;;
                 toggle_theme) echo "toggle theme" ;;
                 test_rule) echo "test current rule" ;;
+                trace) echo "go to trace" ;;
                 *) ux_die "_ux_palette_search: no en text known for '$cmd'" ;;
             esac ;;
         *) ux_die "_ux_palette_search: unknown locale '$locale'" ;;
@@ -221,6 +223,13 @@ ux_app_set_locale() {
 ux_app_open_settings() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 locale=${6:-en}
     local search; search=$(_ux_palette_search settings "$locale")
+    ux_app_palette_run "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" "$search" yes
+}
+
+# ux_app_open_trace <display> <sock> <winid> <out-dir> <prev-hash-var> [locale=en]
+ux_app_open_trace() {
+    local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 locale=${6:-en}
+    local search; search=$(_ux_palette_search trace "$locale")
     ux_app_palette_run "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" "$search" yes
 }
 

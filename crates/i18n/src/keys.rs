@@ -123,7 +123,9 @@ pub enum Key {
     RoutesRecentTraceActivity, // "Recent trace activity"
     RoutesViewAllInTrace,      // "View all in Trace →"
     RoutesNoRecentMatches,     // "No recent matches for this rule."
-    RoutesJumpToTraceEvent,    // "Jump →"
+    // Task 076 (D-62): the Trace switch is off. Each describes the switch, not an outcome.
+    RoutesTraceRecordingOffNoMatches,
+    RoutesJumpToTraceEvent, // "Jump →"
 
     // URL path card
     UrlPathCardTitle,
@@ -190,7 +192,9 @@ pub enum Key {
     TraceResume,
     TraceClear,
     TraceEmptyMessage,
-    TraceDroppedEvents, // "N events dropped (queue full)"
+    TraceRecordingOffNote,  // strip over events that were observed earlier
+    TraceRecordingOffEmpty, // recording off and nothing observed
+    TraceDroppedEvents,     // "N events dropped (queue full)"
     TraceMatchedLabel,
     TraceFallbackLabel,
     TraceMissLabel,

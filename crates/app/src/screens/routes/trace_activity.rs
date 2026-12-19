@@ -50,12 +50,18 @@ pub(super) fn trace_activity_section<'a>(
     ]
     .align_y(Alignment::Center);
 
+    let recording_off = app.trace_recording_off();
     let body: Element<Message> = if recent.is_empty() {
-        text(app.t(Key::RoutesNoRecentMatches))
-            .size(size::BODY_SMALL)
-            .line_height(theme::line_height::body_small())
-            .color(theme::muted(&app.theme()))
-            .into()
+        // Task 076 (D-62): the same two cases as the Trace screen.
+        text(app.t(if recording_off {
+            Key::RoutesTraceRecordingOffNoMatches
+        } else {
+            Key::RoutesNoRecentMatches
+        }))
+        .size(size::BODY_SMALL)
+        .line_height(theme::line_height::body_small())
+        .color(theme::muted(&app.theme()))
+        .into()
     } else {
         let rows: Vec<Element<Message>> = recent
             .iter()
@@ -94,7 +100,19 @@ pub(super) fn trace_activity_section<'a>(
                 .into()
             })
             .collect();
-        column(rows).spacing(space::S1).into()
+        let mut list = column![].spacing(space::S1);
+        if recording_off {
+            list = list.push(
+                text(app.t(Key::TraceRecordingOffNote))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small())
+                    .color(theme::muted(&app.theme())),
+            );
+        }
+        for row in rows {
+            list = list.push(row);
+        }
+        list.into()
     };
 
     container(column![header, body].spacing(space::S2))

@@ -38,6 +38,11 @@
 #        edit raised, one step earlier, as <name>-10-undo-banner.png). The edit stays in the
 #        frames that follow, so this is a run of its own, never the default
 #        set whose six frames are compared byte for byte.)] \
+#     [--trace-off (task 076, needs --mode expert, where Settings shows the Trace
+#        checkbox without a disclosure: on the Settings frame, Shift+Tab twice
+#        reaches the last field, Enter switches trace recording off, and the
+#        Trace screen is kept as <name>-11-trace-off.png. A run of its own,
+#        never the default set: the switch stays off in the frames after.)] \
 #     --out-dir <dir>
 #
 # Captures, under --out-dir:
@@ -84,6 +89,7 @@ renderer=wgpu
 rule=0
 walk_conditions=no
 redo_banner=no
+trace_off=no
 out_dir=
 
 while (( $# > 0 )); do
@@ -100,6 +106,7 @@ while (( $# > 0 )); do
         --rule) rule=$2; shift 2 ;;
         --walk-conditions) walk_conditions=yes; shift ;;
         --redo-banner) redo_banner=yes; shift ;;
+        --trace-off) trace_off=yes; shift ;;
         --out-dir) out_dir=$2; shift 2 ;;
         *) ux_die "unknown argument: $1" ;;
     esac
@@ -291,6 +298,25 @@ ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" p
 ux_app_open_settings "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
 maybe_show_cursor
 prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-02-settings.png")
+
+# Task 076: switch trace recording off from Settings, then look at the Trace
+# screen. From the Settings frame the region cursor is on its first stop or
+# on none; Shift+Tab from either reaches the last, which in Expert is the
+# Trace checkbox. Each key is a verified one (the frame must change).
+if [[ "$trace_off" == yes ]]; then
+    [[ "$mode" == expert ]] || ux_die "--trace-off needs --mode expert (Guided hides the Trace checkbox behind a disclosure)"
+    shift_back() { ux_wtype_shift_key "$nested_display" Tab; ux_pause 0.3; }
+    shift_back
+    ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/shift-tab-1.png" prev_hash yes shift_back
+    shift_back
+    ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/shift-tab-2.png" prev_hash yes shift_back
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-12-trace-checkbox-focused.png")
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "trace-switched-off"
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-13-trace-checkbox-off.png")
+    ux_app_open_trace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-11-trace-off.png")
+    extra_frames+=("$out_dir/${name}-12-trace-checkbox-focused.png" "$out_dir/${name}-13-trace-checkbox-off.png" "$out_dir/${name}-11-trace-off.png")
+fi
 
 ux_app_open_routes "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
 ux_app_open_save_diff_drawer "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"

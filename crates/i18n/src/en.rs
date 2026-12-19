@@ -117,6 +117,9 @@ pub fn t(key: Key) -> &'static str {
         Key::RoutesRecentTraceActivity => "Recent trace activity",
         Key::RoutesViewAllInTrace => "View all in Trace →",
         Key::RoutesNoRecentMatches => "No recent matches for this rule.",
+        Key::RoutesTraceRecordingOffNoMatches => {
+            "No recent matches for this rule. Trace recording is off; the switch is in Settings, under Trace."
+        }
         Key::RoutesJumpToTraceEvent => "Jump →",
 
         Key::UrlPathCardTitle => "URL path",
@@ -175,6 +178,12 @@ pub fn t(key: Key) -> &'static str {
         Key::TraceResume => "Resume",
         Key::TraceClear => "Clear",
         Key::TraceEmptyMessage => "No requests observed yet. Trigger your app or curl the server.",
+        Key::TraceRecordingOffNote => {
+            "Trace recording is off. These events were observed earlier. The switch is in Settings, under Trace."
+        }
+        Key::TraceRecordingOffEmpty => {
+            "Trace recording is off, and no events were observed. The switch is in Settings, under Trace."
+        }
         Key::TraceDroppedEvents => "events dropped (queue full)",
         Key::TraceMatchedLabel => "Matched",
         Key::TraceFallbackLabel => "Fallback",

@@ -97,8 +97,15 @@ fn event_stream<'a>(app: &'a App, events: &[&'a MatchTraceEvent]) -> Element<'a,
     )
     .padding(Padding::from([space::S3, space::S4]));
 
+    let recording_off = app.trace_recording_off();
     let rows: Vec<Element<Message>> = if events.is_empty() {
-        vec![widgets::empty_state(app.t(Key::TraceEmptyMessage))]
+        // Task 076 (D-62): with recording off, "trigger your app or curl the
+        // server" would be advice to make a request that is not recorded.
+        vec![widgets::empty_state(app.t(if recording_off {
+            Key::TraceRecordingOffEmpty
+        } else {
+            Key::TraceEmptyMessage
+        }))]
     } else {
         events
             .iter()
@@ -156,21 +163,39 @@ fn event_stream<'a>(app: &'a App, events: &[&'a MatchTraceEvent]) -> Element<'a,
             .collect()
     };
 
-    column![
+    let mut stream = column![
         container(text(app.t(Key::TraceTitle)).size(size::TITLE),)
             .padding(Padding::from([space::S4, space::S4])),
         filter_bar,
         widgets::divider(),
-        scrollable(
-            column(rows)
-                .spacing(space::S2)
-                .padding(Padding::from([space::S2, space::S4])),
-        )
-        .id(EVENTS_SCROLLABLE_ID)
-        .height(Length::Fill),
     ]
-    .width(Length::Fill)
-    .into()
+    .width(Length::Fill);
+    // Task 076 (D-62): the events stay listed, and this strip is what stops
+    // history reading as a live feed. When there are none, the empty state
+    // above already names the cause, so the strip would only repeat it.
+    if recording_off && !events.is_empty() {
+        stream = stream.push(
+            container(
+                text(app.t(Key::TraceRecordingOffNote))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small()),
+            )
+            .padding(Padding::from([space::S2, space::S4]))
+            .width(Length::Fill)
+            .style(theme::chip_style),
+        );
+    }
+    stream
+        .push(
+            scrollable(
+                column(rows)
+                    .spacing(space::S2)
+                    .padding(Padding::from([space::S2, space::S4])),
+            )
+            .id(EVENTS_SCROLLABLE_ID)
+            .height(Length::Fill),
+        )
+        .into()
 }
 
 // ── Match detail panel ────────────────────────────────────────────────────────
