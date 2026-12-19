@@ -382,27 +382,19 @@ fn push_logs_trace_sections<'a>(
                     .size(size::BODY)
                     .into(),
             ),
+            // Task 062: the queue size is a readout, not a field. Nothing in
+            // the engine or the port takes it, so a control would change
+            // nothing; it is shown as the value the trace runs with.
             widgets::field(
                 app.t(Key::SettingsTraceQueueSize),
-                cursor_wrap(
-                    app,
-                    SettingsField::QueueSize,
-                    click_focus(
-                        SettingsField::QueueSize,
-                        text_input(
-                            "1024",
-                            &trace
-                                .map(|trace| trace.queue_size)
-                                .unwrap_or_default()
-                                .to_string()
-                        )
-                        .id(crate::regions::settings_field_id(SettingsField::QueueSize).unwrap())
-                        .style(theme::text_input_style)
-                        .size(size::BODY)
-                        .padding(Padding::from([space::S2, space::S3]))
-                        .width(Length::Fixed(120.0)),
-                    )
+                text(
+                    trace
+                        .map(|trace| trace.queue_size)
+                        .unwrap_or_default()
+                        .to_string(),
                 )
+                .size(size::BODY)
+                .into(),
             ),
         ]
         .spacing(space::S3)

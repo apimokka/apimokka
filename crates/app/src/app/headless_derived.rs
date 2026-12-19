@@ -74,7 +74,6 @@ const RECORDED_IDS: &[&str] = &[
     "mk023-settings-host",
     "mk023-settings-log-file",
     "mk023-settings-port",
-    "mk023-settings-queue-size",
     "mk023-test-rule-body",
     "mk023-test-rule-headers",
     "mk023-test-rule-path",
@@ -83,12 +82,12 @@ const RECORDED_IDS: &[&str] = &[
     "mk023-wizard-host",
     "mk023-wizard-name",
     "mk023-wizard-port",
-    "mk023-wizard-queue-size",
     "mk033-palette-search",
 ];
 
-/// Fields that take no typing at all.
-const UNTYPABLE: &[(&str, &str)] = &[("mk023-settings-queue-size", "no `on_input` (D-42)")];
+/// Fields that take no typing at all. None today: task 062 took the queue
+/// size out by making it a readout, not by making it typable (D-42).
+const UNTYPABLE: &[(&str, &str)] = &[];
 
 // ── Surfaces ──────────────────────────────────────────────────────────────
 

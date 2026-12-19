@@ -270,28 +270,12 @@ pub enum SettingsField {
     /// The Guided-mode "More/Fewer settings" disclosure — absent in Expert
     /// mode, where the Logs/Trace sections below are always shown directly.
     AdvancedToggle,
-    /// A disabled `text_input` (task 031 §8, §4.2's known risk): no
-    /// `on_input` is wired in `screens::settings.rs`, so typing does
-    /// nothing — the same inert-on-keyboard shape already established for
-    /// `SidebarRow::AddFallbackFile` (task 029): kept reachable rather than
-    /// skipped, because clicking it *also* still gives it native focus
-    /// (verified against `iced_widget::text_input`'s own `update`: the
-    /// mouse-press handler sets `state.is_focused` unconditionally, never
-    /// checking `self.on_input.is_none()` — only the key-handling branches
-    /// check that, which is what makes typing a no-op). Skipping the Tab
-    /// stop would make keyboard navigation *less* consistent with the
-    /// pointer than including it, not more.
+    /// The log file path — an ordinary typed field since task 061 (D-42).
     LogFile,
     /// Enable trace — a checkbox; `Enter` toggles it. Unlike the Wizard's
     /// own trace checkbox (`WizardField::TraceEnable`), this one has a real
     /// `on_toggle` wired, so it is live, not another disabled case.
     TraceEnable,
-    /// A disabled `text_input`, same reasoning as `LogFile` — found at
-    /// source, not assumed from the handoff's table, which named this
-    /// alongside `Host`/`Port` as if it were an ordinary editable field.
-    /// `screens::settings.rs`'s Trace section wires no `on_input` for it at
-    /// all (unlike the Wizard's own queue-size field, which does).
-    QueueSize,
 }
 
 /// One field or group in the Wizard's reading order (task 031 §2). Mirrors
@@ -328,10 +312,6 @@ pub enum WizardField {
     /// the same consistency reasoning. Present only while the Trace section
     /// is open.
     TraceEnable,
-    /// Present only while the Trace section is open. Unlike Settings' own
-    /// queue-size field, this one has a real `on_input` wired
-    /// (`Message::WizardSetQueueSize`) — live, not another disabled case.
-    QueueSize,
     Cancel,
     /// Not named in task 031 §2's table, which lists only the form fields —
     /// included because scenario 2 ("create a workspace from the wizard")
@@ -360,7 +340,7 @@ pub enum FallbackField {
     /// nothing then either (`fallback_file_editor`'s own `revert_btn` has
     /// no `.on_press` at all when `!dirty`), the same "`Enter` must agree
     /// with what a click already does" reasoning task 031 §8 already
-    /// established for `SettingsField::LogFile`/`QueueSize`.
+    /// established for the inert-on-keyboard fields.
     Revert,
     /// Same reasoning as `Revert`.
     Save,
@@ -720,16 +700,12 @@ pub fn editor_text_field_id(field: EditorField) -> Option<String> {
 /// Settings' own text-input id strings, same reasoning as
 /// `editor_text_field_id` — one lookup `Region::focus_id` and
 /// `screens::settings::view`'s `.id(...)` calls both read. `None` for every
-/// field with no native text focus of its own, including the two disabled
-/// fields (`LogFile`, `QueueSize`) — the id still lets `focus()` move
-/// native focus there, which is only consistent with a disabled field still
-/// being click-focusable (see `SettingsField::LogFile`'s own doc comment).
+/// field with no native text focus of its own.
 pub fn settings_field_id(field: SettingsField) -> Option<String> {
     match field {
         SettingsField::Host => Some("mk023-settings-host".into()),
         SettingsField::Port => Some("mk023-settings-port".into()),
         SettingsField::LogFile => Some("mk023-settings-log-file".into()),
-        SettingsField::QueueSize => Some("mk023-settings-queue-size".into()),
         _ => None,
     }
 }
@@ -742,7 +718,6 @@ pub fn wizard_field_id(field: WizardField) -> Option<String> {
         WizardField::Folder => Some("mk023-wizard-folder".into()),
         WizardField::Host => Some("mk023-wizard-host".into()),
         WizardField::Port => Some("mk023-wizard-port".into()),
-        WizardField::QueueSize => Some("mk023-wizard-queue-size".into()),
         _ => None,
     }
 }
@@ -1323,13 +1298,11 @@ impl Region {
                             if app.settings_advanced_more {
                                 order.push(Region::Settings(SettingsField::LogFile));
                                 order.push(Region::Settings(SettingsField::TraceEnable));
-                                order.push(Region::Settings(SettingsField::QueueSize));
                             }
                             order.push(Region::Settings(SettingsField::AdvancedToggle));
                         } else {
                             order.push(Region::Settings(SettingsField::LogFile));
                             order.push(Region::Settings(SettingsField::TraceEnable));
-                            order.push(Region::Settings(SettingsField::QueueSize));
                         }
                     }
                 }
@@ -1364,7 +1337,6 @@ impl Region {
                 order.push(Region::Wizard(WizardField::TraceToggle));
                 if app.wizard.section_open[2] {
                     order.push(Region::Wizard(WizardField::TraceEnable));
-                    order.push(Region::Wizard(WizardField::QueueSize));
                 }
                 order.push(Region::Wizard(WizardField::Cancel));
                 order.push(Region::Wizard(WizardField::Create));
@@ -1782,16 +1754,11 @@ impl Region {
             // D-19 (task 032): same reasoning as `UrlPathOp` above — applies
             // to all four cyclers, not only the editor's three.
             (Region::Settings(SettingsField::Locale), _) => self.cycle_value(app, 1),
-            // Typing or disabled — not activation. `LogFile` takes typing
-            // since task 061 (D-42); `QueueSize` still has no `on_input` (its
-            // path is held, see the task 061 review request). `Enter` must
-            // agree with the click either way.
+            // Typing — not activation. `LogFile` takes typing since task 061
+            // (D-42).
             (
                 Region::Settings(
-                    SettingsField::Host
-                    | SettingsField::Port
-                    | SettingsField::LogFile
-                    | SettingsField::QueueSize,
+                    SettingsField::Host | SettingsField::Port | SettingsField::LogFile,
                 ),
                 _,
             ) => None,
@@ -1834,8 +1801,7 @@ impl Region {
                     | WizardField::Folder
                     | WizardField::Host
                     | WizardField::Port
-                    | WizardField::TraceEnable
-                    | WizardField::QueueSize,
+                    | WizardField::TraceEnable,
                 ),
                 _,
             ) => None,

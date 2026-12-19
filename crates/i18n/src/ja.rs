@@ -97,13 +97,6 @@ pub fn t(key: Key) -> &'static str {
         }
         Key::WizardStarterEmpty => "空のワークスペース — ルールなし",
         Key::WizardTraceEnable => "トレースを有効にする",
-        Key::WizardQueueSize => "キューサイズ",
-        Key::WizardValidationNameRequired => "ワークスペース名は必須です。",
-        Key::WizardValidationFolderInvalid => "親フォルダのパスが無効です。",
-        Key::WizardValidationPortInvalid => "ポートは1から65535の数値を入力してください。",
-        Key::WizardValidationFolderHasWorkspace => {
-            "このフォルダには既にワークスペースが存在します。"
-        }
         Key::WizardOverwriteGuide => "別のフォルダを選択するか、上書きを確認してください。",
         Key::WorkspaceMenuCurrent => "現在のワークスペース",
         Key::WorkspaceMenuOpen => "ワークスペースを開く…",

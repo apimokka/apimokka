@@ -1456,15 +1456,9 @@ fn focus_id_is_some_only_for_the_editors_actual_text_inputs() {
             .focus_id()
             .is_some()
     );
-    assert!(
-        Region::Settings(SettingsField::QueueSize)
-            .focus_id()
-            .is_some()
-    );
     assert!(Region::Settings(SettingsField::Tls).focus_id().is_none());
     assert!(Region::Settings(SettingsField::Theme).focus_id().is_none());
     assert!(Region::Wizard(WizardField::Name).focus_id().is_some());
-    assert!(Region::Wizard(WizardField::QueueSize).focus_id().is_some());
     assert!(
         Region::Wizard(WizardField::TraceEnable)
             .focus_id()
@@ -1512,7 +1506,6 @@ fn tab_walks_settings_in_reading_order_in_expert_mode() {
         Region::Settings(SettingsField::Tls),
         Region::Settings(SettingsField::LogFile),
         Region::Settings(SettingsField::TraceEnable),
-        Region::Settings(SettingsField::QueueSize),
     ];
     tab_until(&mut a, Region::TabBar);
     for region in expected {
@@ -1538,7 +1531,6 @@ fn tab_walks_the_wizard_in_reading_order_once_every_section_is_open() {
         Region::Wizard(WizardField::Starter),
         Region::Wizard(WizardField::TraceToggle),
         Region::Wizard(WizardField::TraceEnable),
-        Region::Wizard(WizardField::QueueSize),
         Region::Wizard(WizardField::Cancel),
         Region::Wizard(WizardField::Create),
     ];
@@ -1569,11 +1561,10 @@ fn settings_advanced_fields_are_gated_by_guided_modes_disclosure() {
     // — not merely "all four present", which order_for alone wouldn't catch.
     let order = Region::order_for(&a);
     assert_eq!(
-        &order[order.len() - 4..],
+        &order[order.len() - 3..],
         &[
             Region::Settings(SettingsField::LogFile),
             Region::Settings(SettingsField::TraceEnable),
-            Region::Settings(SettingsField::QueueSize),
             Region::Settings(SettingsField::AdvancedToggle),
         ]
     );
@@ -1715,10 +1706,10 @@ fn settings_locale_cycle_dispatches_change_locale() {
     ));
 }
 
-// ── Disabled fields: reachable, inert on Enter (task 031 §8/§4.2) ─────────
+// ── Task 062: the queue size is a readout, not a stop ────────────────────
 
 #[test]
-fn settings_log_file_and_queue_size_are_reachable_but_enter_is_a_noop() {
+fn the_log_file_ignores_enter_and_the_queue_size_readout_is_no_stop() {
     let mut a = expert_in_workspace();
     settings_tab(&mut a);
     tab_until(&mut a, Region::Settings(SettingsField::LogFile));
@@ -1726,32 +1717,29 @@ fn settings_log_file_and_queue_size_are_reachable_but_enter_is_a_noop() {
     a.update(Message::EnterPressed);
     assert_eq!(a.snapshot.as_ref().unwrap().root_settings.log_file, before);
 
-    a.update(Message::TabPressed); // TraceEnable
-    a.update(Message::TabPressed); // QueueSize
+    // The walk goes straight from the log file to the trace checkbox, and
+    // from the checkbox out of the field list: nothing stands between, and
+    // nothing is left on the page after it.
+    a.update(Message::TabPressed);
     assert_eq!(
         a.focused_region,
-        Some(Region::Settings(SettingsField::QueueSize))
+        Some(Region::Settings(SettingsField::TraceEnable))
     );
-    let before_q = a
-        .snapshot
-        .as_ref()
-        .unwrap()
-        .prototype
-        .trace
-        .as_ref()
-        .map(|t| t.queue_size);
-    a.update(Message::EnterPressed);
+    let order = Region::order_for(&a);
+    let last_setting = order
+        .iter()
+        .rposition(|r| matches!(r, Region::Settings(_)))
+        .unwrap();
     assert_eq!(
-        a.snapshot
-            .as_ref()
-            .unwrap()
-            .prototype
-            .trace
-            .as_ref()
-            .map(|t| t.queue_size),
-        before_q,
-        "no on_input is wired for this field at all — Enter must agree \
-         with what a click already does: nothing"
+        order[last_setting],
+        Region::Settings(SettingsField::TraceEnable),
+        "the trace checkbox is the last stop on an Expert Settings page"
+    );
+    a.update(Message::TabPressed);
+    assert!(
+        !matches!(a.focused_region, Some(Region::Settings(_))),
+        "{:?}",
+        a.focused_region
     );
 }
 

@@ -159,7 +159,6 @@ pub struct WizardState {
     pub port: String,
     pub tls: bool,
     pub starter: WizardStarter,
-    pub queue_size: String,
     pub section_open: [bool; 3],
     /// D-47: why the port was refused, as the key of the sentence the save
     /// report speaks for that field. Set by a refused Create, cleared by the
@@ -177,7 +176,6 @@ impl Default for WizardState {
             port: "8080".into(),
             tls: false,
             starter: WizardStarter::Minimal,
-            queue_size: "1024".into(),
             section_open: [false; 3],
             port_problem: None,
         }
@@ -1116,9 +1114,6 @@ impl App {
             }
             Message::WizardSetTls(v) => {
                 self.wizard.tls = v;
-            }
-            Message::WizardSetQueueSize(v) => {
-                self.wizard.queue_size = v;
             }
             Message::WizardToggleSection(i) => {
                 if i < 3 {

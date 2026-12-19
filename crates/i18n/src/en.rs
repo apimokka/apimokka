@@ -102,11 +102,6 @@ pub fn t(key: Key) -> &'static str {
         }
         Key::WizardStarterEmpty => "Empty workspace — no rules",
         Key::WizardTraceEnable => "Enable trace",
-        Key::WizardQueueSize => "Queue size",
-        Key::WizardValidationNameRequired => "Workspace name cannot be empty.",
-        Key::WizardValidationFolderInvalid => "Parent folder path is invalid.",
-        Key::WizardValidationPortInvalid => "Port must be a number between 1 and 65535.",
-        Key::WizardValidationFolderHasWorkspace => "This folder already contains a workspace.",
         Key::WizardOverwriteGuide => "Choose another folder or confirm overwrite.",
 
         Key::WorkspaceMenuCurrent => "Current workspace",

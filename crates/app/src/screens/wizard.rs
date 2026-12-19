@@ -241,33 +241,14 @@ pub fn view(app: &App) -> Element<'_, Message> {
         t(Key::WizardSectionTrace),
         t(Key::WizardSectionTraceHint),
         2,
-        column![
-            cursor_wrap(
-                app,
-                WizardField::TraceEnable,
-                checkbox(true)
-                    .label(t(Key::WizardTraceEnable))
-                    .size(size::BODY)
-                    .into(),
-            ),
-            widgets::field(
-                t(Key::WizardQueueSize),
-                cursor_wrap(
-                    app,
-                    WizardField::QueueSize,
-                    click_focus(
-                        WizardField::QueueSize,
-                        text_input("1024", &w.queue_size)
-                            .id(wizard_field_id(WizardField::QueueSize).unwrap())
-                            .on_input(Message::WizardSetQueueSize)
-                            .style(theme::text_input_style)
-                            .size(size::BODY)
-                            .padding(Padding::from([space::S2, space::S3]))
-                            .width(Length::Fixed(120.0)),
-                    )
-                )
-            ),
-        ]
+        column![cursor_wrap(
+            app,
+            WizardField::TraceEnable,
+            checkbox(true)
+                .label(t(Key::WizardTraceEnable))
+                .size(size::BODY)
+                .into(),
+        ),]
         .spacing(space::S3)
         .into(),
     );

@@ -70,7 +70,7 @@ const EXPECTED_CONTROL_COUNTS: &[(&str, usize)] = &[
     ("screens/test_rule.rs", 7),
     ("screens/trace.rs", 8),
     ("screens/welcome.rs", 2),
-    ("screens/wizard.rs", 9),
+    ("screens/wizard.rs", 8),
     ("screens/workspace_menu.rs", 3),
     ("shell/bottom_drawer.rs", 4),
     ("shell/mod.rs", 0),

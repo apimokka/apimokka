@@ -1024,3 +1024,32 @@ fn the_confirm_route_cannot_create_on_a_port_nobody_typed() {
     assert_ne!(a.snapshot.as_ref().unwrap().meta.name, "new-one");
     assert!(a.wizard.port_problem.is_some());
 }
+
+// ── Task 062: queue size is a value, not a field (D-42, D-59) ────────────
+
+#[test]
+fn the_settings_queue_size_is_drawn_as_a_value_and_no_input_holds_it() {
+    let mut live = settings_page();
+    let label = live.app.t(Key::SettingsTraceQueueSize).to_owned();
+    assert!(live.shows(&label), "the label stays");
+    assert!(live.shows("1024"), "the value is drawn as text");
+    assert!(
+        live.probe().0.iter().all(|input| input.value != "1024"),
+        "no text input holds it"
+    );
+}
+
+#[test]
+fn the_wizard_does_not_ask_for_a_queue_size() {
+    let mut a = App::new().0;
+    a.update(Message::ChooseAudienceMode(
+        apimokka_model::AudienceMode::Expert,
+    ));
+    a.update(Message::GoWizard);
+    for section in 0..3 {
+        a.update(Message::WizardToggleSection(section));
+    }
+    let mut live = Live::new(a, TYPING_WINDOW);
+    assert!(live.probe().0.iter().all(|input| input.value != "1024"));
+    assert!(!live.shows("Queue size"));
+}

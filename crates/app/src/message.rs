@@ -120,7 +120,6 @@ pub enum Message {
     WizardSetHost(String),
     WizardSetPort(String),
     WizardSetTls(bool),
-    WizardSetQueueSize(String),
     WizardCreate,
     WizardCancel,
 

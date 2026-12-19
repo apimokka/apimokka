@@ -102,7 +102,6 @@ fn order_for_in_expert_mode_includes_settings_logs_and_trace_fields_directly() {
         Region::Settings(SettingsField::Tls),
         Region::Settings(SettingsField::LogFile),
         Region::Settings(SettingsField::TraceEnable),
-        Region::Settings(SettingsField::QueueSize),
     ]);
     assert_eq!(Region::order_for(&a), expected);
 }

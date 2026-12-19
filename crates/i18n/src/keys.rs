@@ -104,11 +104,6 @@ pub enum Key {
     WizardStarterShopApi, // "Shop API example (two rule sets, strategies, fallback files)"
     WizardStarterEmpty,   // "Empty workspace"
     WizardTraceEnable,
-    WizardQueueSize,
-    WizardValidationNameRequired,
-    WizardValidationFolderInvalid,
-    WizardValidationPortInvalid,
-    WizardValidationFolderHasWorkspace,
     WizardOverwriteGuide,
 
     // ── Workspace shell (S-03) ────────────────────────────────────────────
