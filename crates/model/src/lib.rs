@@ -29,7 +29,7 @@ pub mod workspace_port;
 
 pub use audience::AudienceMode;
 pub use edit_command::{ApplyResult, EditCommand, EditValue, RootSettingKey};
-pub use friendly_error::FriendlyProblem;
+pub use friendly_error::{FriendlyProblem, RecoveryAction};
 pub use ids::{NodeId, RuleSetId};
 pub use node::{
     ConfigFileKind, ConfigFileView, ConfigNodeView, FileNodeKind, FileNodeView, NodeKind,

@@ -76,7 +76,7 @@ const EXPECTED_CONTROL_COUNTS: &[(&str, usize)] = &[
     ("shell/mod.rs", 0),
     ("shell/tab_bar.rs", 1),
     ("shell/top_bar.rs", 2),
-    ("shell/view.rs", 6),
+    ("shell/view.rs", 8), // task 073: the redo banner's Redo button and its ✕
 ];
 
 #[test]

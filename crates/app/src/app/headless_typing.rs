@@ -1546,6 +1546,199 @@ fn the_other_operations_are_as_wide_as_their_mappings() {
     assert_eq!(title(a), None);
 }
 
+// ── The redo banner (task 073, D-45) ──────────────────────────────────────
+//
+// A pointer-only user who clicked Undo until the stack was empty had no way
+// back: redo had no button anywhere. The banner is MK-045's own design.
+
+/// One header edit made and taken back: nothing to undo, one thing to redo.
+fn edited_then_undone() -> Live {
+    let mut live = edited_header();
+    live.app.update(Message::Undo);
+    assert!(live.app.undo_stack().is_empty() && live.app.redo_stack().len() == 1);
+    live
+}
+
+fn redo_words(locale: Locale) -> (&'static str, &'static str, String) {
+    use crate::accelerator::{Accelerator, display};
+    (
+        locale.t(apimokka_i18n::Key::UndoRedoAvailable),
+        locale.t(apimokka_i18n::Key::RedoLabel),
+        format!(" {}", display(Accelerator::Redo)),
+    )
+}
+
+#[test]
+fn the_redo_banner_shows_when_a_redo_exists_and_nothing_can_be_undone() {
+    let mut live = edited_then_undone();
+    assert!(matches!(
+        crate::shell::view::active_banner(&live.app),
+        Some(crate::shell::view::ActiveBanner::Redo)
+    ));
+    let (sentence, button, shortcut) = redo_words(Locale::En);
+    assert!(live.shows(sentence) && live.shows(button) && live.shows(&shortcut));
+    assert!(live.shows("✕"));
+}
+
+#[test]
+fn the_redo_banner_is_absent_from_every_state_that_has_no_redo() {
+    // A fresh workspace, and one with an edit made and standing.
+    let mut live = editor_on_rule(2);
+    assert!(!live.banner_up());
+    let (sentence, _, _) = redo_words(Locale::En);
+    assert!(!live.shows(sentence));
+    live.app.update(Message::HeaderSetName {
+        index: 0,
+        value: "x-env".into(),
+    });
+    assert!(!live.shows(sentence), "an undo banner, not a redo one");
+}
+
+#[test]
+fn an_undo_banner_wins_the_strip_so_the_two_never_show_together() {
+    let mut live = editor_on_rule(2);
+    for value in ["x-one", "x-two"] {
+        live.app.update(Message::HeaderSetName {
+            index: 0,
+            value: value.into(),
+        });
+        // Different values in one field coalesce; end each with another field.
+        live.app.update(Message::HeaderSetValue {
+            index: 0,
+            value: value.into(),
+        });
+    }
+    live.app.update(Message::Undo);
+    assert!(!live.app.undo_stack().is_empty() && !live.app.redo_stack().is_empty());
+    let (sentence, button, _) = redo_words(Locale::En);
+    assert!(matches!(
+        crate::shell::view::active_banner(&live.app),
+        Some(crate::shell::view::ActiveBanner::Undo)
+    ));
+    assert!(!live.shows(sentence) && !live.shows(button));
+
+    // A dismissed undo banner does not hand the strip to the redo banner
+    // either: something can still be undone.
+    live.press_banner_x();
+    assert!(live.app.undo_banner_dismissed);
+    assert!(!matches!(
+        crate::shell::view::active_banner(&live.app),
+        Some(crate::shell::view::ActiveBanner::Redo)
+    ));
+    assert!(!live.shows(sentence));
+}
+
+#[test]
+fn the_redo_button_redoes() {
+    let mut live = edited_then_undone();
+    let (_, button, _) = redo_words(Locale::En);
+    let at = live
+        .texts()
+        .into_iter()
+        .find(|(t, _)| t == button)
+        .expect("the banner draws a Redo button")
+        .1;
+    live.click(at.center());
+    assert_eq!(live.app.undo_stack().len(), 1, "the edit is back");
+    assert!(live.app.redo_stack().is_empty());
+    assert!(matches!(
+        crate::shell::view::active_banner(&live.app),
+        Some(crate::shell::view::ActiveBanner::Undo)
+    ));
+}
+
+#[test]
+fn the_redo_banner_dismisses_itself_and_keeps_the_way_back() {
+    let mut live = edited_then_undone();
+    live.press_banner_x();
+    assert!(!live.banner_up(), "dismissed");
+    assert_eq!(
+        live.app.redo_stack().len(),
+        1,
+        "the redo stack is untouched"
+    );
+    live.app.update(Message::Redo);
+    assert_eq!(live.app.undo_stack().len(), 1, "Ctrl+Shift+Z still works");
+
+    // The next undo puts something new to redo, so the banner is back.
+    live.app.update(Message::Undo);
+    assert!(matches!(
+        crate::shell::view::active_banner(&live.app),
+        Some(crate::shell::view::ActiveBanner::Redo)
+    ));
+}
+
+#[test]
+fn the_redo_banner_has_its_keyboard_stops_and_reads_in_both_locales() {
+    use crate::regions::{FeedbackBannerField, Region, feedback_banner_fields};
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = edited_then_undone();
+        live.app.update(Message::ChangeLocale(locale));
+        let (sentence, button, shortcut) = redo_words(locale);
+        assert!(
+            live.shows(sentence) && live.shows(button) && live.shows(&shortcut),
+            "{locale:?}: the banner's words"
+        );
+        assert_eq!(
+            feedback_banner_fields(&live.app),
+            vec![FeedbackBannerField::Redo, FeedbackBannerField::Dismiss],
+            "{locale:?}"
+        );
+        let target = Region::FeedbackBanner(FeedbackBannerField::Redo);
+        for _ in 0..40 {
+            live.app.update(Message::TabPressed);
+            if live.app.focused_region == Some(target) {
+                break;
+            }
+        }
+        assert_eq!(
+            live.app.focused_region,
+            Some(target),
+            "{locale:?}: Tab reaches it"
+        );
+        live.app.update(Message::EnterPressed);
+        assert_eq!(live.app.undo_stack().len(), 1, "{locale:?}: Enter redoes");
+    }
+}
+
+// ── The recovery button, in the user's language (task 074, D-54) ──────────
+
+#[test]
+fn the_recovery_button_names_its_action_in_both_locales_and_retry_does_not_open_settings() {
+    use apimokka_i18n::Key;
+    for locale in [Locale::En, Locale::Ja] {
+        for (problem, key) in [
+            (
+                apimokka_model::FriendlyProblem::port_in_use(8080),
+                Key::ErrorActionOpenSettings,
+            ),
+            (
+                apimokka_model::FriendlyProblem::save_failed(),
+                Key::ErrorActionRetry,
+            ),
+        ] {
+            let mut live = editor_on_rule(2);
+            live.app.update(Message::ChangeLocale(locale));
+            live.app.last_problem = Some(problem);
+            let label = locale.t(key);
+            let at = live
+                .texts()
+                .into_iter()
+                .find(|(t, _)| t == label)
+                .unwrap_or_else(|| panic!("{locale:?}: the banner draws {label:?}"))
+                .1;
+            let tab = live.app.tab;
+            live.click(at.center());
+            assert!(live.app.last_problem.is_none(), "{locale:?} {label}");
+            assert_eq!(
+                live.app.tab == crate::selection::WorkspaceTab::Settings,
+                key == Key::ErrorActionOpenSettings,
+                "{locale:?} {label}: only Open Settings goes to Settings (was {tab:?})"
+            );
+        }
+    }
+}
+
 #[path = "headless_derived.rs"]
 mod derived;
 

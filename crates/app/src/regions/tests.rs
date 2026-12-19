@@ -1156,14 +1156,15 @@ fn feedback_banner_error_fields_depend_on_detail_and_action_presence() {
     a.last_problem = Some(apimokka_model::FriendlyProblem::new(
         "t",
         "d",
-        Some("Fix it"),
+        Some(apimokka_model::RecoveryAction::Retry),
     ));
     assert_eq!(
         feedback_banner_fields(&a),
         vec![FeedbackBannerField::Action, FeedbackBannerField::Dismiss]
     );
 
-    let mut p = apimokka_model::FriendlyProblem::new("t", "d", Some("Fix it"));
+    let mut p =
+        apimokka_model::FriendlyProblem::new("t", "d", Some(apimokka_model::RecoveryAction::Retry));
     p.technical_detail = Some("errno 13".into());
     a.last_problem = Some(p);
     assert_eq!(

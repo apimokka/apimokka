@@ -67,6 +67,11 @@ pub enum FieldErrorKind {
     InvalidHeaderName,
     InvalidBodyPath,
     InvalidJson,
+    /// A value of the wrong JSON type read from a config file (D-54). Kept
+    /// although nothing in this application produces it: `MemoryWorkspace`
+    /// holds typed values, so the type is never wrong, and no file is read.
+    /// A production adapter reading a real config can, and the banner's
+    /// sentence table pins it as `Never` until then.
     WrongJsonType,
     InvalidInteger,
     InvalidNumber,

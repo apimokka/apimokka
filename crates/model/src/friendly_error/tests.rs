@@ -12,13 +12,16 @@ fn port_in_use_names_the_port_and_errno() {
             .contains("EADDRINUSE")
     );
     assert!(!p.detail.contains("EADDRINUSE"), "plain line stays plain");
-    assert_eq!(p.action_label.as_deref(), Some("Open Settings"));
+    assert_eq!(p.action, Some(RecoveryAction::OpenSettings));
 }
 
 #[test]
 fn constructors_populate_all_fields() {
-    assert!(FriendlyProblem::save_failed().action_label.is_some());
-    assert!(FriendlyProblem::trace_disconnected().action_label.is_none());
+    assert_eq!(
+        FriendlyProblem::save_failed().action,
+        Some(RecoveryAction::Retry)
+    );
+    assert!(FriendlyProblem::trace_disconnected().action.is_none());
     assert!(
         !FriendlyProblem::helper_failed("Bind error.")
             .detail

@@ -56,9 +56,24 @@ content — names the real cause and the concrete fix.
 pub struct FriendlyProblem {
     pub title: String,
     pub detail: String,
-    pub action_label: Option<String>,   // e.g. "Open Settings"
+    pub action: Option<RecoveryAction>, // Retry | OpenSettings
 }
 ```
+
+*As built (task 074, D-54):* the action is an enum, not the label text. The
+target belongs to the problem — *Retry* retries, *Open Settings* opens
+Settings — and the words on the button come from the locale tables
+(`Key::ErrorActionRetry`, `Key::ErrorActionOpenSettings`).
+
+**The producers of a recovery action are an integration surface, not dead
+code (D-54).** The constructors that set one (`port_in_use`, `save_failed`,
+`helper_failed`) and `trace_disconnected` describe conditions the mockup
+cannot produce by design: it runs no server, writes no file and connects to no
+trace transport. Those producers arrive with production integration (R2); the
+mockup's constructors are exercised by tests on purpose, so the rendered path
+(banner, button, region stop, dispatch) is proved before there is anything to
+trigger it. `FieldErrorKind::WrongJsonType` is the same: a production adapter
+reading a real config can raise it, nothing here can.
 
 Examples (developer register):
 - Port conflict: "Port 8080 is already in use" / "Another process holds the

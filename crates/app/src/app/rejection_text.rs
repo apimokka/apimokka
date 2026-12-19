@@ -179,7 +179,8 @@ pub(crate) fn reason_key(subject: ReasonSubject, kind: &FieldErrorKind) -> Key {
         },
         // Kinds no field edit raises: the GUI offers only valid enum values
         // and the right value type (`ValueTypeMismatch`, `UnknownEnumValue`);
-        // `WrongJsonType` has no producer anywhere (D-54); the rest belong to
+        // `WrongJsonType` has no producer until a production adapter reads a real
+        // config (D-54, an integration surface); the rest belong to
         // transactions and admission, which reach the banner without a field
         // (`install_workspace`, `EditTransaction::new`).
         E::WrongJsonType

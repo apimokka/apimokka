@@ -195,6 +195,11 @@ bash scripts/ux/probe.sh
 bash scripts/ux/run-mandatory-combinations.sh \
   .git-exclude/release-evidence/<date>-task037-m6-l2-mandatory
 
+# the redo banner (task 073): add --redo-banner to a run of its own. It moves
+# the first rule down and undoes it, leaving a redo and nothing to undo, and
+# keeps <name>-09-redo-banner.png. Never the default set: the edit stays in the
+# frames that follow.
+
 # one configuration, re-run after a fix:
 bash scripts/ux/run-configuration.sh \
   --name combo1 --width 880 --height 700 --mode guided --locale ja \

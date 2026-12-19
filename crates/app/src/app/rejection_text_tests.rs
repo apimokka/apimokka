@@ -605,7 +605,12 @@ fn the_walk() -> Vec<(FieldErrorKind, Reach)> {
             K::UnknownEnumValue,
             Never("strategy and log level are chosen from pickers that offer only valid values"),
         ),
-        (K::WrongJsonType, Never("no producer anywhere (D-54)")),
+        (
+            K::WrongJsonType,
+            Never(
+                "no producer yet, by design (D-54): MemoryWorkspace holds typed values and no file is read, so a value's JSON type is never wrong here; a production adapter reading a real config can raise it",
+            ),
+        ),
         (
             K::EmptyTransaction,
             Never(

@@ -145,7 +145,7 @@ pub fn with_confirm_dialog_if_raised<'a>(
     )
 }
 
-/// Which of the three mutually-exclusive banners is currently showing —
+/// Which of the four mutually-exclusive banners is currently showing —
 /// the one source both `feedback_banner` (below) and
 /// `regions::feedback_banner_fields` (task 034) branch on, instead of two
 /// readings of the same three `if`s that could drift apart (the same D-9
@@ -154,6 +154,11 @@ pub fn with_confirm_dialog_if_raised<'a>(
 pub(crate) enum ActiveBanner<'a> {
     Error(&'a apimokka_model::FriendlyProblem),
     Undo,
+    /// Task 073 (D-45, MK-045 §Feedback banner): a redo is waiting and there
+    /// is nothing to undo, so the only clickable way back to the undone work
+    /// is this banner. An undo banner always wins the strip (see
+    /// `active_banner`), so the two never claim it together.
+    Redo,
     Notice,
 }
 
@@ -168,6 +173,14 @@ pub(crate) fn active_banner(app: &App) -> Option<ActiveBanner<'_>> {
         Some(ActiveBanner::Error(p))
     } else if !app.undo_stack().is_empty() && !app.undo_banner_dismissed {
         Some(ActiveBanner::Undo)
+    } else if app.undo_stack().is_empty()
+        && !app.redo_stack().is_empty()
+        && !app.redo_banner_dismissed
+    {
+        // Task 073: only when there is nothing to undo at all — an undo
+        // banner, shown or merely dismissed, means the strip is not this
+        // banner's to take.
+        Some(ActiveBanner::Redo)
     } else if app.notice.is_some() {
         Some(ActiveBanner::Notice)
     } else {
@@ -267,12 +280,12 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
             .spacing(space::S3)
             .align_y(Alignment::Center);
 
-        if let Some(label) = &p.action_label {
+        if let Some(action) = p.action {
             r = r.push(feedback_banner_cursor_wrap(
                 app,
                 FeedbackBannerField::Action,
                 theme::banner_cursor_style,
-                button(text(label.as_str()).size(size::LABEL))
+                button(text(app.t(crate::app::recovery_label(action))).size(size::LABEL))
                     .on_press(Message::ProblemAction)
                     .padding(Padding::from([space::S1, space::S3]))
                     .into(),
@@ -325,6 +338,56 @@ fn feedback_banner(app: &App) -> Option<Element<'_, Message>> {
                     .spacing(2),
                 )
                 .on_press(Message::Undo)
+                .padding(Padding::from([space::S1, space::S3]))
+                .into(),
+            ),
+            feedback_banner_cursor_wrap(
+                app,
+                FeedbackBannerField::Dismiss,
+                theme::cursor_style,
+                button(text("✕").size(size::LABEL))
+                    .on_press(Message::DismissNotice)
+                    .padding(Padding::from([space::S1, space::S2]))
+                    .style(iced::widget::button::text)
+                    .into(),
+            ),
+        ]
+        .spacing(space::S3)
+        .align_y(Alignment::Center);
+
+        return Some(
+            container(r)
+                .padding(Padding::from([space::S2, space::S5]))
+                .width(Length::Fill)
+                .style(theme::chip_style)
+                .into(),
+        );
+    }
+
+    // 2b. Redo (task 073) — a redo is pending and nothing is left to undo.
+    // The same shape as the undo banner above, so the keyboard path in
+    // `regions::feedback_banner_fields` reads one source.
+    if matches!(active_banner(app), Some(ActiveBanner::Redo)) {
+        let r = row![
+            text(app.t(Key::UndoRedoAvailable))
+                .size(size::BODY)
+                .width(Length::Fill),
+            feedback_banner_cursor_wrap(
+                app,
+                FeedbackBannerField::Redo,
+                theme::cursor_style,
+                button(
+                    row![
+                        text(app.t(Key::RedoLabel)).size(size::LABEL),
+                        // D-11: the shortcut text comes from the one table the
+                        // palette reads, never a literal.
+                        text(format!(" {}", accelerator::display(Accelerator::Redo)))
+                            .size(size::LABEL)
+                            .color(theme::muted(&app.theme())),
+                    ]
+                    .spacing(2),
+                )
+                .on_press(Message::Redo)
                 .padding(Padding::from([space::S1, space::S3]))
                 .into(),
             ),

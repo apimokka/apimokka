@@ -32,6 +32,11 @@
 #     [--rule N (0-based rule to open in the editor, default 0; 2 is the
 #        rule with headers and body conditions)] \
 #     [--walk-conditions (Expert, needs --rule 2: Tab the region cursor to the\n#        header value and a body value so the application's own scroll-snap\n#        brings them into view at any window height; 07/08 frames)] \
+#     [--redo-banner (task 073: after the editor frame, move the rule down and
+#        undo it, which leaves a redo pending and nothing to undo, and keep
+#        the redo banner as <name>-09-redo-banner.png. The edit stays in the
+#        frames that follow, so this is a run of its own, never the default
+#        set whose six frames are compared byte for byte.)] \
 #     --out-dir <dir>
 #
 # Captures, under --out-dir:
@@ -77,6 +82,7 @@ show_cursor=no
 renderer=wgpu
 rule=0
 walk_conditions=no
+redo_banner=no
 out_dir=
 
 while (( $# > 0 )); do
@@ -92,6 +98,7 @@ while (( $# > 0 )); do
         --renderer) renderer=$2; shift 2 ;;
         --rule) rule=$2; shift 2 ;;
         --walk-conditions) walk_conditions=yes; shift ;;
+        --redo-banner) redo_banner=yes; shift ;;
         --out-dir) out_dir=$2; shift 2 ;;
         *) ux_die "unknown argument: $1" ;;
     esac
@@ -235,6 +242,21 @@ if [[ "$show_cursor" == yes ]]; then
     prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-06-cursor-on-unselected.png")
     extra_frames+=("$out_dir/${name}-06-cursor-on-unselected.png")
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Down "cursor-down"
+fi
+
+# Task 073: the redo banner. The region cursor stands on the selected rule in
+# the sidebar; four Tabs reach the editor's Move down (Test Rule, Duplicate,
+# Move up, Move down), Return moves the rule, Ctrl+Z takes it back, and what
+# is left is a redo and nothing to undo. Each key is a verified one (the
+# frame must change), as everywhere in this file.
+if [[ "$redo_banner" == yes ]]; then
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 4 "to-move-down"
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "move-down"
+    undo_it() { ux_wtype_ctrl_key "$nested_display" z; ux_pause 0.3; }
+    undo_it
+    ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/undone.png" prev_hash yes undo_it
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-09-redo-banner.png")
+    extra_frames+=("$out_dir/${name}-09-redo-banner.png")
 fi
 
 # Conditions below the fold: walk the region cursor into the WHEN column and

@@ -464,8 +464,8 @@ pub enum TraceActivityField {
 }
 
 /// One control in the feedback banner's reading order (task 034 §3) — the
-/// banner is mutually exclusive by construction (error > undo > notice),
-/// so this enum's own fields span all three rather than one each; which
+/// banner is mutually exclusive by construction (error > undo > redo >
+/// notice), so this enum's own fields span all four rather than one each; which
 /// ones actually exist right now comes from `feedback_banner_fields`,
 /// derived from `shell::view::active_banner` — the same function the view
 /// itself branches on.
@@ -475,7 +475,7 @@ pub enum FeedbackBannerField {
     /// when the problem carries a `technical_detail`.
     DetailsToggle,
     /// The error banner's own action button — present only when the
-    /// problem carries an `action_label`.
+    /// problem carries a recovery `action`.
     Action,
     /// Dismisses whichever banner is showing — `Message::DismissProblem`
     /// for the error banner, `Message::DismissNotice` for the other two.
@@ -487,6 +487,9 @@ pub enum FeedbackBannerField {
     /// message; this is the `Tab`-reachable route task 034 §7 also
     /// requires evidence for.
     Undo,
+    /// The redo banner's own `Redo` button (task 073) — the pointer and `Tab`
+    /// route to a redo; before it, only the accelerator and the palette had one.
+    Redo,
 }
 
 /// One control in the top bar's reading order (task 034 §3) — named in the
@@ -1042,7 +1045,7 @@ pub fn feedback_banner_fields(app: &App) -> Vec<FeedbackBannerField> {
             if p.technical_detail.is_some() {
                 fields.push(FeedbackBannerField::DetailsToggle);
             }
-            if p.action_label.is_some() {
+            if p.action.is_some() {
                 fields.push(FeedbackBannerField::Action);
             }
             fields.push(FeedbackBannerField::Dismiss);
@@ -1050,6 +1053,9 @@ pub fn feedback_banner_fields(app: &App) -> Vec<FeedbackBannerField> {
         }
         Some(crate::shell::view::ActiveBanner::Undo) => {
             vec![FeedbackBannerField::Undo, FeedbackBannerField::Dismiss]
+        }
+        Some(crate::shell::view::ActiveBanner::Redo) => {
+            vec![FeedbackBannerField::Redo, FeedbackBannerField::Dismiss]
         }
         Some(crate::shell::view::ActiveBanner::Notice) => vec![FeedbackBannerField::Dismiss],
         None => Vec::new(),
@@ -1902,12 +1908,14 @@ impl Region {
                     }
                     Some(
                         crate::shell::view::ActiveBanner::Undo
+                        | crate::shell::view::ActiveBanner::Redo
                         | crate::shell::view::ActiveBanner::Notice,
                     ) => Some(Message::DismissNotice),
                     None => None,
                 }
             }
             (Region::FeedbackBanner(FeedbackBannerField::Undo), _) => Some(Message::Undo),
+            (Region::FeedbackBanner(FeedbackBannerField::Redo), _) => Some(Message::Redo),
             // Task 034: the Routes centre panel's own empty-state call to
             // action.
             (Region::RoutesEmptyCta, _) => routes_empty_cta_message(app),

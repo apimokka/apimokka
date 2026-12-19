@@ -307,13 +307,50 @@ fn save_sets_a_success_notice() {
     assert!(a.notice.is_none() && a.undo_stack().is_empty());
 }
 
+// ── Task 074 (D-54): the recovery action's target belongs to the problem ──
+
 #[test]
-fn problem_action_routes_to_settings() {
+fn an_open_settings_problem_opens_settings() {
     let mut a = fresh();
+    assert_ne!(a.tab, crate::selection::WorkspaceTab::Settings);
     a.last_problem = Some(apimokka_model::FriendlyProblem::port_in_use(8080));
     a.update(Message::ProblemAction);
     assert_eq!(a.tab, crate::selection::WorkspaceTab::Settings);
     assert!(a.last_problem.is_none(), "problem cleared after action");
+}
+
+#[test]
+fn a_retry_problem_retries_the_save_and_does_not_open_settings() {
+    let mut a = fresh();
+    let path = first_fallback_path(&a);
+    a.update(Message::SelectFileRoute(path.clone()));
+    a.fallback_drafts.insert(
+        path,
+        iced::widget::text_editor::Content::with_text("{\"a\":1}"),
+    );
+    let tab = a.tab;
+    assert_ne!(tab, crate::selection::WorkspaceTab::Settings);
+    a.last_problem = Some(apimokka_model::FriendlyProblem::save_failed());
+    a.update(Message::ProblemAction);
+    assert_eq!(a.tab, tab, "Retry is not Open Settings");
+    assert!(a.last_problem.is_none(), "problem cleared after action");
+    assert!(
+        matches!(
+            crate::shell::view::active_banner(&a),
+            Some(crate::shell::view::ActiveBanner::Undo)
+        ),
+        "the retry saved the draft: the save's own undo entry stands"
+    );
+}
+
+#[test]
+fn a_problem_that_offers_no_action_is_not_acted_on() {
+    let mut a = fresh();
+    let tab = a.tab;
+    a.last_problem = Some(apimokka_model::FriendlyProblem::trace_disconnected());
+    a.update(Message::ProblemAction);
+    assert_eq!(a.tab, tab);
+    assert!(a.last_problem.is_some(), "nothing was dispatched");
 }
 
 #[test]

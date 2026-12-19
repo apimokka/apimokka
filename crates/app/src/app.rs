@@ -527,6 +527,9 @@ pub struct App {
     /// D-41: the undo banner's ✕ was pressed. Hides that banner until the
     /// next entry reaches the undo stack; the history itself is untouched.
     pub undo_banner_dismissed: bool,
+    /// Task 073: the redo banner's ✕ was pressed. Hides that banner until the
+    /// next undo puts something on the redo stack; the stack itself is untouched.
+    pub redo_banner_dismissed: bool,
     /// MK-064 §4b: the notice standing now is a save outcome that names the
     /// field a standing rejection is about, so it takes that rejection's
     /// place (one statement per subject). It is only read while `notice` is
@@ -637,6 +640,7 @@ impl App {
             notice: None,
             notice_replaces_rejection: false,
             undo_banner_dismissed: false,
+            redo_banner_dismissed: false,
         };
         (app, iced::Task::none())
     }
@@ -718,6 +722,8 @@ impl App {
                 use crate::shell::view::{ActiveBanner, active_banner};
                 if matches!(active_banner(self), Some(ActiveBanner::Undo)) {
                     self.undo_banner_dismissed = true;
+                } else if matches!(active_banner(self), Some(ActiveBanner::Redo)) {
+                    self.redo_banner_dismissed = true;
                 } else {
                     self.notice = None;
                     self.notice_replaces_rejection = false;
@@ -727,9 +733,25 @@ impl App {
                 self.clear_transient_problem();
             }
             Message::ProblemAction => {
-                if self.last_problem.is_some() {
-                    self.tab = crate::selection::WorkspaceTab::Settings;
+                // Task 074 (D-54): the target belongs to the problem. The
+                // handler used to open Settings whatever the button said.
+                let action = self
+                    .last_problem
+                    .as_ref()
+                    .and_then(|problem| problem.action);
+                if let Some(action) = action {
                     self.clear_transient_problem();
+                    match action {
+                        apimokka_model::RecoveryAction::OpenSettings => {
+                            self.tab = crate::selection::WorkspaceTab::Settings;
+                        }
+                        apimokka_model::RecoveryAction::Retry => {
+                            // The only producer of a Retry is a failed save
+                            // (`FriendlyProblem::save_failed`), so retrying
+                            // is saving again.
+                            self.update_reducer(Message::Save);
+                        }
+                    }
                 }
             }
 
@@ -2717,6 +2739,9 @@ impl App {
         if let Some(session) = self.snapshot.as_mut() {
             if success {
                 session.redo_stack.push(command);
+                // Task 073: something new is waiting to be redone, so the
+                // banner that offers it is shown afresh.
+                self.redo_banner_dismissed = false;
             } else if !session.faulted {
                 session.undo_stack.push(command);
             }
@@ -4590,7 +4615,6 @@ impl App {
             .unwrap_or(&[])
     }
 
-    #[cfg(test)]
     pub(crate) fn redo_stack(&self) -> &[HistoryEntry] {
         self.snapshot
             .as_ref()
@@ -5098,4 +5122,13 @@ fn mock_fallback_content() -> std::collections::HashMap<String, String> {
         .into(),
     );
     m
+}
+
+/// The locale key for the words on a recovery button (task 074, D-54). The
+/// model names the action; the application names it in the user's language.
+pub(crate) fn recovery_label(action: apimokka_model::RecoveryAction) -> Key {
+    match action {
+        apimokka_model::RecoveryAction::Retry => Key::ErrorActionRetry,
+        apimokka_model::RecoveryAction::OpenSettings => Key::ErrorActionOpenSettings,
+    }
 }

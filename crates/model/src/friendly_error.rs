@@ -9,6 +9,23 @@
 //! Lives in the model crate so it has no UI dependency — the GUI renders it,
 //! the (eventual) engine integration produces it.
 
+/// What the recovery button on a problem does (task 074, D-54).
+///
+/// The target belongs to the problem, not to whoever handles the button: a
+/// *Retry* must never open Settings. One variant per label the design names
+/// (MK-039 §2); a producer that needs another action adds a variant here, and
+/// the compiler then names every place that has to decide what it means. The
+/// words on the button are the application's, from the locale tables
+/// (`Key::ErrorActionRetry`, `Key::ErrorActionOpenSettings`), so the model
+/// stays free of any language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryAction {
+    /// Try the failed operation again (here: the save).
+    Retry,
+    /// Go to Settings, where the cause can be changed.
+    OpenSettings,
+}
+
 /// A user-facing problem with a clear cause and next step.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FriendlyProblem {
@@ -19,21 +36,30 @@ pub struct FriendlyProblem {
     /// Technical detail (errno, raw message). Shown inline in Expert mode,
     /// collapsed behind "Show details" in Guided mode. (RFC MK-040)
     pub technical_detail: Option<String>,
-    /// Optional label for a recovery action button (e.g. "Open Settings").
-    pub action_label: Option<String>,
+    /// The recovery button this problem offers, if any.
+    ///
+    /// **This is an integration surface, not dead code (D-54).** The
+    /// constructors below (`port_in_use`, `save_failed`, `helper_failed`,
+    /// `trace_disconnected`) describe conditions this application cannot
+    /// produce by design: it runs no server, writes no file and connects to
+    /// no trace transport. Their producers arrive with production integration
+    /// (R2). Until then only tests construct them, on purpose; deleting them
+    /// would mean rebuilding them at integration, and leaving them
+    /// unexplained invites the same defect to be filed again. See MK-039 §2.
+    pub action: Option<RecoveryAction>,
 }
 
 impl FriendlyProblem {
     pub fn new(
         title: impl Into<String>,
         detail: impl Into<String>,
-        action_label: Option<&str>,
+        action: Option<RecoveryAction>,
     ) -> Self {
         Self {
             title: title.into(),
             detail: detail.into(),
             technical_detail: None,
-            action_label: action_label.map(|s| s.to_string()),
+            action,
         }
     }
 
@@ -49,7 +75,7 @@ impl FriendlyProblem {
             format!("Port {port} is already in use"),
             "Another process is using this port. Stop it, or change the \
              listener port in Settings.",
-            Some("Open Settings"),
+            Some(RecoveryAction::OpenSettings),
         )
         .with_technical(format!("bind {port}: address already in use (EADDRINUSE)"))
     }
@@ -60,7 +86,7 @@ impl FriendlyProblem {
             "Save failed",
             "Could not write the file. Check write permissions or choose \
              another path, then retry.",
-            Some("Retry"),
+            Some(RecoveryAction::Retry),
         )
         .with_technical("io::ErrorKind::PermissionDenied")
     }
@@ -70,7 +96,7 @@ impl FriendlyProblem {
         Self::new(
             "The server could not start",
             "Check the listener and TLS settings, then try again.",
-            Some("Open Settings"),
+            Some(RecoveryAction::OpenSettings),
         )
         .with_technical(reason.to_string())
     }
