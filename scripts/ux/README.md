@@ -16,6 +16,17 @@ capture then exposes other sessions). What *is* floated and resized on the
 host, by `lib.sh`'s own helpers, is the nested compositor's disposable
 container window — never the application under test.
 
+**The machine must be quiet.** Before anything launches, `ux_machine_guard`
+reads the 1-minute load average, GPU busy percent and the number of processes
+holding the render node, records all three in the run's `-MACHINE.env` and
+manifest, and **refuses above a provisional line of 8.0** (`UX_IGNORE_LOAD=1`
+overrides). Under load the scripted keystrokes outrun the repaint and land on
+the wrong control: on 2026-12-19 that cost seven runs and produced six
+plausible-looking wrong frames before anyone read `/proc/loadavg`. Evidence so
+far: passes at **2.87** and **7.67**, failures at **15.0–15.8**. **A build or
+gate you ran yourself counts towards the load** — after a full gate this machine
+read 24.7, so the order is gate, let it settle, then rig.
+
 **Input:** `wtype`, speaking `zwp_virtual_keyboard_manager_v1` against the
 nested compositor's own socket — the only path that reaches apimokka's
 native-Wayland surface at all. `xdotool` is not used anywhere in this

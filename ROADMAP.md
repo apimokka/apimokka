@@ -345,9 +345,14 @@ at which the rig passes; the last green run, earlier the same day, was on a
 quiet machine, and the dev team's control run on a stashed tree failed
 identically. **Confirmed the same day by a fourth run**: with the other sessions finished
 — load **2.87**, GPU busy **0 %** — all six frames reproduced exactly, at
-the same code. The failing runs were at load **15.0–15.8**. **Consequence for
-the programme: L2 capture evidence cannot be obtained while another team's job
-is running**, which is the owner's
+the same code. The failing runs were at load **15.0–15.8**. **Guarded from 2026-12-20 by task 072** (`e8dfdeb`): the rig reads the load,
+the GPU and the render node before it launches anything, records all three in
+every run's manifest pass or fail, and refuses above a provisional 8.0 with a
+message naming the number and the remedy. The line now has four data points
+rather than two — passes at 2.87 and **7.67**, failures at 15.0–15.8 —
+so it sits just above a known-good run and well below every known-bad one.
+**Consequence for the programme: L2 capture evidence cannot be obtained while
+another team's job is running**, which is the owner's
 serialisation rule seen from the inside. Code review and the gate are
 unaffected — only the pixels are. When this happens the acceptance is held
 and the register row stays open; it is not waived on the argument that the
