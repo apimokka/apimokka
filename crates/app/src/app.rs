@@ -4641,10 +4641,6 @@ fn rebind_command(command: &mut HistoryEntry, map: &std::collections::HashMap<No
     }
 }
 
-/// Task 014 §3/§4 — the selected-row-plus-arrow-keys idiom shared by the
-/// command palette and the mode picker. Clamps a selection index to a list
-/// that may have shrunk (typing narrows the palette's filter): never selects
-/// out of range, and an empty list always clears the selection.
 /// D-61: the config-file path a new workspace is created with, from the
 /// folder the wizard collected. `None` when the field is empty, so the
 /// starter's own default stands. Joined as text with exactly one separator;
@@ -4662,6 +4658,10 @@ fn wizard_config_path(folder: &str) -> Option<String> {
     Some(format!("{folder}{separator}apimock.toml"))
 }
 
+/// Task 014 §3/§4 — the selected-row-plus-arrow-keys idiom shared by the
+/// command palette and the mode picker. Clamps a selection index to a list
+/// that may have shrunk (typing narrows the palette's filter): never selects
+/// out of range, and an empty list always clears the selection.
 fn clamp_selection(selected: Option<usize>, list_len: usize) -> Option<usize> {
     if list_len == 0 {
         return None;
