@@ -39,3 +39,22 @@ Three platforms are a stated project goal and two of them have never had the
 application started on them; this closes the cheaper half of that gap for the
 price of a coffee. If it does not fit today, it waits — nothing downstream of it
 is dated.
+
+---
+
+## Result — passed, 2026-12-19
+
+**The owner ran this on a Windows 11 VM and reports all five steps passed.**
+That is the first time apimokka has been *started* on a platform other than
+Linux, and it closes the cheaper half of the three-platform goal: CI says the
+workspace builds and its logic holds on Windows, and now a person says the
+window appears, draws, accepts typing and resizes there.
+
+**What the record does not have**, and nobody should pretend otherwise: the
+step-5 number — where the window stops shrinking on Windows — was not captured,
+only that it stopped. Our 880×700 floor is a Linux measurement. Worth a glance
+if the VM is ever open again; not worth opening it for.
+
+**macOS has still never had the application started on it.** CI covers it at the
+same level Windows had before today. That gap is now the only one of its kind
+left, and no one on this project has a Mac.

@@ -3,28 +3,36 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.91%2B-orange.svg)](https://www.rust-lang.org)
 
-**A desktop GUI mockup for [apimock-rs](https://github.com/nabbisen/apimock-rs) — the Rhai-scriptable HTTP mock server.**
+**A desktop GUI for [apimock-rs](https://github.com/nabbisen/apimock-rs) — the Rhai-scriptable HTTP mock server.**
 
 ---
 
 ## Overview
 
-apimokka is a UI/UX prototype demonstrating the full screen flow of a desktop
-GUI for apimock-rs. It covers workspace management, visual rule editing,
-live-request tracing, server settings, and audience-mode switching — built on
-[iced 0.14](https://github.com/iced-rs/iced) and
+apimokka is a desktop interface for apimock-rs: workspace management, visual
+rule editing, live-request tracing, server settings, and audience-mode
+switching — built on [iced 0.14](https://github.com/iced-rs/iced) and
 [snora 0.42](https://crates.io/crates/snora) with the Snora Design system.
+It builds and its tests pass on Linux, macOS and Windows.
 
-This is a **mockup only** — no file I/O, no live server connection. All workspace
-data is mock data seeded at startup. The goal is to validate screen flows and UX
-patterns before writing production integration code.
+**What it does not do, stated precisely, because the boundary is deliberate:**
+no file I/O, no live server connection, no persistence. Every workspace is
+seeded in memory at startup and nothing is written to disk, so nothing you do
+in it can damage a real configuration — and nothing you do in it is kept.
+Production integration with the engine is the next milestone.
+
+**What is not imitated:** rule matching is apimock-rs's own `apimock-routing`,
+linked in as an ordinary dependency, and the match-test screen evaluates
+through it. Where that was not possible, the behaviour is held to the engine's
+own crates by conformance oracles in the gate rather than to our reading of
+them.
 
 ---
 
 ## Why / When
 
-Use this mockup to:
-- Evaluate the proposed screen architecture before committing to production code
+Use it to:
+- Evaluate the screen architecture before committing to production integration
 - Walk through the Guided / Expert audience-mode UX with stakeholders
 - Review the visual rule builder, trace screen, and workspace wizard with real users
 - Identify missing i18n keys or accessibility gaps early
