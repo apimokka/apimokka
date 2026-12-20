@@ -143,3 +143,23 @@ fn the_result_names_what_was_compared_in_both_locales_only_when_it_differs() {
         assert!(lines.iter().all(|l| !l.contains(&label[..6])), "{lines:?}");
     }
 }
+
+#[test]
+fn a_configured_value_is_never_decoded_only_the_request_is() {
+    // Added at review (task 079). The seven tests above pin decode-then-
+    // normalise for the request and normalise for the configured value, but
+    // none of them fails if the configured value is decoded as well -- an
+    // over-reach that reads like symmetry and is not what the server does.
+    // A rule written in encoded form stays encoded there, so it cannot match
+    // a request that has just been decoded.
+    assert_eq!(
+        outcome("/my%20file", UrlPathOp::Equal, "/my%20file"),
+        TestRuleOutcome::NoMatch
+    );
+    // And the pair it is easily confused with: the same rule written plainly
+    // does match the encoded request, which is the register row's own case.
+    assert_eq!(
+        outcome("/my file", UrlPathOp::Equal, "/my%20file"),
+        TestRuleOutcome::Matched
+    );
+}
