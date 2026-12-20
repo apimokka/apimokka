@@ -80,7 +80,8 @@ pub enum Key {
     DashPinnedSection,
     DashRecentSection,
     DashLastOpened,
-    DashPinToggle,
+    DashPinToggle,         // the unpinned row's toggle: what pressing does (pin)
+    DashUnpinToggle,       // the pinned row's toggle: what pressing does (unpin)
     DashNoWorkspacesFound, // "No workspaces found." — search yields nothing
 
     // ── Wizard (S-02) ─────────────────────────────────────────────────────

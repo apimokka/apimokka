@@ -647,6 +647,29 @@ pub fn naked(theme: &Theme, _status: iced::widget::button::Status) -> iced::widg
     }
 }
 
+/// The row pin toggle's style (task 080 D-72, task 081 D-73/D-74): the filled
+/// (primary) button when pinned; when not, the secondary button **plus the row
+/// card's own 1 px token border**. Its fill alone measured 1.08:1 against the
+/// Dashboard's white page (D-74), so the edge is the border `card_style` already
+/// draws on the card beside it, not a new colour. Fill and edge are two carriers
+/// of "unpinned"; the bubble's wording (`Key::DashPinToggle` / `DashUnpinToggle`)
+/// is the third, and the only one the headless harness can read.
+pub fn pin_toggle_style(
+    pinned: bool,
+) -> impl Fn(&Theme, iced::widget::button::Status) -> iced::widget::button::Style + Copy {
+    move |t, status| {
+        if pinned {
+            iced::widget::button::primary(t, status)
+        } else {
+            let base = iced::widget::button::secondary(t, status);
+            iced::widget::button::Style {
+                border: surface_border(t, 1.0, base.border.radius),
+                ..base
+            }
+        }
+    }
+}
+
 // ── Parent-row selected style (rule set headers) ──────────────────────────────
 //
 // Visually distinct from card_selected_style (which uses the primary tint).

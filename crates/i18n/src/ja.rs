@@ -71,7 +71,8 @@ pub fn t(key: Key) -> &'static str {
         Key::DashPinnedSection => "ピン留め",
         Key::DashRecentSection => "最近使用",
         Key::DashLastOpened => "最終開封",
-        Key::DashPinToggle => "ピン留め",
+        Key::DashPinToggle => "ピン留めする",
+        Key::DashUnpinToggle => "ピン留めを外す",
         Key::DashNoWorkspacesFound => "ワークスペースが見つかりません。",
         Key::WizardTitle => "ワークスペースを作成",
         Key::WizardIntroHint => {

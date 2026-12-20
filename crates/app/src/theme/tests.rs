@@ -881,3 +881,112 @@ fn the_fixture_would_have_seen_the_old_pairing() {
         );
     }
 }
+
+// ── D-74 (task 081): a control's edge against its page ────────────────────
+//
+// Two fixtures measure text (`muted_surfaces` on a container surface,
+// `filled_control_text` on a control's fill). Neither measures the **edge of
+// a control against the page it sits on**, which WCAG 1.4.11 asks 3:1 of. The
+// unpinned pin toggle was the case: its fill `#F4F6F8` on the Dashboard's
+// white page is 1.08:1, so only its emoji was visible. This is the third
+// sibling: each entry is a control whose boundary is what makes it a control,
+// with its own style supplying fill and border, in every state it is seen in.
+
+/// The page a Dashboard row control sits on. The row cards beside the toggle
+/// (`card_style`) stand on the same page, so they are listed as the standard
+/// the toggle is held to: "take theirs rather than inventing".
+fn control_edges(t: &Theme) -> Vec<(&'static str, ButtonStatus, Color, Color)> {
+    // (name, state, edge colour, fill). A control is bounded if its edge OR
+    // its fill clears 3:1 against the page; the test takes the larger.
+    let mut rows = Vec::new();
+    for (_, status) in BUTTON_STATES {
+        let s = pin_toggle_style(false)(t, status);
+        rows.push((
+            "unpinned pin toggle",
+            status,
+            s.border.color,
+            button_fill(&s),
+        ));
+    }
+    rows
+}
+
+#[test]
+fn a_control_edge_meets_3_to_1_against_its_page_in_all_presets_and_states() {
+    let mut failures = Vec::new();
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let page = page_of(&t);
+        let rows = control_edges(&t);
+        assert!(
+            rows.len() >= 3,
+            "the fixture lists the toggle in three states"
+        );
+        for (name, status, edge, fill) in rows {
+            let r_edge = ratio(edge, page);
+            let r_fill = ratio(over(fill, page), page);
+            let seen = r_edge.max(r_fill);
+            println!(
+                "{} {name} ({status:?}): edge {r_edge:.2}:1, fill {r_fill:.2}:1",
+                p.name
+            );
+            if seen < 3.0 {
+                failures.push(format!("{} {name} {status:?} {seen:.2}:1", p.name));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "below 3:1 against the page: {failures:?}"
+    );
+}
+
+#[test]
+fn the_unpinned_edge_is_the_row_cards_own_border() {
+    // "No new colour": the toggle's edge is `card_style`'s border, token for
+    // token and width for width, in every preset.
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let card = card_style(&t).border;
+        let toggle = pin_toggle_style(false)(&t, ButtonStatus::Active).border;
+        assert_eq!(toggle.color, card.color, "{} colour", p.name);
+        if !p.high_contrast {
+            assert_eq!(toggle.width, card.width, "{} width", p.name);
+        }
+    }
+}
+
+#[test]
+fn the_fixture_would_have_seen_the_old_unpinned_button() {
+    // The defect pinned as a number: the secondary fill alone, no border, is
+    // nowhere near 3:1 against the page in the Light preset.
+    let p = &presets()[0];
+    let t = snora_theme(&p.tokens);
+    let page = page_of(&t);
+    let old = button::secondary(&t, ButtonStatus::Active);
+    let r = ratio(over(button_fill(&old), page), page);
+    println!(
+        "{} the secondary fill on the page: {r:.2}:1 (the D-74 defect)",
+        p.name
+    );
+    assert!(
+        r < 3.0 && old.border.width == 0.0,
+        "{r:.2}:1 — if the bare secondary button now passes, the premise is gone"
+    );
+}
+
+#[test]
+fn the_pinned_and_unpinned_toggles_differ_in_fill_and_edge_in_every_state() {
+    // Y1 (task 080 review): both states drawn `button::secondary`. Each state
+    // of each preset must tell the two apart in both what fills and what
+    // bounds the button, not just one of them.
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        for (state, status) in BUTTON_STATES {
+            let on = pin_toggle_style(true)(&t, status);
+            let off = pin_toggle_style(false)(&t, status);
+            assert_ne!(on.background, off.background, "{} {state}: fill", p.name);
+            assert_ne!(on.border, off.border, "{} {state}: edge", p.name);
+        }
+    }
+}

@@ -424,14 +424,18 @@ ux_isolation_env() {
 # the source how each path is resolved rather than assume. This is that
 # reading, re-done on every run: no production source under crates/ touches
 # the filesystem, the environment or a home directory. The one allowed hit is
-# a `#[cfg(test)]` module that scans the source tree. A new hit means the
+# a `#[cfg(test)]` module that scans the source tree; the other is the pin
+# toggle's render test (task 081), which writes a snapshot hash under the
+# system temp dir because `iced_test` exports its pixels only through a file.
+# A new hit means the
 # application has started reading state: stop, and seed the isolated XDG
 # directories deliberately instead of letting the run pass vacuously.
 ux_assert_app_reads_no_files() {
     local root=$1 hits
     hits=$(cd -- "$root" && grep -rnE 'std::fs|fs::|File::|read_to_string|env::var|env::args|XDG|dirs::|directories::|home_dir|current_dir|temp_dir' \
         crates/app/src crates/model/src crates/i18n/src 2>/dev/null |
-        grep -v '^crates/app/src/app/dialog_default_action\.rs:' || true)
+        grep -v -e '^crates/app/src/app/dialog_default_action\.rs:' \
+            -e '^crates/app/src/app/dashboard_pin_tests\.rs:' || true)
     [[ -z "$hits" ]] ||
         ux_die "the application source now touches files or the environment — the isolation below is no longer vacuous; review and seed it deliberately:
 $hits"

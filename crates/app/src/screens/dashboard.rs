@@ -158,11 +158,11 @@ fn workspace_row(
 }
 
 /// The row's pin toggle (task 080, D-72): a pressable control on every row,
-/// pinned or not — filled when pinned, a plain secondary button when not, so
-/// both states are legible and neither is an empty cell. `Key::DashPinToggle`
-/// names it (hover/focus bubble). Pinning is session state; see
-/// `App::pinned_workspaces`.
-fn pin_toggle(
+/// pinned or not — filled when pinned, an outlined secondary button when not
+/// (`theme::pin_toggle_style`), so both states are legible and neither is an
+/// empty cell. The hover bubble says what pressing does (`pin_label`). Pinning
+/// is session state; see `App::pinned_workspaces`.
+pub(crate) fn pin_toggle(
     app: &App,
     name: String,
     pinned: bool,
@@ -174,12 +174,8 @@ fn pin_toggle(
     let btn = button(glyph)
         .on_press(Message::DashPinToggle(name))
         .padding(Padding::from([space::S2, space::S3]))
-        .style(if pinned {
-            iced::widget::button::primary
-        } else {
-            iced::widget::button::secondary
-        });
-    let bubble = pin_bubble(app);
+        .style(theme::pin_toggle_style(pinned));
+    let bubble = pin_bubble(app, pinned);
     // `space::S1` gives the cursor border room, as for the Create button.
     container(
         iced::widget::tooltip(btn, bubble, iced::widget::tooltip::Position::Top).gap(space::S1),
@@ -193,12 +189,23 @@ fn pin_toggle(
     .into()
 }
 
+/// What pressing the toggle will do, as words (D-73): "Pin" on an unpinned row,
+/// "Unpin" on a pinned one. The label is a name for the *press*, so it is
+/// never the opposite of what the press does.
+pub(crate) fn pin_label(app: &App, pinned: bool) -> &'static str {
+    app.t(if pinned {
+        Key::DashUnpinToggle
+    } else {
+        Key::DashPinToggle
+    })
+}
+
 /// The toggle's label, drawn as a bubble on hover. Its own function because
 /// the tooltip overlay's contents cannot be reached by the headless harness
 /// (the overlay does not implement `operate`), so the text is tested here.
-pub(crate) fn pin_bubble(app: &App) -> Element<'static, Message> {
+pub(crate) fn pin_bubble(app: &App, pinned: bool) -> Element<'static, Message> {
     container(
-        text(app.t(Key::DashPinToggle).to_owned())
+        text(pin_label(app, pinned).to_owned())
             .size(size::BODY_SMALL)
             .line_height(theme::line_height::body_small()),
     )

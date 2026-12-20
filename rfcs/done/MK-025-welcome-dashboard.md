@@ -162,3 +162,13 @@ rows it buys a participant nothing — the 📌 state is already visible on the 
 that holds it. Rows are neither grouped nor re-sorted. The "Layout sketch" and
 the "Pinned section" row above therefore describe the production screen, not
 this one; a production Dashboard with a long list would reopen the question.
+
+**Amendment 2026-12-21 — the toggle says which way it is (D-73, D-74, task 081).**
+The toggle's hover/focus label names what *pressing* will do: "Pin workspace"
+on an unpinned row, "Unpin workspace" on a pinned one (「ピン留めする」 /
+「ピン留めを外す」). The state has three carriers — the fill (pinned is the filled
+button), the edge (an unpinned button carries the row card's own 1 px token
+border; its fill alone measured 1.08:1 against the white page, its edge
+measures 3.38:1 Light / 3.81:1 Dark) and the label — and the last is the one
+the headless harness can read. `theme/tests.rs` gained the third contrast
+fixture, a control's edge against its page.

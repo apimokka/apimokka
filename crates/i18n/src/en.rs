@@ -76,6 +76,7 @@ pub fn t(key: Key) -> &'static str {
         Key::DashRecentSection => "Recent",
         Key::DashLastOpened => "Last opened",
         Key::DashPinToggle => "Pin workspace",
+        Key::DashUnpinToggle => "Unpin workspace",
         Key::DashNoWorkspacesFound => "No workspaces found.",
 
         Key::WizardTitle => "Create workspace",
