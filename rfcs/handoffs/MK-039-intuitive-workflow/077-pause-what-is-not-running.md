@@ -41,6 +41,18 @@ yourself**, which is why it is a numbered task and not a note.
    read. Nothing else changes: not its colour, its position, its words, or when
    it appears.
 
+## Added 2026-12-21, from task 081's review — one judgement, not two
+
+6. **The unpinned pin toggle's outline is square beside rounded row cards.**
+   Task 081 read "take the cards' border" as colour and width and kept the
+   button's own radius, which is a defensible reading and looks fine; it is
+   still a visual inconsistency on the first screen a participant meets. Decide
+   it **with D-70's pill-shaped strip above**, because both are the same
+   question — a container borrowing part of another's shape — and I would
+   rather have one answer applied twice than two answers that differ.
+   `screens/dashboard.rs`, `theme::pin_toggle_style`. If your answer is "leave
+   the radius alone", say why and leave it; this is not a change I am ordering.
+
 ## Do not
 
 - Do not touch the three cases task 076 built, their keys, or the wording test.
