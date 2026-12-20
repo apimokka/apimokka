@@ -44,6 +44,7 @@ fn dialog_renders_all_outcomes_in_both_locales() {
             app.test_rule.result = Some(TestRuleResult {
                 outcome,
                 diagnostics: Vec::new(),
+                compared_path: None,
                 conditions: vec![crate::match_test::ConditionResult {
                     condition: ConditionIdentity::Method,
                     outcome: match outcome {
@@ -104,6 +105,7 @@ fn the_only_unable_to_verify_reason_left_is_a_method_and_it_reads_in_both_locale
         let result = TestRuleResult {
             outcome: TestRuleOutcome::Unsupported,
             diagnostics: Vec::new(),
+            compared_path: None,
             conditions: vec![crate::match_test::ConditionResult {
                 condition: ConditionIdentity::Method,
                 outcome: ConditionOutcome::Unsupported {
@@ -157,7 +159,7 @@ fn a_verifiable_rule_discloses_no_limitation_and_an_unmatchable_method_does() {
         ..apimokka_model::RulePayload::default()
     });
     app.test_rule.method = "GET".into();
-    app.test_rule.url_path = "the-end".into();
+    app.test_rule.url_path = "/the/end".into();
     app.test_rule.result = None;
 
     assert!(unsupported_conditions(app.selected_rule().map(|rule| &rule.payload)).is_empty());

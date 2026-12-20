@@ -248,6 +248,12 @@ pub(crate) fn result_lines(app: &App, result: &crate::match_test::TestRuleResult
             condition_label(app, &condition.condition),
             outcome_label(app, &condition.outcome)
         ));
+        // What the engine compared, when that is not what was typed (D-67).
+        if condition.condition == ConditionIdentity::UrlPath
+            && let Some(path) = &result.compared_path
+        {
+            lines.push(format!("{}: {path}", app.t(Key::TestRuleComparedPath)));
+        }
     }
     lines
 }

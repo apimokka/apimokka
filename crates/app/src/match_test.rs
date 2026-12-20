@@ -5,6 +5,8 @@ mod input;
 mod result;
 
 use apimock_routing::rule_set::rule::when::request::headers::{HeaderConditionStatement, Headers};
+use apimock_routing::rule_set::rule::when::request::url_path::UrlPath;
+use apimock_routing::util::http::{normalize_url_path, percent_decode_url_path};
 use apimokka_model::{BodyOp, RulePayload};
 use engine::{body_operator, header_operator, method_operator, url_operator};
 use input::{parse_headers, parse_request_method};
@@ -35,6 +37,7 @@ pub fn evaluate(rule: Option<&RulePayload>, request: TestRequest<'_>) -> TestRul
                 scope: DiagnosticScope::Selection,
                 reason: EvaluationError::NoRuleSelected,
             }],
+            compared_path: None,
         };
     };
 
@@ -55,10 +58,15 @@ pub fn evaluate(rule: Option<&RulePayload>, request: TestRequest<'_>) -> TestRul
         conditions.push(result);
     }
 
+    let mut compared_path = None;
     if let Some(op) = rule.url_path_op {
+        let prepared = prepare_request_path(request.url_path);
+        if prepared != request.url_path {
+            compared_path = Some(prepared.clone());
+        }
         conditions.push(ConditionResult {
             condition: ConditionIdentity::UrlPath,
-            outcome: pass_fail(url_operator(op).is_match(request.url_path, &rule.url_path)),
+            outcome: pass_fail(rule_url_path(rule, op).is_match(&prepared)),
         });
     }
 
@@ -115,6 +123,29 @@ pub fn evaluate(rule: Option<&RulePayload>, request: TestRequest<'_>) -> TestRul
         outcome,
         conditions,
         diagnostics,
+        compared_path,
+    }
+}
+
+/// The request path as the server prepares it before any rule sees it: the
+/// engine's own percent-decode, then the engine's own normalisation, in that
+/// order (apimock-routing 6.4.0). No prefix: neither `RuleSetView` nor
+/// `RootSettings` represents a rule-set prefix, so there is none to pass
+/// (gap recorded with task 079).
+fn prepare_request_path(typed: &str) -> String {
+    normalize_url_path(&percent_decode_url_path(typed), None)
+}
+
+/// The rule's path condition as the engine holds it after load: `value` as
+/// configured, `value_with_prefix` normalised (no prefix, as above). The
+/// per-operator choice between the two — `Contains` reads the raw value, every
+/// other operator the normalised one — is the engine's own `UrlPath::is_match`,
+/// not repeated here.
+fn rule_url_path(rule: &RulePayload, op: apimokka_model::UrlPathOp) -> UrlPath {
+    UrlPath {
+        value: rule.url_path.clone(),
+        value_with_prefix: normalize_url_path(&rule.url_path, None),
+        op: Some(url_operator(op)),
     }
 }
 

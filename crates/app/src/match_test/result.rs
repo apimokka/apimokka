@@ -11,6 +11,9 @@ pub struct TestRuleResult {
     pub outcome: TestRuleOutcome,
     pub conditions: Vec<ConditionResult>,
     pub diagnostics: Vec<RequestDiagnostic>,
+    /// The path the engine actually compared, set only when preparing it
+    /// (decode, then normalise) changed what was typed.
+    pub compared_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

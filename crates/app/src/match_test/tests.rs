@@ -2,6 +2,7 @@ mod aggregation;
 mod body;
 mod input;
 mod matrix;
+mod path_preparation;
 mod screen;
 
 use apimokka_model::RulePayload;

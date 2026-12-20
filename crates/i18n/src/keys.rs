@@ -345,6 +345,7 @@ pub enum Key {
     TestRuleHint,
     TestRuleMethod,
     TestRulePath,
+    TestRuleComparedPath,
     TestRuleHeaders,
     TestRuleBody,
     TestRuleResultHint,

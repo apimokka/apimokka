@@ -309,6 +309,7 @@ pub fn t(key: Key) -> &'static str {
         }
         Key::TestRuleMethod => "メソッド",
         Key::TestRulePath => "パス",
+        Key::TestRuleComparedPath => "比較に使ったパス",
         Key::TestRuleHeaders => "ヘッダー（name: value、1行1件）",
         Key::TestRuleBody => "ボディ（JSON）",
         Key::TestRuleResultHint => "テストを実行して条件ごとの結果を確認してください。",

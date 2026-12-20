@@ -321,6 +321,7 @@ pub fn t(key: Key) -> &'static str {
         Key::TestRuleHint => "Dry-run match against the selected rule. No network traffic.",
         Key::TestRuleMethod => "Method",
         Key::TestRulePath => "Path",
+        Key::TestRuleComparedPath => "Compared as",
         Key::TestRuleHeaders => "Headers (name: value, one per line)",
         Key::TestRuleBody => "Body (JSON)",
         Key::TestRuleResultHint => "Run the test to see condition-by-condition result.",
