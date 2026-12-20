@@ -1363,6 +1363,17 @@ M3 exposes a `ReloadRequired`/external-change event seam but implements no file
 watcher or merge. Later production work must ask before replacing dirty state.
 External edits never mutate the current in-memory snapshot behind the port.
 
+**The fallback editor is app-side (D-63, 2026-12-20).** `EditIntent` has no
+fallback variant and `FileNodeView` carries no body, so a fallback file's
+content and its status code both live only in the app's four fallback maps
+(`fallback_saved`, `fallback_drafts`, `fallback_status_saved`,
+`fallback_status_draft`) and are treated symmetrically throughout: draft,
+saved, dirty, commit, discard, and the global save's fallback leg. "Saved" here
+means committed to the session's saved state, as everywhere else in the mockup.
+R2 must carry **both** — `EditIntent` variants for a fallback file's body and
+status, and a body on the file view — **together or not at all**. A status that
+outlives the content it describes would be worse than neither.
+
 ### 8. Preparation seam and file boundaries
 
 Before behavior implementation:

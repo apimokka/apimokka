@@ -486,14 +486,28 @@ pub struct App {
     pub middleware_section_open: bool,
 
     // ── Fallback file editor state (MK-038 two-buffer lifecycle) ──────────
-    /// Saved baseline per file path — what is "on disk".
+    //
+    // These four maps are the session's own storage for a surface the
+    // workspace port cannot express (D-63). `EditIntent` has no fallback
+    // variant and `FileNodeView` carries no body, so a fallback file's content
+    // AND its status exist only here, and "saved" means "committed to the
+    // session's saved state" — the same thing it means everywhere else in this
+    // application. Content and status are deliberately symmetric: both have a
+    // draft and a saved side, both feed `is_fallback_dirty`, `fallback_commit`
+    // (with `status_before` for undo), `discard_all_changes` and the global
+    // save's fallback leg. Production (R2) must carry both together or not at
+    // all; see MK-053 §7 and MK-063.
+    /// Saved baseline per file path — what is "on disk" (see the note above:
+    /// in this application, the session's saved state).
     pub fallback_saved: std::collections::HashMap<String, String>,
     /// Draft editor buffers per file path; created lazily on first open.
     /// `text_editor::Content` is stateful (rope) and intentionally not Clone.
     pub fallback_drafts: std::collections::HashMap<String, iced::widget::text_editor::Content>,
-    /// Saved status code per file path (default "200 OK").
+    /// Saved status code per file path (default "200 OK"). App-side, with
+    /// `fallback_saved` — D-63.
     pub fallback_status_saved: std::collections::HashMap<String, String>,
-    /// Draft status code per file path.
+    /// Draft status code per file path. App-side, with `fallback_drafts` —
+    /// D-63.
     pub fallback_status_draft: std::collections::HashMap<String, String>,
 
     // ── MK-039: friendly feedback state ───────────────────────────────────

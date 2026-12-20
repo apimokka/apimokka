@@ -97,6 +97,15 @@ per-file save, `written_keys` for a global one, and only `written_keys` when a
 partial failure stopped the rest. One entry per save, never one per file, so
 one step back reverses one user action.
 
+**What "written" means here (D-63, 2026-12-20).** The fallback editor is
+app-side in this application: the workspace port has no fallback `EditIntent`
+and the file view carries no body, so a fallback file's content **and** status
+live only in the session's four fallback maps, treated symmetrically (draft,
+saved, dirty, commit with `status_before`, discard, the save leg). A save
+commits to the session's saved state, not to a file; nothing about this entry
+is asymmetric between content and status. R2 must carry both together — see
+[MK-053](./MK-053-integration-boundary-and-workspace-adapter.md) §7.
+
 **The workspace half is out of scope.** Rule edits auto-save and already carry
 their own entries, and the save-diff drawer is their surface (MK-032). Undoing
 a global save must restore the fallback files it wrote and **must not claim to
