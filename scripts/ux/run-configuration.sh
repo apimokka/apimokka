@@ -43,6 +43,11 @@
 #        reaches the last field, Enter switches trace recording off, and the
 #        Trace screen is kept as <name>-11-trace-off.png. A run of its own,
 #        never the default set: the switch stays off in the frames after.)] \
+#     [--dashboard (task 080: after the drawer frame, return to the Dashboard through
+#        the workspace menu and keep it as <name>-14-dashboard.png (the fixture's
+#        pins), Tab x4 to the first row's pin toggle as -15-dashboard-pin-cursor.png,
+#        and Down + Return pins the second row as -16-dashboard-pinned.png. The last
+#        thing a run does, so the default frames are unaffected.)] \
 #     --out-dir <dir>
 #
 # Captures, under --out-dir:
@@ -90,6 +95,7 @@ rule=0
 walk_conditions=no
 redo_banner=no
 trace_off=no
+dashboard=no
 out_dir=
 
 while (( $# > 0 )); do
@@ -107,6 +113,7 @@ while (( $# > 0 )); do
         --walk-conditions) walk_conditions=yes; shift ;;
         --redo-banner) redo_banner=yes; shift ;;
         --trace-off) trace_off=yes; shift ;;
+        --dashboard) dashboard=yes; shift ;;
         --out-dir) out_dir=$2; shift 2 ;;
         *) ux_die "unknown argument: $1" ;;
     esac
@@ -322,6 +329,24 @@ ux_app_open_routes "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" pre
 ux_app_open_save_diff_drawer "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
 maybe_show_cursor
 prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-03-drawer.png")
+
+# Task 080: the Dashboard, last, so nothing before it is affected. The drawer
+# is over the workspace; close it, go back through the workspace menu, then
+# look at the pins as the fixture seeds them, with the keyboard cursor on the
+# first row's toggle, and with a second row pinned by the keyboard.
+if [[ "$dashboard" == yes ]]; then
+    ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
+    ux_app_back_to_dashboard "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-14-dashboard.png")
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 4 "to-first-pin"
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-15-dashboard-pin-cursor.png")
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Down "to-second-pin"
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "second-pinned"
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-16-dashboard-pinned.png")
+    # @overlay: the Dashboard is not a workspace, so its ground is not compared
+    # with the theme's workspace ground (it reads pure white in Light).
+    extra_frames+=("$out_dir/${name}-14-dashboard.png@overlay" "$out_dir/${name}-15-dashboard-pin-cursor.png@overlay" "$out_dir/${name}-16-dashboard-pinned.png@overlay")
+fi
 
 # Frame integrity: names, MD5s and measured ground, failing the run on a
 # duplicated frame or a theme contradicted by its own pixels.

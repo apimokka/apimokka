@@ -73,7 +73,14 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .map(|ws| {
             let has_cursor = app.focused_region == Some(Region::DashboardWorkspaces)
                 && app.region_cursor == Some(Cursor::WorkspaceName(ws.name.clone()));
-            workspace_row(app, ws.name, ws.path, ws.last_opened, ws.pinned, has_cursor)
+            let pin_has_cursor = app.focused_region == Some(Region::DashboardPins)
+                && app.region_cursor == Some(Cursor::WorkspacePin(ws.name.clone()));
+            let pin = pin_toggle(app, ws.name.clone(), ws.pinned, pin_has_cursor);
+            let open = workspace_row(app, ws.name, ws.path, ws.last_opened, has_cursor);
+            row![open, pin]
+                .spacing(space::S2)
+                .align_y(Alignment::Center)
+                .into()
         })
         .collect();
 
@@ -105,7 +112,6 @@ fn workspace_row(
     name: String,
     path: String,
     last: String,
-    pinned: bool,
     has_cursor: bool,
 ) -> Element<'static, Message> {
     let display_name = name.clone();
@@ -125,7 +131,6 @@ fn workspace_row(
                 ]
                 .spacing(space::S1)
                 .width(iced::Length::Fill),
-                iced::widget::text(if pinned { "📌" } else { "" }).size(size::BODY),
             ]
             .spacing(space::S3)
             .align_y(iced::Alignment::Center),
@@ -150,4 +155,54 @@ fn workspace_row(
         })
         .width(iced::Length::Fill)
         .into()
+}
+
+/// The row's pin toggle (task 080, D-72): a pressable control on every row,
+/// pinned or not — filled when pinned, a plain secondary button when not, so
+/// both states are legible and neither is an empty cell. `Key::DashPinToggle`
+/// names it (hover/focus bubble). Pinning is session state; see
+/// `App::pinned_workspaces`.
+fn pin_toggle(
+    app: &App,
+    name: String,
+    pinned: bool,
+    has_cursor: bool,
+) -> Element<'static, Message> {
+    let glyph = text("📌")
+        .size(size::BODY)
+        .shaping(iced::widget::text::Shaping::Advanced);
+    let btn = button(glyph)
+        .on_press(Message::DashPinToggle(name))
+        .padding(Padding::from([space::S2, space::S3]))
+        .style(if pinned {
+            iced::widget::button::primary
+        } else {
+            iced::widget::button::secondary
+        });
+    let bubble = pin_bubble(app);
+    // `space::S1` gives the cursor border room, as for the Create button.
+    container(
+        iced::widget::tooltip(btn, bubble, iced::widget::tooltip::Position::Top).gap(space::S1),
+    )
+    .padding(space::S1)
+    .style(if has_cursor {
+        theme::cursor_style
+    } else {
+        |_: &iced::Theme| iced::widget::container::Style::default()
+    })
+    .into()
+}
+
+/// The toggle's label, drawn as a bubble on hover. Its own function because
+/// the tooltip overlay's contents cannot be reached by the headless harness
+/// (the overlay does not implement `operate`), so the text is tested here.
+pub(crate) fn pin_bubble(app: &App) -> Element<'static, Message> {
+    container(
+        text(app.t(Key::DashPinToggle).to_owned())
+            .size(size::BODY_SMALL)
+            .line_height(theme::line_height::body_small()),
+    )
+    .padding(Padding::from([space::S2, space::S3]))
+    .style(theme::card_style)
+    .into()
 }

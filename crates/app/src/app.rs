@@ -450,6 +450,12 @@ pub struct App {
 
     pub wizard: WizardState,
     pub dash_search: String,
+    /// The Dashboard workspaces the user has pinned (task 080, D-72). Seeded
+    /// from the fixture's `pinned` flags and flipped by `DashPinToggle`.
+    /// Session-scoped on purpose: this application has no storage, so a pin
+    /// does not outlive the session — the same boundary as the fallback maps
+    /// (D-63) and the trace flag.
+    pub pinned_workspaces: std::collections::BTreeSet<String>,
 
     pub tab: WorkspaceTab,
     /// Transitional field name retained for screen/test compatibility. The
@@ -614,6 +620,11 @@ impl App {
             theme_choice: ThemeChoice::Light,
             wizard: WizardState::default(),
             dash_search: String::new(),
+            pinned_workspaces: apimokka_model::mock::recent_workspaces()
+                .into_iter()
+                .filter(|ws| ws.pinned)
+                .map(|ws| ws.name)
+                .collect(),
             tab: WorkspaceTab::Routes,
             snapshot,
             selection: sel,
@@ -1130,7 +1141,12 @@ impl App {
                 // `update`'s wrapper (`reclamp_identity_cursor`) after every
                 // message — see task 029's generalisation of it.
             }
-            Message::DashPinToggle(_) => {}
+            Message::DashPinToggle(name) => {
+                // Flip: insert reports whether the name was new.
+                if !self.pinned_workspaces.insert(name.clone()) {
+                    self.pinned_workspaces.remove(&name);
+                }
+            }
 
             // Wizard
             Message::WizardSetName(v) => {
@@ -2111,8 +2127,11 @@ impl App {
 
         match self.focused_region {
             // Task 028 §3.3: the Dashboard workspace list.
-            Some(crate::regions::Region::DashboardWorkspaces) => {
-                let crate::regions::Cursor::WorkspaceName(name) = self.region_cursor.as_ref()?
+            Some(
+                crate::regions::Region::DashboardWorkspaces | crate::regions::Region::DashboardPins,
+            ) => {
+                let (crate::regions::Cursor::WorkspaceName(name)
+                | crate::regions::Cursor::WorkspacePin(name)) = self.region_cursor.as_ref()?
                 else {
                     return None;
                 };
@@ -4944,6 +4963,9 @@ mod filled_control_text_tests;
 #[cfg(test)]
 #[path = "app/banner_labels.rs"]
 mod tests_banner_labels;
+
+#[cfg(test)]
+mod dashboard_pin_tests;
 
 // ── App view / subscription (not in the impl block above) ─────────────────────
 

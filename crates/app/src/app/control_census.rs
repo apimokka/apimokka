@@ -55,7 +55,7 @@ fn count_controls(contents: &str) -> usize {
 const EXPECTED_CONTROL_COUNTS: &[(&str, usize)] = &[
     ("screens/command_palette.rs", 3),
     ("screens/confirm_dialog.rs", 2),
-    ("screens/dashboard.rs", 3),
+    ("screens/dashboard.rs", 4), // task 080: the row pin toggle
     ("screens/dotted_path.rs", 5),
     ("screens/mode_picker.rs", 1),
     ("screens/mod.rs", 0),

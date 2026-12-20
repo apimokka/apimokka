@@ -139,3 +139,26 @@ Both screens expose:
 - Wizard (handled in MK-026).
 - Persistence of recents and pins (a v1 implementation reads/writes a small JSON file in the app config directory; this is implementation detail).
 - "Remember last workspace" behaviour at launch — flagged as a follow-up; for v1 the app always shows Welcome or Dashboard at startup.
+
+## Amendment 2026-12-20 — the pin is a control; the Pinned section is not built (D-72, task 080)
+
+This RFC says Implemented, and two of its rows were not. The mockup drew a pin
+glyph for the fixture's pinned workspace, handled `DashPinToggle` with `{}`, and
+had no control that sent it — a state the user could neither set nor clear. Task
+080 builds the part that matters and deliberately leaves the other.
+
+**Built.** A pin toggle on **every** row, pinned or not (filled when pinned, a
+plain secondary button when not), labelled by `Key::DashPinToggle` ("Pin
+workspace" / 「ピン留め」) as its hover bubble. It is its own keyboard stop,
+`Region::DashboardPins`, reached after the list's Open stops. It flips an
+app-side set seeded from the fixture's `pinned` flags. **The set does not
+outlive the session**: this application has no storage (D-63), so the
+acceptance line "pin toggle persists across app restarts" belongs to production,
+not to the mockup.
+
+**Considered and deliberately not built: the Pinned section.** Grouping rows
+under "Pinned" and "Recent" headings is a layout change, and on a list of three
+rows it buys a participant nothing — the 📌 state is already visible on the row
+that holds it. Rows are neither grouped nor re-sorted. The "Layout sketch" and
+the "Pinned section" row above therefore describe the production screen, not
+this one; a production Dashboard with a long list would reopen the question.

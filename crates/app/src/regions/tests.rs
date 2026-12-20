@@ -107,7 +107,7 @@ fn order_for_in_expert_mode_includes_settings_logs_and_trace_fields_directly() {
 }
 
 #[test]
-fn order_for_is_one_region_on_welcome_and_three_in_order_on_dashboard() {
+fn order_for_is_one_region_on_welcome_and_four_in_order_on_dashboard() {
     let mut a = fresh();
     a.update(Message::ChooseAudienceMode(AudienceMode::Expert));
     assert_eq!(a.view, AppView::Welcome, "test setup sanity");
@@ -121,8 +121,9 @@ fn order_for_is_one_region_on_welcome_and_three_in_order_on_dashboard() {
             Region::DashboardCreate,
             Region::DashboardSearch,
             Region::DashboardWorkspaces,
+            Region::DashboardPins,
         ],
-        "task 028 §2: visual order is Tab order"
+        "task 028 §2: visual order is Tab order (task 080: the pin toggles last)"
     );
 }
 
@@ -1401,6 +1402,7 @@ fn order_for_is_unaffected_by_a_stale_overlay_flag_on_dashboard_and_the_wizard()
             Region::DashboardCreate,
             Region::DashboardSearch,
             Region::DashboardWorkspaces,
+            Region::DashboardPins,
         ]
     );
 

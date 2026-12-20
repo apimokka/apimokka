@@ -141,7 +141,7 @@ fn tab_focuses_welcomes_single_region_and_stays_there() {
 }
 
 #[test]
-fn tab_cycles_dashboards_three_regions_in_visual_order() {
+fn tab_cycles_dashboards_four_regions_in_visual_order() {
     let mut a = App::new().0;
     a.update(Message::ChooseAudienceMode(AudienceMode::Expert));
     a.update(Message::GoDashboard);
@@ -153,6 +153,9 @@ fn tab_cycles_dashboards_three_regions_in_visual_order() {
     assert_eq!(a.focused_region, Some(Region::DashboardSearch));
     a.update(Message::TabPressed);
     assert_eq!(a.focused_region, Some(Region::DashboardWorkspaces));
+    // Task 080: the row pin toggles follow the list's Open stops.
+    a.update(Message::TabPressed);
+    assert_eq!(a.focused_region, Some(Region::DashboardPins));
     a.update(Message::TabPressed);
     assert_eq!(
         a.focused_region,
@@ -162,7 +165,7 @@ fn tab_cycles_dashboards_three_regions_in_visual_order() {
     a.update(Message::ShiftTabPressed);
     assert_eq!(
         a.focused_region,
-        Some(Region::DashboardWorkspaces),
+        Some(Region::DashboardPins),
         "Shift+Tab wraps the other way"
     );
 }
@@ -2632,6 +2635,7 @@ fn workspace_menu_open_from_the_top_bar_does_not_trap_the_dashboard() {
             Region::DashboardCreate,
             Region::DashboardSearch,
             Region::DashboardWorkspaces,
+            Region::DashboardPins,
         ]
     );
 

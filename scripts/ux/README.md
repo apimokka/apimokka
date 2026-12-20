@@ -206,6 +206,13 @@ bash scripts/ux/run-mandatory-combinations.sh \
 # goes to Trace through the palette, and keeps <name>-11-trace-off.png (with
 # the checkbox frames beside it, so the switch is seen to be what changed).
 
+# the Dashboard's pin toggles (task 080): add --dashboard. It is the last thing
+# a run does: it closes the drawer, goes back through the workspace menu,
+# keeps <name>-14-dashboard.png (the fixture's pin), Tabs to the first row's
+# toggle (<name>-15-dashboard-pin-cursor.png), and pins the second row from
+# the keyboard (<name>-16-dashboard-pinned.png). The default frames before it
+# are untouched, so it can ride on a default-shaped run.
+
 # one configuration, re-run after a fix:
 bash scripts/ux/run-configuration.sh \
   --name combo1 --width 880 --height 700 --mode guided --locale ja \

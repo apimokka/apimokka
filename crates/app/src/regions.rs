@@ -59,6 +59,10 @@ pub enum Region {
     /// Dashboard's filtered workspace list (task 028 §2 / §3.2) — the
     /// model's first identity-cursored region.
     DashboardWorkspaces,
+    /// Dashboard's per-row pin toggles (task 080, D-72) — the same filtered
+    /// list as `DashboardWorkspaces`, one stop per row, reached right after
+    /// the list's own Open stops so the order is "open them, then pin them".
+    DashboardPins,
     /// Routes' left sidebar (task 029, MK-023 slice 4) — rule sets, their
     /// rules, fallback files, middleware scripts, and the add actions,
     /// flattened into one navigable list (`sidebar_rows`). Only declared
@@ -536,6 +540,9 @@ pub enum Cursor {
     /// instead of a position because the list is rebuilt on every
     /// keystroke in the search field (task 028 §3.2).
     WorkspaceName(String),
+    /// A workspace's name, for `Region::DashboardPins` — the same identity as
+    /// `WorkspaceName`, in the region of the row's pin toggle (task 080).
+    WorkspacePin(String),
     /// A row's own identity, for `Region::Sidebar` — stored instead of a
     /// position because the accordion and the two section toggles can all
     /// change which rows are visible out from under the cursor (task 029 §3).
@@ -621,6 +628,12 @@ pub fn dashboard_filtered_workspaces(app: &App) -> Vec<RecentWorkspace> {
             q.is_empty()
                 || ws.name.to_lowercase().contains(&q)
                 || ws.path.to_lowercase().contains(&q)
+        })
+        // The pin is the user's own state (task 080), not the fixture's: the
+        // fixture only seeds it.
+        .map(|ws| RecentWorkspace {
+            pinned: app.pinned_workspaces.contains(&ws.name),
+            ..ws
         })
         .collect()
 }
@@ -1307,6 +1320,7 @@ impl Region {
                 Region::DashboardCreate,
                 Region::DashboardSearch,
                 Region::DashboardWorkspaces,
+                Region::DashboardPins,
             ],
             // Task 031 §1: never assigned to a slice at all until now.
             // Mirrors `screens::wizard::view`'s own order exactly: required
@@ -1342,7 +1356,10 @@ impl Region {
     pub fn uses_identity_cursor(self) -> bool {
         matches!(
             self,
-            Region::DashboardWorkspaces | Region::Sidebar | Region::TraceEvents
+            Region::DashboardWorkspaces
+                | Region::DashboardPins
+                | Region::Sidebar
+                | Region::TraceEvents
         )
     }
 
@@ -1470,9 +1487,10 @@ impl Region {
             Region::TabBar => TAB_BAR_ORDER.len(),
             Region::WelcomeActions => WELCOME_ACTIONS.len(),
             Region::DashboardCreate | Region::DashboardSearch => 1,
-            Region::DashboardWorkspaces | Region::Sidebar | Region::TraceEvents => {
-                self.identity_list(app).len()
-            }
+            Region::DashboardWorkspaces
+            | Region::DashboardPins
+            | Region::Sidebar
+            | Region::TraceEvents => self.identity_list(app).len(),
             Region::Editor(EditorField::Method) => editor_method_group("").len(),
             Region::Editor(EditorField::RespondMode) => 2,
             Region::Editor(_) => 1,
@@ -1522,7 +1540,7 @@ impl Region {
             Region::ModePicker => None,
             Region::TabBar => TAB_BAR_ORDER.iter().position(|&(tab, _)| tab == app.tab),
             Region::WelcomeActions | Region::DashboardCreate | Region::DashboardSearch => None,
-            Region::DashboardWorkspaces => None,
+            Region::DashboardWorkspaces | Region::DashboardPins => None,
             Region::Sidebar => {
                 let target = if let Some(rule) = app.selection.rule {
                     Some(SidebarRow::Rule(rule))
@@ -1616,6 +1634,10 @@ impl Region {
                 .into_iter()
                 .map(|ws| Cursor::WorkspaceName(ws.name))
                 .collect(),
+            Region::DashboardPins => dashboard_filtered_workspaces(app)
+                .into_iter()
+                .map(|ws| Cursor::WorkspacePin(ws.name))
+                .collect(),
             Region::Sidebar => sidebar_rows(app).into_iter().map(Cursor::Sidebar).collect(),
             Region::TraceEvents => filtered_trace_events(app)
                 .into_iter()
@@ -1655,6 +1677,9 @@ impl Region {
             (Region::DashboardSearch, _) => None,
             (Region::DashboardWorkspaces, Cursor::WorkspaceName(name)) => {
                 Some(Message::OpenWorkspace(name.clone()))
+            }
+            (Region::DashboardPins, Cursor::WorkspacePin(name)) => {
+                Some(Message::DashPinToggle(name.clone()))
             }
             (Region::Sidebar, Cursor::Sidebar(row)) => match row {
                 // Collapsed or expanded, this is the one message the header

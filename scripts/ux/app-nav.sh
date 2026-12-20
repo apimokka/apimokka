@@ -353,3 +353,21 @@ ux_app_key() {
     do_key
     ux_capture_step "$sock" "$winid" "$dir/$label.png" "$prev_hash_var" yes do_key
 }
+
+# ux_app_back_to_dashboard <display> <sock> <winid> <out-dir> <prev-hash-var>
+#
+# From the workspace with nothing open over it: Tab reaches the top bar's
+# workspace switcher, Return opens its menu, two more Tabs reach "Open another
+# workspace" (the menu's order is Recent, Open, Create — read from
+# `Region::order_for`, not guessed), Return goes to the Dashboard. The
+# command palette is inert off the workspace, so this is the only keyboard
+# way back (task 080). Each key is a verified one.
+ux_app_back_to_dashboard() {
+    local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-switcher"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "menu-open"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-menu-recent"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-menu-open"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "dashboard"
+    ux_log "back on the Dashboard"
+}
