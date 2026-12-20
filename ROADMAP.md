@@ -290,6 +290,27 @@ coverage accumulated slice by slice is not a claim anyone can check, so slice
 
 ### Release cycles, concretely
 
+**The Releases page, settled 2026-12-20 by the owner.** It showed 0.8.3 (May
+2025, fltk-rs) as Latest, because a tag is not a release and only `0.11.0` is
+tagged on this line. **The owner corrected me on two counts**: that "publication
+waits for C6" was *my* rule, written into this plan and accepted with it, never
+their decision — and they asked, reasonably, why the 0.9/0.10/0.11 tags could
+not simply be released. **They could not: only `0.11.0` exists.** The twenty
+`0.9.x`/`0.10.0` CHANGELOG entries arrived in this repository as **one squashed
+commit**, `18912e0` "mockup 0.10.0" (2026-07-15, 149 files, ~21k insertions),
+sitting directly on `7666b32`, the 0.8.3 commit. Releasing them would mean
+inventing twenty tags against that single import — the contradictory history the
+owner asked me to watch for when we corrected the CHANGELOG.
+
+**Decided: no release of the new line until it is one.** Instead a dated note
+was appended to the 0.8.3 release (its three binaries and its own text
+untouched): 0.8.3 is the last of the fltk-rs application, development continued
+on iced + snora against apimock-rs 6, configs do not carry over, and nothing
+from the new line is published yet. So the page stops presenting a superseded
+application as the project's current state, without promising a build that does
+not exist.
+
+
 There are none, and the policy below is unchanged. What replaces them:
 
 - **the cycle above is the delivery rhythm** — four more of them, then the
