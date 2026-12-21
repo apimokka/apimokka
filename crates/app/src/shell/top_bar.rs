@@ -14,55 +14,24 @@ use apimokka_i18n::Key;
 use iced::widget::{Space, button, container, row, text};
 use iced::{Alignment, Element, Length, Padding};
 
-// ── The workspace name's budget (task 083, D-35) ─────────────────────────
+// ── The workspace name's budget (task 083 D-35, task 084) ────────────────
 //
 // The name is the one unbounded element in the bar: user text, drawn without
 // a limit. Everything else in the row is fixed (the buttons, the chips) and
-// does not shrink, so the name is what gives way, and the room it has depends
-// on what else the bar is carrying. **Measured** at the enforced floor
-// (`MIN_SIZE`, 880 logical px wide), headless, in both locales, in every
-// server state, with the dirty count at 0, 1 and 99, as the room left for the
-// name text once everything else is placed (`top_bar_name_tests.rs` re-measures
-// it on every run):
+// does not shrink, so the name is what gives way.
 //
-//   no runtime effect pending ......... 235 px  (Ja; En is 241+)
-//   Reload/Restart pending, no button .. 37 px  (Ja, Stopped, Reload, unsaved;
-//                                                 En 43, and 92+ unless Stopped)
-//   pending, Reload/Restart button ..... 2 px   (En, Running, Restart, 99
-//                                                 unsaved; 8–48 px otherwise)
-//
-// The pending effect is a chip and, only while the server is running, a third
-// button; together they leave the name almost nothing. The numbers below are
-// those rooms less a few px, in px at the name's `size::SECTION`.
-
-/// The room for the name with no runtime effect pending: 235 px measured.
-const NAME_ROOM_IDLE_PX: f32 = 220.0;
-/// With a Reload/Restart chip and no button: 37 px measured.
-const NAME_ROOM_PENDING_PX: f32 = 34.0;
-/// With the chip and the button: 2 px measured at worst, less than the bare
-/// ellipsis needs (13 px), so the name is reduced to that. In the cells where
-/// the room is below even that, nothing the name does can help; they are
-/// listed and recorded in `top_bar_name_tests.rs`.
-const NAME_ROOM_PENDING_BUTTON_PX: f32 = 18.0;
-
-/// The two measured rooms, for the test that re-measures them.
-#[cfg(test)]
-pub(crate) fn name_rooms_px() -> (f32, f32) {
-    (NAME_ROOM_IDLE_PX, NAME_ROOM_PENDING_PX)
-}
-
-/// The name's budget in em for the bar as it is now.
-pub(crate) fn name_budget_em(app: &App) -> f32 {
-    let px = match (
-        app.runtime_phase() != apimokka_model::RuntimeEffect::None,
-        reload_or_restart(app).is_some(),
-    ) {
-        (false, _) => NAME_ROOM_IDLE_PX,
-        (true, false) => NAME_ROOM_PENDING_PX,
-        (true, true) => NAME_ROOM_PENDING_BUTTON_PX,
-    };
-    px / size::SECTION
-}
+// **One budget, in every state: 8 em, 144 px at `size::SECTION`.** Task 083
+// measured the room the rest of the bar leaves the name at the old 880 px
+// floor and found it 235 px idle but 37 px with a pending Reload/Restart chip
+// and 2–48 px with the chip and the button, so a single number could not hold
+// and three were used. Task 084 raised the floor (`MIN_SIZE`, `main.rs`) to the
+// width at which the *worst* reachable bar still leaves 8 em, so one budget now
+// holds in every state and the name's cut length no longer changes as chips come
+// and go. `top_bar_name_tests.rs` re-measures the worst bar on every run and
+// fails if the floor is not that width. The name is cut by drawn width
+// (`name_fit.rs`), so 8 em is about eleven lowercase Latin characters or seven
+// wide ones before the ellipsis.
+pub(crate) const NAME_BUDGET_EM: f32 = 8.0;
 
 /// Same shape as `rule_editor.rs`'s own `cursor_wrap` (task 034). All four
 /// of this bar's controls are one-item regions.
@@ -147,12 +116,6 @@ impl ServerState {
 }
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    view_with_budget(app, name_budget_em(app))
-}
-
-/// `view` with the workspace name's budget as a parameter, so a test can sweep
-/// it. Production calls `view`, which passes [`name_budget_em`].
-pub(crate) fn view_with_budget(app: &App, name_budget_em: f32) -> Element<'_, Message> {
     // ── Identity: app name (label) + workspace name (button) ─────────────
     // These are separate: app name is static identity; workspace name opens
     // the workspace switcher menu.
@@ -169,7 +132,7 @@ pub(crate) fn view_with_budget(app: &App, name_budget_em: f32) -> Element<'_, Me
             TopBarField::Switcher,
             button(
                 row![
-                    text(name_fit::fit(snap.identity.name.as_str(), name_budget_em))
+                    text(name_fit::fit(snap.identity.name.as_str(), NAME_BUDGET_EM))
                         .size(size::SECTION),
                     text(chevron)
                         .size(size::LABEL)

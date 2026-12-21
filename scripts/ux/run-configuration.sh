@@ -54,6 +54,10 @@
 #        cut name, as <name>-17-long-name.png; the workspace menu, open on the new
 #        workspace and holding the full name, is <name>-18-long-name-menu.png. The last thing a run does; run it
 #        at --width 880 --height 700 (the floor) and at 1280x720.)] \
+#     [--busy-bar (task 084, needs --long-name: after the long-name frames, make the top
+#        bar as busy as it can be - start the server, add a rule and save it so a
+#        Reload is pending, add another so there are unsaved edits - and keep it as
+#        <name>-19-long-name-busy.png. Run it at the floor, 1040 x 700.)] \
 #     --out-dir <dir>
 #
 # Captures, under --out-dir:
@@ -103,6 +107,7 @@ redo_banner=no
 trace_off=no
 dashboard=no
 long_name=
+busy_bar=no
 out_dir=
 
 while (( $# > 0 )); do
@@ -122,6 +127,7 @@ while (( $# > 0 )); do
         --trace-off) trace_off=yes; shift ;;
         --dashboard) dashboard=yes; shift ;;
         --long-name) long_name=$2; shift 2 ;;
+        --busy-bar) busy_bar=yes; shift ;;
         --out-dir) out_dir=$2; shift 2 ;;
         *) ux_die "unknown argument: $1" ;;
     esac
@@ -369,6 +375,11 @@ if [[ -n "$long_name" ]]; then
     prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-long-name.png")
     # The menu is an overlay over the workspace (dimmed ground).
     extra_frames+=("$out_dir/${name}-17-long-name.png" "$out_dir/${name}-18-long-name-menu.png@overlay")
+    if [[ "$busy_bar" == yes ]]; then
+        ux_app_make_bar_busy "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
+        prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-19-long-name-busy.png")
+        extra_frames+=("$out_dir/${name}-19-long-name-busy.png")
+    fi
 fi
 
 # Frame integrity: names, MD5s and measured ground, failing the run on a

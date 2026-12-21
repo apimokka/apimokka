@@ -220,7 +220,10 @@ bash scripts/ux/run-mandatory-combinations.sh \
 # touched), keeps the workspace menu (open on the new workspace, holding the full
 # name) as <name>-18-long-name-menu.png and, once Escape has closed it, the Routes
 # screen with the cut name in the top bar as <name>-17-long-name.png.
-# Run it at --width 880 --height 700, the enforced minimum, and at 1280 x 720.
+# Run it at the enforced minimum (--width 1040 --height 700 since task 084) and at
+# 1280 x 720. Add --busy-bar (task 084) for the busiest bar the application can
+# reach: the server started, a rule added and saved (Reload pending), another added
+# (unsaved), kept as <name>-19-long-name-busy.png.
 
 # one configuration, re-run after a fix:
 bash scripts/ux/run-configuration.sh \

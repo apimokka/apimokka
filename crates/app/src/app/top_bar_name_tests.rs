@@ -18,11 +18,10 @@ use iced_test::selector::Candidate;
 
 use super::{App, Message};
 use crate::shell::name_fit::ELLIPSIS;
-use crate::shell::top_bar::{ServerState, name_budget_em, view_with_budget};
+use crate::shell::top_bar::{NAME_BUDGET_EM, ServerState, view};
 
-const FLOOR: f32 = 880.0;
-/// The bar's inner width: the floor less `S5` padding each side.
-const INNER: f32 = FLOOR - 40.0;
+/// The enforced floor's width, read from the one constant that sets it.
+const FLOOR: f32 = crate::MIN_SIZE.width;
 
 const SERVERS: [ServerState; 4] = [
     ServerState::Stopped,
@@ -34,7 +33,7 @@ const SERVERS: [ServerState; 4] = [
 /// How the bar got to its state: a recorded sequence of the user's own
 /// actions, so every cell is reachable. 0 idle; 1–2 unsaved edits; 3–4 a saved
 /// Reload / Restart; 5–6 one of those plus another unsaved edit; 7 a saved
-/// Restart plus 99 unsaved (the widest count text).
+/// Restart plus 999 unsaved (the widest count text).
 const SEQUENCES: std::ops::Range<u8> = 0..8;
 
 /// Built the way a user builds one: through the wizard, with the name typed.
@@ -75,7 +74,7 @@ fn bar(locale: Locale, name: &str, server: ServerState, seq: u8) -> App {
             a.update(port());
             a.update(Message::Save);
             a.update(log());
-            a.dirty_count = 99;
+            a.dirty_count = 999;
         }
         _ => unreachable!(),
     }
@@ -98,15 +97,17 @@ fn texts(element: iced::Element<'_, Message>, width: f32) -> Vec<(String, Rectan
     items
 }
 
-fn bar_texts(a: &App, width: f32, budget_em: f32) -> Vec<(String, Rectangle)> {
-    texts(view_with_budget(a, budget_em), width)
+/// The texts of the bar **as production draws it** (`top_bar::view`), so a
+/// budget that is wrong in the view is a budget that is wrong here.
+fn bar_texts(a: &App, width: f32) -> Vec<(String, Rectangle)> {
+    texts(view(a), width)
 }
 
 /// What is wrong with the bar at the floor, if anything: a text past the
 /// padding, or a text that is narrower or taller than it is with room.
-fn violations(a: &App, budget_em: f32) -> Vec<String> {
-    let tight = bar_texts(a, FLOOR, budget_em);
-    let roomy = bar_texts(a, 3000.0, budget_em);
+fn violations(a: &App) -> Vec<String> {
+    let tight = bar_texts(a, FLOOR);
+    let roomy = bar_texts(a, 3000.0);
     assert_eq!(tight.len(), roomy.len(), "the same texts are drawn");
     let mut found = Vec::new();
     for ((text, b), (_, r)) in tight.iter().zip(&roomy) {
@@ -133,28 +134,13 @@ fn cell(locale: Locale, server: ServerState, seq: u8) -> String {
     format!("{locale:?}/{server:?}/seq{seq}")
 }
 
-/// Every (locale, server state, sequence) in which the bar is over-full even
-/// with the bare ellipsis for a name: the cells nothing the name does can fix.
-fn unhelpable() -> Vec<String> {
-    let mut cells = Vec::new();
-    for locale in [Locale::En, Locale::Ja] {
-        for server in SERVERS {
-            for seq in SEQUENCES {
-                let a = bar(locale, "WW", server, seq);
-                if !violations(&a, 0.0).is_empty() {
-                    cells.push(cell(locale, server, seq));
-                }
-            }
-        }
-    }
-    cells
-}
-
-/// The room left for the name text in `a`'s bar at the floor, from how wide
-/// the rest of the bar is when there is room for all of it.
-fn name_room(a: &App) -> f32 {
+/// The width of the bar's own content with the name text taken out, when the
+/// bar has room for all of it: what the name has to be added to. The room the
+/// name has at a window `w` px wide is `w - 40 - rest`, `40` being the bar's
+/// padding, and so linear in the width: the Fill filler absorbs the rest.
+fn rest_of_bar(a: &App) -> f32 {
     let name = a.snapshot.as_ref().unwrap().identity.name.clone();
-    let t = bar_texts(a, 3000.0, 1000.0);
+    let t = bar_texts(a, 3000.0);
     let save_all = t.iter().find(|(s, _)| s == a.t(Key::BtnSaveAll)).unwrap().1;
     let right_end = t.iter().map(|(_, b)| b.x + b.width).fold(0.0, f32::max);
     let chips_end = t
@@ -167,124 +153,107 @@ fn name_room(a: &App) -> f32 {
     // button's outer edge to the last button's; two S2 gaps round the filler.
     let left = chips_end + 10.0 - 20.0;
     let right = right_end + 18.0 - (save_all.x - 18.0);
-    INNER - (left + 16.0 + right - name_w)
+    left + 16.0 + right - name_w
+}
+
+/// Every cell the bar can be in, as `(locale, server, sequence)`.
+fn cells() -> Vec<(Locale, ServerState, u8)> {
+    let mut all = Vec::new();
+    for locale in [Locale::En, Locale::Ja] {
+        for server in SERVERS {
+            for seq in SEQUENCES {
+                all.push((locale, server, seq));
+            }
+        }
+    }
+    all
 }
 
 // ── The bound ─────────────────────────────────────────────────────────────
 
+/// Task 084's assertion, replacing task 083's recorded list of over-full
+/// cells: at the floor **no cell is over-full**, in either locale, in any
+/// server state, after any of the recorded sequences, with the widest name
+/// each class of character can draw. The property is not a measurement of one
+/// platform's fonts but a margin: the floor is raised until the worst bar
+/// leaves the name its whole budget, with room over for the font differences
+/// D-76 is about.
 #[test]
-fn at_the_floor_no_control_leaves_the_bar_except_where_the_name_cannot_help() {
-    let recorded = unhelpable();
+fn at_the_floor_no_cell_is_over_full() {
     let mut violating = Vec::new();
-    for locale in [Locale::En, Locale::Ja] {
-        for server in SERVERS {
-            for seq in SEQUENCES {
-                for name in WORST_NAMES {
-                    let a = bar(locale, &name.repeat(60), server, seq);
-                    let found = violations(&a, name_budget_em(&a));
-                    if !found.is_empty() {
-                        let c = cell(locale, server, seq);
-                        if !recorded.contains(&c) {
-                            violating.push(format!("{c} {name}: {found:?}"));
-                        }
-                    }
-                }
+    for (locale, server, seq) in cells() {
+        for name in WORST_NAMES {
+            let a = bar(locale, &name.repeat(60), server, seq);
+            let found = violations(&a);
+            if !found.is_empty() {
+                violating.push(format!("{}  {name}: {found:?}", cell(locale, server, seq)));
             }
         }
     }
     assert!(
         violating.is_empty(),
-        "the bar overflows where a bare ellipsis would have fitted: {violating:#?}"
+        "over-full at the floor: {violating:#?}"
     );
 }
 
-/// The bar is over-full in some states before the name is drawn at all: a
-/// pending Restart is a chip *and*, while the server runs, a button, and at
-/// 880 px they leave the name 2–48 px. This is the recorded list of those
-/// cells, so that it is a fact in the tree rather than a sentence in a
-/// request, and so a change that grows or shrinks it is seen.
-// Architect, 2026-12-21, at task 083's review: **this list is a Linux
-// measurement and CI proved it platform-dependent.** On macOS and Windows the
-// same code reports more over-full cells (`Ja/Running/seq3` among them), because
-// the headless renderer lays the bar out in whatever font the platform offers.
-// The measurement is sound and the list is right *here*; pinning it as an exact
-// equality made four CI legs red on work that is otherwise correct.
-//
-// Restricted to Linux rather than weakened, because the budgets it justifies
-// were measured here and the capture evidence is taken here. **Task 084 removes
-// this test**: once the floor is raised the list must be empty everywhere, which
-// is a property no font table can disagree about. The fact that our layout
-// numbers come from one platform's fonts is registered as D-76.
-#[cfg(target_os = "linux")]
+/// The floor's constant is what the measurement returns: the smallest
+/// multiple of 16 at which the worst cell's bar leaves the name its budget.
+/// Printed with its headroom so a reviewer can see how much margin there is.
 #[test]
-fn the_cells_where_the_bar_is_over_full_without_any_name_are_recorded() {
-    let expected = [
-        "En/Running/seq5",
-        "En/Running/seq6",
-        "En/Running/seq7",
-        "Ja/Running/seq6",
-    ];
-    let mut got = unhelpable();
-    got.sort();
-    let mut want: Vec<String> = expected.iter().map(|s| (*s).to_owned()).collect();
-    want.sort();
-    assert_eq!(got, want);
-}
-
-// Architect, 2026-12-21: the second platform-dependent one. Windows measures
-// the pending tier at **40.9 px** where this machine measures ~37, so the 34 px
-// constant sits 17 % under there and the test's own 10–15 % band rejects it.
-// Same reasoning as the test above: a drawn-width measurement belongs to the
-// platform that drew it. Linux is where the budgets were measured and where the
-// capture evidence is taken. Also D-76, and also revisited by task 084.
-#[cfg(target_os = "linux")]
-#[test]
-fn the_named_rooms_are_what_the_bar_has() {
-    // The two measured constants must not exceed the room the bar really
-    // leaves, in any cell of their tier, in either locale.
-    let (mut idle, mut pending) = (f32::MAX, f32::MAX);
-    for locale in [Locale::En, Locale::Ja] {
-        for server in SERVERS {
-            for seq in SEQUENCES {
-                let a = bar(locale, "x", server, seq);
-                let room = name_room(&a);
-                let chip = a.runtime_phase() != apimokka_model::RuntimeEffect::None;
-                let button = crate::shell::top_bar::reload_or_restart(&a).is_some();
-                match (chip, button) {
-                    (false, _) => idle = idle.min(room),
-                    (true, false) => pending = pending.min(room),
-                    (true, true) => {}
-                }
-            }
+fn the_floor_is_the_smallest_multiple_of_16_that_leaves_the_name_its_budget() {
+    let budget_px = NAME_BUDGET_EM * crate::theme::size::SECTION;
+    let (mut worst, mut worst_cell) = (0.0f32, String::new());
+    for (locale, server, seq) in cells() {
+        let a = bar(locale, "x", server, seq);
+        let needed = rest_of_bar(&a) + budget_px + 40.0;
+        if needed > worst {
+            worst = needed;
+            worst_cell = cell(locale, server, seq);
         }
     }
-    println!("measured: idle {idle:.1} px, pending {pending:.1} px");
-    let (i, p) = crate::shell::top_bar::name_rooms_px();
-    assert!(
-        i <= idle,
-        "idle: the constant {i} exceeds the measured {idle:.1}"
+    let smallest = (worst / 16.0).ceil() * 16.0;
+    println!(
+        "worst cell {worst_cell} needs {worst:.1} px; floor {smallest} px; headroom {:.1} px",
+        smallest - worst
     );
-    assert!(
-        p <= pending,
-        "pending: the constant {p} exceeds the measured {pending:.1}"
-    );
-    // And they are not slack by more than a few percent: a constant far below
-    // the measurement is a name cut for nothing.
-    assert!(i >= idle * 0.9, "idle constant {i} vs measured {idle:.1}");
-    assert!(
-        p >= pending * 0.85,
-        "pending constant {p} vs measured {pending:.1}"
+    assert_eq!(
+        FLOOR, smallest,
+        "MIN_SIZE's width is {FLOOR} but the measurement says {smallest} ({worst_cell} needs {worst:.1})"
     );
 }
 
 // ── What is drawn ─────────────────────────────────────────────────────────
 
 fn drawn_name(a: &App) -> String {
-    let budget = name_budget_em(a);
-    let t = bar_texts(a, FLOOR, budget);
+    let t = bar_texts(a, FLOOR);
     // The name is the text between the "·" and the chevron.
     let dot = t.iter().position(|(s, _)| s == "·").unwrap();
     t[dot + 1].0.clone()
+}
+
+/// The point of one budget (task 084): the name's drawn text is the same in
+/// every state the bar can be in, so its cut length no longer changes as a
+/// chip or the Reload/Restart button comes and goes.
+#[test]
+fn the_name_is_cut_the_same_in_every_bar_state() {
+    for (locale, name) in [
+        (
+            Locale::En,
+            "customer-onboarding-sandbox-eu-west-staging-mock",
+        ),
+        (
+            Locale::Ja,
+            "顧客オンボーディング検証用サンドボックス環境の模擬サーバー",
+        ),
+    ] {
+        let mut drawn = std::collections::BTreeSet::new();
+        for server in SERVERS {
+            for seq in SEQUENCES {
+                drawn.insert(drawn_name(&bar(locale, name, server, seq)));
+            }
+        }
+        assert_eq!(drawn.len(), 1, "{locale:?}: {drawn:?}");
+    }
 }
 
 #[test]
@@ -322,7 +291,7 @@ fn the_cut_is_the_same_drawn_width_in_both_scripts() {
     // where a character count would have made one twice the other.
     let width_of = |locale, name: &str| {
         let a = bar(locale, name, ServerState::Stopped, 0);
-        let t = bar_texts(&a, FLOOR, name_budget_em(&a));
+        let t = bar_texts(&a, FLOOR);
         let dot = t.iter().position(|(s, _)| s == "·").unwrap();
         t[dot + 1].1.width
     };
@@ -331,11 +300,15 @@ fn the_cut_is_the_same_drawn_width_in_both_scripts() {
     println!("cut name drawn: en {en:.1} px, ja {ja:.1} px");
     let (lo, hi) = if en < ja { (en, ja) } else { (ja, en) };
     assert!(lo >= hi * 0.8, "en {en:.1} px vs ja {ja:.1} px");
-    // And neither is more than the room measured for the idle bar.
-    assert!(hi <= 235.0, "{hi:.1} px");
+    // And neither is more than the budget (the model's costs are upper bounds).
+    let budget_px = NAME_BUDGET_EM * crate::theme::size::SECTION;
+    assert!(
+        hi <= budget_px,
+        "{hi:.1} px against a budget of {budget_px}"
+    );
     // A character count would not have: the same count drawn in each script.
-    let en_same_count = width_of(Locale::En, &"e".repeat(11));
-    let ja_same_count = width_of(Locale::Ja, &"あ".repeat(11));
+    let en_same_count = width_of(Locale::En, &"e".repeat(7));
+    let ja_same_count = width_of(Locale::Ja, &"あ".repeat(7));
     assert!(
         ja_same_count > en_same_count * 1.5,
         "the premise: wide is wider"

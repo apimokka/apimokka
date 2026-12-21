@@ -29,12 +29,24 @@ fn main() -> iced::Result {
 /// Before this the launch size was iced's own default, 1024×768.
 const LAUNCH_SIZE: iced::Size = iced::Size::new(1280.0, 720.0);
 
-/// The smallest the window may be made: 880×700. Not invented either — it is
-/// the geometry task 041's bounded audit measured, which found ~120–130
-/// logical px of slack in the top bar in both locales. Below it the top bar's
-/// arithmetic is unmeasured, so the floor is where the evidence stops. **It does
-/// not fix D-35**: a long workspace name still consumes that slack at any width.
-const MIN_SIZE: iced::Size = iced::Size::new(880.0, 700.0);
+/// The smallest the window may be made: 1040×700.
+///
+/// **Width, 1040 (task 084, D-35):** the smallest multiple of 16 at which the
+/// *worst* reachable top bar still leaves the workspace name its whole budget of
+/// 8 em (144 px). Measured headless, as `top_bar_name_tests.rs` re-measures on
+/// every run, over both locales, the four server states and eight sequences of
+/// the user's own actions (unsaved edits, a saved Reload, a saved Restart, and
+/// combinations, up to 999 unsaved); the worst cell is English, server running,
+/// a saved Restart pending and 999 unsaved, which needs 1029.3 px (1021.9 with
+/// two-digit counts, which would have put the floor at 1024 with 2.1 px to
+/// spare — three digits were taken as the worst so that the headroom is 10.7 px).
+/// The previous 880 came from task 041's audit, which did not exercise a pending
+/// chip together with the Reload/Restart button; task 083 did, and found the bar
+/// leaving the name 2–48 px there.
+///
+/// **Height, 700:** unchanged from task 041; nothing in the measurement touched
+/// the vertical.
+const MIN_SIZE: iced::Size = iced::Size::new(1040.0, 700.0);
 
 /// iced's default window, with a launch size and a floor of our own, plus the
 /// application id on Linux, where a compositor uses it to find the `.desktop`
@@ -63,10 +75,10 @@ mod window_tests {
     /// Task 082 (D-58): the numbers are pinned, as `app_id.rs` pins the desktop
     /// file, so none of them changes silently.
     #[test]
-    fn the_window_launches_at_1280_by_720_with_a_floor_of_880_by_700() {
+    fn the_window_launches_at_1280_by_720_with_a_floor_of_1040_by_700() {
         let w = window_settings();
         assert_eq!(w.size, iced::Size::new(1280.0, 720.0));
-        assert_eq!(w.min_size, Some(iced::Size::new(880.0, 700.0)));
+        assert_eq!(w.min_size, Some(iced::Size::new(1040.0, 700.0)));
     }
 
     #[test]

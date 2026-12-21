@@ -162,6 +162,9 @@ _ux_palette_search() {
                 toggle_theme) echo "テーマ" ;;
                 test_rule) echo "ルールをテスト" ;;
                 trace) echo "トレースへ移動" ;;
+                start_server) echo "サーバー起動" ;;
+                add_rule) echo "ルール追加" ;;
+                save) echo "ワークスペースを保存" ;;
                 *) ux_die "_ux_palette_search: no ja text known for '$cmd'" ;;
             esac ;;
         en)
@@ -172,6 +175,9 @@ _ux_palette_search() {
                 toggle_theme) echo "toggle theme" ;;
                 test_rule) echo "test current rule" ;;
                 trace) echo "go to trace" ;;
+                start_server) echo "start server" ;;
+                add_rule) echo "add rule" ;;  # also matches "Add rule set"; it is listed first
+                save) echo "save workspace" ;;
                 *) ux_die "_ux_palette_search: no en text known for '$cmd'" ;;
             esac ;;
         *) ux_die "_ux_palette_search: unknown locale '$locale'" ;;
@@ -407,4 +413,25 @@ ux_app_create_named_workspace() {
     # captures it.
     ux_pause 1.5
     ux_log "created a workspace named through the wizard"
+}
+
+# ux_app_make_bar_busy <display> <sock> <winid> <out-dir> <prev-hash-var> <locale>
+#
+# Task 084: the busiest top bar the application can reach, by the palette: start
+# the server, add a rule and save it (a saved change the running server has not
+# loaded: the "Reload required" chip and the Reload button appear), then add
+# another rule so the "Unsaved" chip is there too. Server running, a Reload
+# pending, unsaved edits: the state task 083 measured as leaving the name 2-48 px
+# at the old floor.
+ux_app_make_bar_busy() {
+    local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 locale=${6:-en}
+    local cmd search skip
+    for cmd in start_server add_rule save add_rule; do
+        search=$(_ux_palette_search "$cmd" "$locale")
+        # "Add rule" closes the palette itself (AddRuleFromPalette), so the
+        # trailing Escape would change nothing: skip it (found live, task 084).
+        skip=no
+        [[ "$cmd" == add_rule ]] && skip=yes
+        ux_app_palette_run "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" "$search" yes "$skip"
+    done
 }
