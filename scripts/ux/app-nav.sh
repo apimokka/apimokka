@@ -371,3 +371,40 @@ ux_app_back_to_dashboard() {
     ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "dashboard"
     ux_log "back on the Dashboard"
 }
+
+# ux_app_create_named_workspace <display> <sock> <winid> <out-dir> <prev-hash-var> <name>
+#
+# From the Dashboard with nothing open: Tab reaches "Create new workspace",
+# Return opens the wizard, Tab reaches its Name field (which takes the keyboard
+# focus), the name is typed, then Tab x5 (Folder, Server, Starter, Cancel,
+# Create) and Return ask to create it, Down + Return confirm (the open mock workspace
+# has unsaved edits, so the application asks). This is the path a user takes to a workspace
+# with a name of their own (task 083); the fixtures are not touched. The
+# workspace opens on Routes with its name in the top bar. In every run so far
+# the workspace menu is open on the new workspace as soon as it exists (task 083
+# did not investigate why: the reducer's ConfirmProceed does not open it), so
+# the caller captures the menu first and closes it with Escape.
+ux_app_create_named_workspace() {
+    local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 name=$6
+    local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-create"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "wizard-open"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-name-field"
+    local do_type
+    do_type() { ux_wtype_text "$display" "$name"; ux_pause 0.5; }
+    do_type
+    ux_capture_step "$sock" "$winid" "$dir/name-typed.png" "$prev_hash_var" yes do_type
+    ux_app_tab_times "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" 5 "wizard-to-create"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "confirm-open"
+    # The mock's open workspace has unsaved edits, so Create asks first
+    # ("Unsaved edits will be lost"); the dialog is one region of two items
+    # and opens on Cancel, so Down (not Tab) reaches Proceed.
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Down "to-proceed"
+    ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "workspace-created"
+    # The first frame that differs from the dialog is not the settled one: in
+    # the 880 px English run it showed the new notice over the previous
+    # workspace's top bar (task 083). Let the window finish before anyone
+    # captures it.
+    ux_pause 1.5
+    ux_log "created a workspace named through the wizard"
+}

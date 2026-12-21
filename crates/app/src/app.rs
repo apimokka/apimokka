@@ -4966,6 +4966,8 @@ mod tests_banner_labels;
 
 #[cfg(test)]
 mod dashboard_pin_tests;
+#[cfg(test)]
+mod top_bar_name_tests;
 
 // ── App view / subscription (not in the impl block above) ─────────────────────
 

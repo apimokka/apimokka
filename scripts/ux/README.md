@@ -213,6 +213,15 @@ bash scripts/ux/run-mandatory-combinations.sh \
 # the keyboard (<name>-16-dashboard-pinned.png). The default frames before it
 # are untouched, so it can ride on a default-shaped run.
 
+# a workspace with a long name (task 083): add --long-name "<text>". It is the
+# last thing a run does: it closes the drawer, goes back to the Dashboard,
+# creates a workspace with that name through the wizard (Tab to Create, Return,
+# Tab to the Name field, type, Tab x5 to Create, Return — the fixtures are not
+# touched), keeps the workspace menu (open on the new workspace, holding the full
+# name) as <name>-18-long-name-menu.png and, once Escape has closed it, the Routes
+# screen with the cut name in the top bar as <name>-17-long-name.png.
+# Run it at --width 880 --height 700, the enforced minimum, and at 1280 x 720.
+
 # one configuration, re-run after a fix:
 bash scripts/ux/run-configuration.sh \
   --name combo1 --width 880 --height 700 --mode guided --locale ja \

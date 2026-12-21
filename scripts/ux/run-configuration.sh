@@ -48,6 +48,12 @@
 #        pins), Tab x4 to the first row's pin toggle as -15-dashboard-pin-cursor.png,
 #        and Down + Return pins the second row as -16-dashboard-pinned.png. The last
 #        thing a run does, so the default frames are unaffected.)] \
+#     [--long-name <text> (task 083: after the drawer frame, return to the Dashboard,
+#        create a workspace NAMED <text> through the wizard (a user's own path; no
+#        fixture is touched) and keep its Routes screen, with the top bar showing the
+#        cut name, as <name>-17-long-name.png; the workspace menu, open on the new
+#        workspace and holding the full name, is <name>-18-long-name-menu.png. The last thing a run does; run it
+#        at --width 880 --height 700 (the floor) and at 1280x720.)] \
 #     --out-dir <dir>
 #
 # Captures, under --out-dir:
@@ -96,6 +102,7 @@ walk_conditions=no
 redo_banner=no
 trace_off=no
 dashboard=no
+long_name=
 out_dir=
 
 while (( $# > 0 )); do
@@ -114,6 +121,7 @@ while (( $# > 0 )); do
         --redo-banner) redo_banner=yes; shift ;;
         --trace-off) trace_off=yes; shift ;;
         --dashboard) dashboard=yes; shift ;;
+        --long-name) long_name=$2; shift 2 ;;
         --out-dir) out_dir=$2; shift 2 ;;
         *) ux_die "unknown argument: $1" ;;
     esac
@@ -346,6 +354,21 @@ if [[ "$dashboard" == yes ]]; then
     # @overlay: the Dashboard is not a workspace, so its ground is not compared
     # with the theme's workspace ground (it reads pure white in Light).
     extra_frames+=("$out_dir/${name}-14-dashboard.png@overlay" "$out_dir/${name}-15-dashboard-pin-cursor.png@overlay" "$out_dir/${name}-16-dashboard-pinned.png@overlay")
+fi
+
+# Task 083: a workspace with a long name, created through the wizard, last.
+if [[ -n "$long_name" ]]; then
+    ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
+    ux_app_back_to_dashboard "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
+    ux_app_create_named_workspace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$long_name"
+    # The menu is open on the new workspace as soon as it exists: keep it (the
+    # full name is there), then Escape closes it and the bar is what is left.
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-18-long-name-menu.png")
+    ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
+    ux_pause 1.0
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-long-name.png")
+    # The menu is an overlay over the workspace (dimmed ground).
+    extra_frames+=("$out_dir/${name}-17-long-name.png" "$out_dir/${name}-18-long-name-menu.png@overlay")
 fi
 
 # Frame integrity: names, MD5s and measured ground, failing the run on a

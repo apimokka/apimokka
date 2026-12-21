@@ -74,6 +74,7 @@ const EXPECTED_CONTROL_COUNTS: &[(&str, usize)] = &[
     ("screens/workspace_menu.rs", 3),
     ("shell/bottom_drawer.rs", 4),
     ("shell/mod.rs", 0),
+    ("shell/name_fit.rs", 0), // task 083: no controls, a pure text-fitting helper
     ("shell/tab_bar.rs", 1),
     ("shell/top_bar.rs", 2),
     ("shell/view.rs", 8), // task 073: the redo banner's Redo button and its ✕
