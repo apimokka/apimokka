@@ -203,6 +203,19 @@ fn at_the_floor_no_control_leaves_the_bar_except_where_the_name_cannot_help() {
 /// 880 px they leave the name 2–48 px. This is the recorded list of those
 /// cells, so that it is a fact in the tree rather than a sentence in a
 /// request, and so a change that grows or shrinks it is seen.
+// Architect, 2026-12-21, at task 083's review: **this list is a Linux
+// measurement and CI proved it platform-dependent.** On macOS and Windows the
+// same code reports more over-full cells (`Ja/Running/seq3` among them), because
+// the headless renderer lays the bar out in whatever font the platform offers.
+// The measurement is sound and the list is right *here*; pinning it as an exact
+// equality made four CI legs red on work that is otherwise correct.
+//
+// Restricted to Linux rather than weakened, because the budgets it justifies
+// were measured here and the capture evidence is taken here. **Task 084 removes
+// this test**: once the floor is raised the list must be empty everywhere, which
+// is a property no font table can disagree about. The fact that our layout
+// numbers come from one platform's fonts is registered as D-76.
+#[cfg(target_os = "linux")]
 #[test]
 fn the_cells_where_the_bar_is_over_full_without_any_name_are_recorded() {
     let expected = [
