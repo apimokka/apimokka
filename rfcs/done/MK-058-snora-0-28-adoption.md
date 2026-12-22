@@ -399,6 +399,54 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   not prompted by an envelope. **Nothing is relayed to the owner**: no reply
 >   is asked for, nothing is broken, and the one re-check came back negative.
 >
+> **0.74.0, 2026-12-22 — the first notice assessed against 0.73 rather than
+> against the 0.42 pin.** Letter:
+> `.git-exclude/upstream/snora/receive/0.74.0/snora-0.74.0-to-app-teams-release-news.md`.
+> All three headline items are widget changes, so the assessment went past the
+> surface list to the published sources: the only question is whether any of
+> them reaches the drawing path we use.
+>
+> - **The compile break does not reach us, and that is proven rather than
+>   inferred.** `design::button`'s `_maybe` variants, `design::chip::filter`,
+>   `snora::control` and `snora::design::control` now take the writing direction
+>   as their last argument. We call none of them, and `snora = "0.74"` **with no
+>   other edit passes the full gate — 767 tests, exit 0** (run in the worktree
+>   on 2026-12-22 and reverted; `Cargo.lock` moves `snora-style` and
+>   `snora-widgets` 0.73.0 → 0.74.0 and nothing else).
+> - **The 44 px is the item worth writing down, because it missed us by a week.**
+>   A disabled button, chip or control with words is **44 px wider in every
+>   state** at 100 % text. Our top bar's floor was set **the same day** at
+>   1040 px with **10.7 px** of headroom (D-35, task 084); snora's widening
+>   would consume that four times over. It cannot touch us — we instantiate no
+>   snora widget, our buttons are iced's and our chips are our own with
+>   `theme::chip_style` — but it records a coupling that was not obvious before:
+>   **the window floor and the widget library are one decision, not two.** Any
+>   future move to snora's controls re-opens D-35, and the floor would have to
+>   be re-measured before the move, not after.
+> - **The drawing path is byte-identical, so there is no open pixel question.**
+>   `snora-design`'s sources do not differ at all between 0.73 and 0.74 (only
+>   Cargo metadata and README); `snora/src/design/render.rs` is identical and
+>   only its tests differ; the facade's `design.rs` changes are `control`'s new
+>   argument and the `text_input` re-export. The widget diffs are confined to
+>   `button.rs`, `chip.rs`, `form.rs`, `progress.rs` and `toast.rs`, and the
+>   fade the letter retires (`const FACTOR: f32 = 0.45`) lived in
+>   `snora-style/src/button.rs`. Unlike 0.73's shadow question, the capture pass
+>   is a **confirmation**, not an investigation.
+> - **The text input is an input for C7, not a decision today.**
+>   `snora::text_input` is legible with no styling. We have
+>   `theme::text_input_style`, which exists only because D-15 found iced's
+>   default running unexamined; snora's would retire it. Settings' fields carry
+>   recorded frames and M6's sittings are the critical path, so the earliest
+>   this can be weighed is after M6.
+> - **The two sentences to re-check were never quoted here.** "Never clipped"
+>   and "no IPC" appear **nowhere** in the repository. The one near-hit is our
+>   own run sheet asking the owner to look for clipped text
+>   (`MK-056-ux-acceptance-protocol/059`, item 2) — an observation prompt, not a
+>   quotation of a snora guarantee.
+> - **Nothing is relayed to the owner.** No reply is asked for and nothing
+>   forces a change. The one decision it raises — take 0.74 — is mine to
+>   schedule, and goes out as **task 085**.
+>
 > **Standing practice from here, set with C7's conditional authorization on
 > 2026-11-09:** every snora notice that arrives gets **one paragraph here**,
 > assessing it against the surface list above, written on receipt rather than
