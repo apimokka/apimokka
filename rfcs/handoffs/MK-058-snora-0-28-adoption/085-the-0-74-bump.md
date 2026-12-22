@@ -13,8 +13,9 @@ assessment; what follows is only what is left to do.
 
 **What I ran, on 2026-12-22, in the worktree, and reverted:** `Cargo.toml`'s
 `snora = "0.73"` → `"0.74"`, `cargo update -p snora`, then the full gate.
-`Cargo.lock` moved `snora-style` and `snora-widgets` 0.73.0 → 0.74.0 and
-**nothing else entered or left**. The gate exits **0** with **767 tests**, the
+**My lockfile claim here was wrong — see the decision file of 2026-12-23**;
+`Cargo.lock` moves 18+/17−, not two lines, and the task was correctly stopped
+on it. The gate exits **0** with **767 tests**, the
 same count as `774ae74`. So the compile break is proven not to reach us, rather
 than argued from a grep.
 

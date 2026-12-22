@@ -411,8 +411,18 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   `snora::control` and `snora::design::control` now take the writing direction
 >   as their last argument. We call none of them, and `snora = "0.74"` **with no
 >   other edit passes the full gate — 767 tests, exit 0** (run in the worktree
->   on 2026-12-22 and reverted; `Cargo.lock` moves `snora-style` and
->   `snora-widgets` 0.73.0 → 0.74.0 and nothing else).
+>   on 2026-12-22 and reverted). **The lockfile figure I published with that run
+>   was wrong and is corrected here**: I read `cargo update`'s console summary
+>   through `tail -3` and called it the delta, having never diffed the lock. The
+>   real delta is **18 insertions, 17 deletions** — **six** snora packages move
+>   in lock-step, `snora-widgets` gains an `iced_core` edge, and **five edges of
+>   non-snora packages are re-pointed** (`errno`, `rustix`, `tempfile`,
+>   `winapi-util` to `windows-sys 0.61.2`; `tempfile` to `getrandom 0.4.2`).
+>   The dev team measured it and **stopped the task on it**, as the task told
+>   them to. Those five are **not 0.74's doing**: at 0.73, with no manifest
+>   change, `cargo update -p snora` under cargo 1.100.1 re-points exactly the
+>   same five (their diagnostic A). They are our lock drifting behind our cargo,
+>   and they land in a commit of their own.
 > - **The 44 px is the item worth writing down, because it missed us by a week.**
 >   A disabled button, chip or control with words is **44 px wider in every
 >   state** at 100 % text. Our top bar's floor was set **the same day** at
