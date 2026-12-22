@@ -1035,8 +1035,12 @@ The owner authorized the move off the 0.42 pin. **It is a version string.**
   clippy `-D warnings`, the oracles, the rig self-test), **exit 0**; the audit
   delta against the pre-bump run is one line — 453 crates became 454, which is
   `snora-interaction 0.73.0`, and nothing else entered the lockfile;
-- `sound` and `system` stay off, so MK-054's three unmaintained advisories stay
-  out of the tree;
+- `sound` and `system` stay off — **but not, as this line first said, so that
+  "MK-054's three unmaintained advisories stay out of the tree"; corrected
+  2026-12-23**, those three (`zvariant`, `zbus_names`, `zvariant_derive`) are in
+  the tree and arrive through **iced's** default `linux-theme-detection`, not
+  through snora. What the two features being off actually buys is a smaller
+  subtree, which is worth having on its own;
 - **every captured pixel is unchanged.** One L2 run of
   `scripts/ux/run-configuration.sh --theme light` on each side of the bump — the
   worst case, because `light` is a preset that carries a non-zero shadow alpha

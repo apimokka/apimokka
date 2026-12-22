@@ -36,9 +36,11 @@ is there to confirm that — not to find out.**
    contradict what I measured and is a finding, not something to absorb.
 2. **The canonical gate**, as the 0.73 bump ran it: `cargo audit`, `cargo deny
    check licenses sources`, clippy `-D warnings --all-targets`, the oracles and
-   the rig self-test. `sound` and `system` stay off, so MK-054's three
-   unmaintained advisories stay out of the tree; **say so from the audit output
-   rather than from this sentence.**
+   the rig self-test. `sound` and `system` stay off; **say so from the audit
+   output rather than from this sentence.** (**This item was wrong as written —
+   corrected 2026-12-23.** It claimed the two features being off keeps MK-054's
+   three unmaintained advisories out of the tree. They are in it, and they come
+   from iced, not snora. You were right to decline to assert it.)
 3. **One capture pass, the same worst case the 0.73 bump chose:**
    `scripts/ux/run-configuration.sh --theme light`, because `light` carries a
    non-zero shadow alpha where the two high-contrast presets carry `0.0`.

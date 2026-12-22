@@ -1,6 +1,56 @@
 ## [Unreleased]
 
-Nothing yet.
+**Cycle C8**, the deferred defect register, worked in severity order. The
+section is written as the work lands rather than at the cycle's close — which
+is the point of the rule the 0.11.0 entry set, and this file said "Nothing yet"
+for four days of it.
+
+### Fixed
+
+- **Redo has a button, and the recovery action goes where it says.** Redo was
+  reachable only by a shortcut with no visible opener, and a problem banner's
+  "Open settings" and "Retry" drew the model's English string without reaching
+  any handler — so a Japanese user met the word *Retry* on a button that did
+  nothing (D-45, D-54).
+- **The shortcut text on the Undo and Redo banners can be read.** It was
+  `muted` grey on the banner's blue: **1.36:1**, and 1.02:1 in one preset. It
+  now takes the button's own foreground, **6.70:1** (D-68).
+- **The Trace switch tells the truth.** Turning recording off said nothing and
+  erased nothing; it now says so without discarding the events already
+  observed (D-62).
+- **Test Rule prepares a URL path the way the server does.** It decoded and
+  normalised differently from the engine, so a rule could pass the dialog and
+  miss the request — or the reverse. A configured value is never decoded; only
+  the request is (D-67).
+- **The dashboard's pin is a control.** It was drawn, labelled as though it
+  could be pressed, and wired to nothing; the pinned and unpinned states were
+  also drawn identically, and the unpinned edge measured **1.08:1** against the
+  page. It now presses, says which way it is, and has a visible edge, 3.38:1
+  (D-72, D-73, D-74).
+- **The window has a size of its own.** It launched at iced's 1024×768 default
+  with no minimum at all, so it could be dragged to a size nothing in the
+  application fits. Launch is **1280×720**; the floor is **1040×700**,
+  measured from the bar's worst reachable state rather than chosen (D-58,
+  D-35).
+- **A long workspace name gives way instead of pushing the top bar's controls
+  off the edge.** The name is cut to a fixed budget, the same in every state,
+  so its length no longer changes as chips come and go; the full name stays in
+  the workspace menu (D-35).
+
+### Changed
+
+- **snora 0.73 → 0.74.** A version string: 0.74's changes — a writing-direction
+  argument, disabled widgets no longer faded and 44 px wider, and a new text
+  input — are all in widgets this application does not instantiate, and the six
+  default captures are byte-identical across the bump.
+
+### Internal
+
+- **The capture rig refuses a machine that is too busy** and records the load
+  it ran at, so a byte-identical frame means something.
+- **Our layout numbers were measured on one platform's fonts.** Two tests that
+  recorded Linux measurements were replaced by a floor with headroom that all
+  six CI legs agree on (D-76).
 
 ---
 

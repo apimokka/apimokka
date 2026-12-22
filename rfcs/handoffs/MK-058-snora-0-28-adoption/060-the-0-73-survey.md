@@ -39,8 +39,19 @@ Additive, all of it: `targets` (pointer-target floors), `elevation`,
 `TextScale`, `TextContrast`, four more presets (`light_aaa`, `dark_aaa`,
 `soft_light`, `soft_dark`), and two widgets — `control` and `list`. One new
 transitive crate, `snora-interaction 0.73.0`; nothing else enters the lockfile.
-The `sound` and `system` features stay off, which is where the three
-unmaintained advisories MK-054 records live.
+The `sound` and `system` features stay off.
+
+**Correction, 2026-12-23.** This paragraph originally went on: *"which is where
+the three unmaintained advisories MK-054 records live."* **That is wrong, and it
+was wrong when written.** The three MK-054 records — `RUSTSEC-2026-0370/0371/
+0372` on `zvariant`, `zbus_names` and `zvariant_derive` — are **in the tree
+now**, and they do not come from snora at all: `cargo tree -i zvariant` gives
+`zbus 5 → mundy → iced_winit → iced`, which is iced's default
+`linux-theme-detection` feature, exactly as `ROADMAP.md` has recorded since
+2026-10-21. Turning snora's optional features off clears nothing of theirs. The
+sentence was copied from here into the MK-058 RFC and into task 085, and the dev
+team caught it at task 085 by declining to assert what they could not read from
+the audit output.
 
 ## The one thing the survey cannot answer
 
