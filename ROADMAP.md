@@ -1220,6 +1220,19 @@ not because any of it is scheduled here. Detail:
   crate is **four items**, none of which needs them; a shipped GUI carries the
   rest regardless. Recorded as a supply-chain measurement, not a complaint.
 
+**A CI condition, recorded 2026-12-23: a starved macOS queue is not a red
+leg.** Three times in one day — task 085's first commit, task 077 and task 086 —
+a `macos-latest` job ended **cancelled** after sitting queued for exactly 15
+minutes with **`steps = 0`**: no runner was ever assigned and nothing ran. The
+run's overall conclusion is `failure`, which is what a reader sees first. **The
+rule, so neither side re-litigates it each time:** a job with zero steps that
+ends at the 15-minute mark is **neither green nor red** — it is not a verdict,
+recording it as a pass is wrong, and treating it as a failure of the change is
+wrong too. **Re-run that job** (`gh run rerun <id> --failed`) and gate on the
+re-run. The dev team established this handling at task 085 and it is now
+standing practice. If a macOS leg ever fails with steps that actually ran, that
+is a real result and this note does not apply.
+
 **A C6 input, recorded 2026-12-23: Flathub, from the logolig team's first
 publication.** Letter:
 `.git-exclude/upstream/logolig/receive/logolig-to-app-teams-flathub-publication-and-update-2026-12-23.md`.
