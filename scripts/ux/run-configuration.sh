@@ -43,6 +43,12 @@
 #        reaches the last field, Enter switches trace recording off, and the
 #        Trace screen is kept as <name>-11-trace-off.png. A run of its own,
 #        never the default set: the switch stays off in the frames after.)] \
+#     [--trace-paused (task 086, for task 077's second frame: recording stays ON. After the
+#        Settings frame the Trace screen is opened, six Tabs reach Pause (three top-bar stops,
+#        the tab bar, the filter, then Pause — `Region::order_for`), each verified by its own
+#        checkpoint, Return presses it, and the screen is kept as <name>-17-trace-pause-focused.png
+#        and <name>-18-trace-paused.png. A run of its own, never the default set. Not with
+#        --trace-off, where Pause is not a stop.)] \
 #     [--dashboard (task 080: after the drawer frame, return to the Dashboard through
 #        the workspace menu and keep it as <name>-14-dashboard.png (the fixture's
 #        pins), Tab x4 to the first row's pin toggle as -15-dashboard-pin-cursor.png,
@@ -105,6 +111,7 @@ rule=0
 walk_conditions=no
 redo_banner=no
 trace_off=no
+trace_paused=no
 dashboard=no
 long_name=
 busy_bar=no
@@ -125,6 +132,7 @@ while (( $# > 0 )); do
         --walk-conditions) walk_conditions=yes; shift ;;
         --redo-banner) redo_banner=yes; shift ;;
         --trace-off) trace_off=yes; shift ;;
+        --trace-paused) trace_paused=yes; shift ;;
         --dashboard) dashboard=yes; shift ;;
         --long-name) long_name=$2; shift 2 ;;
         --busy-bar) busy_bar=yes; shift ;;
@@ -338,6 +346,21 @@ if [[ "$trace_off" == yes ]]; then
     ux_app_open_trace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
     prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-11-trace-off.png")
     extra_frames+=("$out_dir/${name}-12-trace-checkbox-focused.png" "$out_dir/${name}-13-trace-checkbox-off.png" "$out_dir/${name}-11-trace-off.png")
+fi
+
+# Task 086 (for task 077): recording on, Pause pressed from the keyboard. Six
+# Tabs from a fresh cursor on the Trace screen: the top bar's three stops, the
+# tab bar, the filter, then Pause. The frame before the press shows where the
+# cursor is; if it is not on Pause the run's frame says so, and nothing here
+# pretends otherwise.
+if [[ "$trace_paused" == yes ]]; then
+    [[ "$trace_off" == no ]] || ux_die "--trace-paused cannot be combined with --trace-off (Pause is not a stop while recording is off)"
+    ux_app_open_trace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 6 "to-pause"
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-trace-pause-focused.png")
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "pause-pressed"
+    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-18-trace-paused.png")
+    extra_frames+=("$out_dir/${name}-17-trace-pause-focused.png" "$out_dir/${name}-18-trace-paused.png")
 fi
 
 ux_app_open_routes "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
