@@ -30,6 +30,17 @@ size. The log carries the read-back (`host: read back — … floating at WxH`,
 `geometry: … nested output read back …`). `rig-selftest.sh` section 5b shows each
 refusal with no display.
 
+**Hiding the window is opt-in, and off, because a hidden window does not paint
+reliably (task 088).** The owner would rather not see the container window, so
+`UX_HOST_HIDE=1` moves it, after the size is read back, to niri's trailing empty
+workspace with `--focus false` (`ux_host_hide_window`: the owner's workspace and
+focus are read before and after, and the size is asserted again). It works as a
+move, but the application inside then misses or lags behind input: with the window
+hidden the rig's six default frames aborted twice at the same palette step (and
+once produced a frame of the wrong screen), where the same steps passed six times
+visible. `scripts/ux/hidden-paint-proof.sh` is the measurement (`UX_HOST_HIDE=0` is
+its visible control). Do not turn it on for evidence.
+
 **The machine must be quiet.** Before anything launches, `ux_machine_guard`
 reads the 1-minute load average, GPU busy percent and the number of processes
 holding the render node, records all three in the run's `-MACHINE.env` and

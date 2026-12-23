@@ -103,6 +103,7 @@ geom() { # geom '<geometry the host reports>' <command...> — runs with that an
     local reported=$1; shift
     bash -c 'source "$1/lib.sh"; shift; reported=$1; shift
              ux_host_window_geometry() { echo "$reported"; }
+             ux_host_hide_window() { return 0; }   # 5b is about the size; 5c about the move
              niri() { return 0; }
              UX_HOST_SETTLE_TICKS=2
              "$@"' _ "$script_dir" "$reported" "$@"
@@ -122,6 +123,7 @@ printf 0 > "$work/polls"
 expect ok "a resize that lands on the third read is waited for" bash -c '
     source "$1/lib.sh"; work=$2
     ux_host_window_geometry() { n=$(<"$work/polls"); printf %s $((n+1)) > "$work/polls"; if (( n >= 2 )); then echo "floating 1280 720"; else echo "floating 1280 1144"; fi; }
+    ux_host_hide_window() { return 0; }
     niri() { return 0; }
     UX_HOST_SETTLE_TICKS=10
     ux_host_float_and_resize 7 1280 720' _ "$script_dir" "$work"
@@ -138,6 +140,72 @@ expect ok "a frame of the asked-for size passes" bash -c '
     source "$1/lib.sh"; export UX_EXPECT_PNG=1536x864
     ux_png_physical_size() { echo 1536x864; }
     ux_assert_png_size "$2"' _ "$script_dir" "$work/frame.png"
+
+# 5b'. Hiding is OPT-IN: without UX_HOST_HIDE=1 the helper never moves the window.
+hidecalls() { # hidecalls <UX_HOST_HIDE value or "unset"> -> prints how many times hide ran
+    bash -c 'source "$1/lib.sh"; v=$2
+             ux_host_window_geometry() { echo "floating 1280 720"; }
+             n=0; ux_host_hide_window() { n=$((n+1)); }
+             niri() { return 0; }
+             UX_HOST_SETTLE_TICKS=2
+             if [[ $v == unset ]]; then unset UX_HOST_HIDE; else export UX_HOST_HIDE=$v; fi
+             ux_host_float_and_resize 7 1280 720 >/dev/null 2>&1
+             echo "hide-calls=$n"' _ "$script_dir" "$1"
+}
+expect ok "hiding is off by default (the rig keeps producing evidence)" bash -c "$(declare -f hidecalls); script_dir='$script_dir'; [[ \$(hidecalls unset) == hide-calls=0 ]]"
+expect ok "…and runs once when UX_HOST_HIDE=1" bash -c "$(declare -f hidecalls); script_dir='$script_dir'; [[ \$(hidecalls 1) == hide-calls=1 ]]"
+
+# A move that silently changes the geometry is caught by the size assertion that
+# follows it (task 088; mutation H7 survived until this case existed).
+expect fail "a move that leaves the window the wrong size is refused" bash -c '
+    source "$1/lib.sh"; export UX_HOST_HIDE=1; moved=no
+    ux_host_window_geometry() { if [[ $moved == yes ]]; then echo "tiled 1042 1144"; else echo "floating 1280 720"; fi; }
+    ux_host_hide_window() { moved=yes; }
+    niri() { return 0; }
+    UX_HOST_SETTLE_TICKS=2
+    ux_host_float_and_resize 7 1280 720' _ "$script_dir"
+says "'tiled 1042 1144'" "…naming what it found after the move"
+
+# 5c. Task 088: the container window is moved out of the owner's sight, and the
+#     rig refuses rather than disturb the owner. The host's answers are three
+#     functions, replaced here; `niri` is a function that records what it was
+#     asked to do. Nothing reaches a display.
+hide() { # hide <window-ws-line> <last-empty-idx> <focus-before> <focus-after> <idx-after-move> -> runs ux_host_hide_window 7
+    local wsline=$1 empty=$2 fbefore=$3 fafter=$4 idxafter=$5
+    bash -c 'source "$1/lib.sh"; shift
+             wsline=$1 empty=$2 fbefore=$3 fafter=$4 idxafter=$5 calls=$6
+             moved=no
+             ux_host_window_workspace() { if [[ $moved == yes ]]; then echo "9 $idxafter DP-5"; else echo "$wsline"; fi; }
+             ux_host_last_empty_workspace() { echo "$empty"; }
+             ux_host_focus_state() { if [[ $moved == yes ]]; then echo "$fafter"; else echo "$fbefore"; fi; }
+             niri() { echo "niri $*" >> "$calls"; moved=yes; return 0; }
+             UX_HOST_SETTLE_TICKS=2
+             ux_host_hide_window 7' _ "$script_dir" "$wsline" "$empty" "$fbefore" "$fafter" "$idxafter" "$work/niri-calls"
+}
+: > "$work/niri-calls"
+expect ok "the window is moved to the trailing empty workspace" hide "5 1 DP-5" 2 "178 5" "178 5" 2
+if grep -q -- "move-window-to-workspace --window-id 7 --focus false 2$" "$work/niri-calls"; then
+    printf 'ok    …by id, with --focus false, to that workspace index and nothing else\n'
+else printf 'WRONG the move was not "--window-id 7 --focus false 2": %s\n' "$(cat "$work/niri-calls")"; fail=1; fi
+says "the owner's workspace is unchanged" "…and it logs the read-back"
+: > "$work/niri-calls"
+expect fail "no empty workspace to use: refuses, and does not move anything" hide "5 1 DP-5" "" "178 5" "178 5" 2
+says "no empty workspace on DP-5" "…for that reason"
+if [[ -s "$work/niri-calls" ]]; then printf 'WRONG the window was moved anyway: %s\n' "$(cat "$work/niri-calls")"; fail=1; else printf 'ok    …and nothing was moved\n'; fi
+expect fail "the only empty workspace is its own: refuses" hide "5 2 DP-5" 2 "178 5" "178 5" 2
+says "the only empty workspace" "…for that reason"
+expect fail "a move that returns 0 and does nothing is refused" hide "5 1 DP-5" 2 "178 5" "178 5" 1
+says "returned 0 and did nothing" "…for that reason"
+expect fail "the owner's workspace changing is refused before anything is captured" hide "5 1 DP-5" 2 "178 5" "178 9" 2
+says "focused workspace changed" "…for that reason"
+expect fail "focus left on the hidden window itself is refused" hide "5 1 DP-5" 2 "7 5" "7 5" 2
+says "still on the hidden window" "…for that reason"
+# A new window takes focus when it maps; after the move focus goes to another window
+# on the SAME workspace. That is correct, and logged rather than refused (found live, task 088).
+expect ok "focus handed back to another window on the owner's workspace passes" hide "5 1 DP-5" 2 "7 5" "9 5" 2
+says "focused window before '7', after '9'" "…and both are logged"
+expect fail "a window on no workspace is refused" bash -c 'source "$1/lib.sh"; ux_host_window_workspace() { return 1; }; ux_host_hide_window 7' _ "$script_dir"
+says "it is on no workspace" "…for that reason"
 
 # 6. None of the refusals above got as far as a display tool.
 if [[ -e "$work/stub-calls" ]]; then

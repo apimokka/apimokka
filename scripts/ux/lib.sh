@@ -332,6 +332,99 @@ ux_host_float_and_resize() {
     done
     ux_assert_host_window_size "$id" "$width" "$height"
     ux_log "host: read back — window $id is floating at ${width}x${height} (after $tick poll(s))"
+    # Task 088: OPT-IN (UX_HOST_HIDE=1). Hidden, the nested compositor's frames
+    # arrive late or not at all (the host stops serving a surface nobody can
+    # see), and the rig's own six default frames could not be taken that way:
+    # see task 088's report. Off by default so the rig keeps producing evidence.
+    if [[ "${UX_HOST_HIDE:-}" == 1 ]]; then
+        ux_host_hide_window "$id"
+        # The move must not have touched the geometry: the same assertion
+        # again, now on the hidden workspace (the task-086 guards untouched).
+        ux_assert_host_window_size "$id" "$width" "$height"
+    fi
+}
+
+# ── Out of the owner's sight (task 088) ─────────────────────────────────────
+#
+# The container window keeps its exact size (that is what makes a frame's size
+# ours, not the host's) and is then moved to a workspace of its own, WITHOUT
+# focus, so the owner's workspace and focus stay where they are. Everything
+# the owner's desktop looks like is read through three small functions so a
+# test can replace them (no display in the self-test).
+
+# ux_host_window_workspace <window-id> -> "<workspace-id> <idx> <output>"
+ux_host_window_workspace() {
+    local id=$1 ws
+    ws=$(niri msg --json windows 2>/dev/null | jq -r --argjson id "$id" '[.[] | select(.id == $id)][0].workspace_id // empty')
+    [[ -n "$ws" ]] || return 1
+    niri msg --json workspaces 2>/dev/null |
+        jq -r --argjson ws "$ws" '[.[] | select(.id == $ws)][0] | "\(.id) \(.idx) \(.output)"'
+}
+
+# ux_host_last_empty_workspace <output> -> the idx of the highest-numbered
+# workspace on <output> that has no window AND is not the one on screen.
+# That is niri's own trailing empty workspace: moving into it appends (niri
+# then adds a fresh empty one after it) and renumbers nothing the owner uses;
+# when the window closes the extra workspace goes away again.
+ux_host_last_empty_workspace() {
+    local output=$1
+    niri msg --json workspaces 2>/dev/null |
+        jq -r --arg out "$output" '[.[] | select(.output == $out and .active_window_id == null and (.is_active | not))] | if length == 0 then empty else (max_by(.idx) | .idx) end'
+}
+
+# ux_host_focus_state -> "<focused-window-id> <focused-workspace-id>" (the
+# owner's focus, either part may be "none")
+ux_host_focus_state() {
+    local w ws
+    w=$(niri msg --json focused-window 2>/dev/null | jq -r '.id // "none"')
+    ws=$(niri msg --json workspaces 2>/dev/null | jq -r '[.[] | select(.is_focused)][0].id // "none"')
+    printf '%s %s\n' "$w" "$ws"
+}
+
+# ux_host_window_is_hidden <window-id> -> exit 0 if the window's workspace is
+# not the one on screen on its output right now.
+ux_host_window_is_hidden() {
+    local id=$1 ws
+    ws=$(niri msg --json windows 2>/dev/null | jq -r --argjson id "$id" '[.[] | select(.id == $id)][0].workspace_id // empty')
+    [[ -n "$ws" ]] || return 1
+    [[ "$(niri msg --json workspaces 2>/dev/null | jq -r --argjson ws "$ws" '[.[] | select(.id == $ws)][0].is_active')" == false ]]
+}
+
+# ux_host_hide_window <host-window-id>
+ux_host_hide_window() {
+    local id=$1 ws0 idx0 out target before after now_idx tick=0 max=${UX_HOST_SETTLE_TICKS:-40}
+    read -r ws0 idx0 out < <(ux_host_window_workspace "$id") ||
+        ux_die "cannot hide host window $id: it is on no workspace the host reports — nothing was captured"
+    before=$(ux_host_focus_state)
+    target=$(ux_host_last_empty_workspace "$out")
+    [[ -n "$target" ]] ||
+        ux_die "no empty workspace on $out to hide host window $id in (every workspace there is in use or on screen): the rig will not renumber or take over the owner's — nothing was captured"
+    [[ "$target" != "$idx0" ]] ||
+        ux_die "the only empty workspace on $out is the one host window $id is on — nothing was captured"
+    ux_log "host: moving window $id (workspace idx $idx0) to the empty workspace idx $target on $out, focus false"
+    niri msg action move-window-to-workspace --window-id "$id" --focus false "$target" ||
+        ux_die "move-window-to-workspace failed for host window $id"
+    while (( tick < max )); do
+        now_idx=$(ux_host_window_workspace "$id" | awk '{print $2}')
+        [[ "$now_idx" == "$target" ]] && break
+        sleep 0.25
+        tick=$(( tick + 1 ))
+    done
+    [[ "$now_idx" == "$target" ]] ||
+        ux_die "host window $id is on workspace idx '${now_idx:-?}', not $target — the move returned 0 and did nothing; nothing was captured"
+    # What must hold afterwards: the owner is still on the workspace they were
+    # on (the one the new window opened on, ws0), and the keyboard focus is not
+    # on our window or on its hidden workspace. The focused WINDOW may differ
+    # from the one read just before: a new window takes focus when it maps, and
+    # moving it away with --focus false hands focus back to a window on the
+    # owner's workspace — which is what we want, and is logged, not refused.
+    after=$(ux_host_focus_state)
+    read -r after_win after_ws <<<"$after"
+    [[ "$after_ws" == "$ws0" ]] ||
+        ux_die "the owner's focused workspace changed while hiding window $id: it was workspace id $ws0, it is '$after_ws'. Stopping before anything is captured; nothing was done to put it back"
+    [[ "$after_win" != "$id" ]] ||
+        ux_die "the keyboard focus is still on the hidden window $id after the move — nothing was captured"
+    ux_log "host: read back — window $id is on workspace idx $target (was $idx0); the owner's workspace is unchanged (id $after_ws); focused window before '${before%% *}', after '$after_win'"
 }
 
 # ux_host_scale_for_window <host-window-id> -> prints the scale of the host
