@@ -172,6 +172,7 @@ EOF
     host_win=$(ux_host_window_id_for_pid "$nested_pid" 10) || ux_die "host niri reported no window for the nested compositor"
     ux_host_float_and_resize "$host_win" "$width" "$height"
     sleep 0.5
+    ux_expect_requested_geometry "$host_win" "$nested_sock" "$width" "$height"
 
     local x_display
     x_display=$(grep -oE 'listening on X11 socket: [^ ]+' "$session/nested-niri.log" | awk '{print $NF}')

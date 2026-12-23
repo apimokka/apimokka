@@ -94,6 +94,51 @@ mkdir -p "$iso/xdg/config/apimokka"
 expect fail "an application-owned path fails the run" lib ux_assert_isolation "$iso"
 says "its own path under the isolated XDG directories" "…for that reason"
 
+# 5b. Task 086: the rig refuses to capture when the window is not the size it
+#     asked for. The host's answer is replaced by a function, so this needs no
+#     display (and `niri` here is a shell function that succeeds and changes
+#     nothing, which is exactly the failure being guarded: three actions that
+#     return 0 and leave the window tiled).
+geom() { # geom '<geometry the host reports>' <command...> — runs with that answer
+    local reported=$1; shift
+    bash -c 'source "$1/lib.sh"; shift; reported=$1; shift
+             ux_host_window_geometry() { echo "$reported"; }
+             niri() { return 0; }
+             UX_HOST_SETTLE_TICKS=2
+             "$@"' _ "$script_dir" "$reported" "$@"
+}
+expect fail "a tiled host window is refused (the 1042x1144 of task 077)" geom 'tiled 1042 1144' ux_assert_host_window_size 7 1280 720
+says "host window 7 is 'tiled 1042 1144'" "…naming what it found"
+says "nothing was captured" "…and that nothing was captured"
+expect fail "floating at the right width but the wrong height is refused" geom 'floating 1280 1144' ux_assert_host_window_size 7 1280 720
+expect fail "a window that has gone is refused" geom 'gone' ux_assert_host_window_size 7 1280 720
+expect ok "floating at exactly the size asked for passes" geom 'floating 1280 720' ux_assert_host_window_size 7 1280 720
+expect fail "float-and-resize with actions that return 0 and do nothing dies" geom 'tiled 1042 1144' ux_host_float_and_resize 7 1280 720
+says "not 'floating 1280 720'" "…for that reason"
+expect ok "float-and-resize passes when the read-back agrees" geom 'floating 1280 720' ux_host_float_and_resize 7 1280 720
+says "read back" "…and logs the read-back"
+# A resize that lands late (it did, on a busy machine) is waited for, not refused.
+printf 0 > "$work/polls"
+expect ok "a resize that lands on the third read is waited for" bash -c '
+    source "$1/lib.sh"; work=$2
+    ux_host_window_geometry() { n=$(<"$work/polls"); printf %s $((n+1)) > "$work/polls"; if (( n >= 2 )); then echo "floating 1280 720"; else echo "floating 1280 1144"; fi; }
+    niri() { return 0; }
+    UX_HOST_SETTLE_TICKS=10
+    ux_host_float_and_resize 7 1280 720' _ "$script_dir" "$work"
+# A frame of the wrong size is deleted and the run dies; nothing is left to hash.
+printf 'x' > "$work/frame.png"
+expect fail "a frame of the wrong size is refused" bash -c '
+    source "$1/lib.sh"; export UX_EXPECT_PNG=1536x864
+    ux_png_physical_size() { echo 1250x1373; }
+    ux_assert_png_size "$2"' _ "$script_dir" "$work/frame.png"
+says "1250x1373 but this run's window is 1536x864" "…naming both"
+if [[ -e "$work/frame.png" ]]; then printf 'WRONG the wrong-sized frame was left on disk\n'; fail=1; else printf 'ok    …and the wrong-sized frame was deleted\n'; fi
+printf 'x' > "$work/frame.png"
+expect ok "a frame of the asked-for size passes" bash -c '
+    source "$1/lib.sh"; export UX_EXPECT_PNG=1536x864
+    ux_png_physical_size() { echo 1536x864; }
+    ux_assert_png_size "$2"' _ "$script_dir" "$work/frame.png"
+
 # 6. None of the refusals above got as far as a display tool.
 if [[ -e "$work/stub-calls" ]]; then
     printf 'WRONG a display tool was invoked: %s\n' "$(cat "$work/stub-calls")"; fail=1

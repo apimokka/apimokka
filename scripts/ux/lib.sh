@@ -281,7 +281,39 @@ ux_host_window_id_for_pid() {
     return 1
 }
 
+# ux_host_window_geometry <host-window-id> -> prints "<floating|tiled> W H"
+# (host-logical, as the host compositor reports it NOW), or "gone". It is the
+# one place the host's answer is read, so a test can replace it.
+ux_host_window_geometry() {
+    local id=$1
+    niri msg --json windows 2>/dev/null |
+        jq -r --argjson id "$id" '[.[] | select(.id == $id)][0] |
+            if . == null then "gone"
+            else "\(if .is_floating then "floating" else "tiled" end) \(.layout.window_size[0]) \(.layout.window_size[1])"
+            end'
+}
+
+# ux_assert_host_window_size <host-window-id> <logical-width> <logical-height>
+#
+# Task 086. Succeeds only if the host window is FLOATING at exactly the size
+# asked for, read back from the host now; otherwise it dies naming both sizes.
+# The three niri actions below return 0 whether or not they did anything, so
+# their exit codes prove nothing: a window that stayed tiled once produced six
+# frames at the wrong size whose MD5s looked like evidence.
+ux_assert_host_window_size() {
+    local id=$1 width=$2 height=$3 got
+    got=$(ux_host_window_geometry "$id")
+    [[ "$got" == "floating $width $height" ]] ||
+        ux_die "host window $id is '${got}' (state width height), not 'floating $width $height' — the three niri actions returned 0 but the window is not the size the run asked for, so nothing was captured"
+}
+
 # ux_host_float_and_resize <host-window-id> <logical-width> <logical-height>
+#
+# Issues the three actions, then READS THE GEOMETRY BACK until it is the size
+# asked for (UX_HOST_SETTLE_TICKS polls of 0.25 s, default 40) and dies if it
+# never is. The resize lands a moment after the action returns, longer on a
+# busy machine (task 086 saw the height still 1144 after 0.3 s), so a single
+# read straight after would refuse good runs.
 ux_host_float_and_resize() {
     local id=$1 width=$2 height=$3
     ux_log "host: floating and resizing window $id to ${width}x${height} (logical, host scale)"
@@ -291,6 +323,55 @@ ux_host_float_and_resize() {
         ux_die "set-window-width failed for host window $id"
     niri msg action set-window-height --id "$id" "$height" ||
         ux_die "set-window-height failed for host window $id"
+    local tick=0 max=${UX_HOST_SETTLE_TICKS:-40} got=
+    while (( tick < max )); do
+        got=$(ux_host_window_geometry "$id")
+        [[ "$got" == "floating $width $height" ]] && break
+        sleep 0.25
+        tick=$(( tick + 1 ))
+    done
+    ux_assert_host_window_size "$id" "$width" "$height"
+    ux_log "host: read back — window $id is floating at ${width}x${height} (after $tick poll(s))"
+}
+
+# ux_host_scale_for_window <host-window-id> -> prints the scale of the host
+# output that window is on (windows -> workspace -> output -> logical.scale).
+ux_host_scale_for_window() {
+    local id=$1 ws out
+    ws=$(niri msg --json windows 2>/dev/null | jq -r --argjson id "$id" '[.[] | select(.id == $id)][0].workspace_id // empty')
+    [[ -n "$ws" ]] || return 1
+    out=$(niri msg --json workspaces 2>/dev/null | jq -r --argjson ws "$ws" '[.[] | select(.id == $ws)][0].output // empty')
+    [[ -n "$out" ]] || return 1
+    niri msg --json outputs 2>/dev/null | jq -r --arg out "$out" '.[$out].logical.scale // empty'
+}
+
+# ux_expect_requested_geometry <host-window-id> <nested-socket> <width> <height>
+#
+# Task 086. After the host window is placed and BEFORE the first frame: the
+# nested compositor's own output must be the requested size in physical
+# pixels (requested host-logical × the host output's scale, within 1 px), or
+# this dies. On success it exports UX_EXPECT_PNG so that ux_capture refuses —
+# and deletes — any frame that is not that size.
+ux_expect_requested_geometry() {
+    local id=$1 sock=$2 width=$3 height=$4 scale lw lh ns pw ph ew eh
+    scale=$(ux_host_scale_for_window "$id") ||
+        ux_die "could not read the host output's scale for window $id, so the size of the frames cannot be checked — nothing was captured"
+    ew=$(awk -v n="$width" -v s="$scale" 'BEGIN { printf "%d", n * s + 0.5 }')
+    eh=$(awk -v n="$height" -v s="$scale" 'BEGIN { printf "%d", n * s + 0.5 }')
+    # The nested output follows its host window a moment later (winit resize):
+    # poll, like the host read-back, and judge the last reading.
+    local tick=0 max=${UX_HOST_SETTLE_TICKS:-40}
+    while (( tick < max )); do
+        read -r lw lh ns pw ph < <(ux_measure_nested_output "$sock")
+        awk -v a="$pw" -v b="$ew" -v c="$ph" -v d="$eh" 'BEGIN { exit !((a-b<=1 && b-a<=1) && (c-d<=1 && d-c<=1)) }' && break
+        sleep 0.25
+        tick=$(( tick + 1 ))
+    done
+    if ! awk -v a="$pw" -v b="$ew" -v c="$ph" -v d="$eh" 'BEGIN { exit !((a-b<=1 && b-a<=1) && (c-d<=1 && d-c<=1)) }'; then
+        ux_die "the nested output is ${pw}x${ph} physical but ${width}x${height} host-logical at host scale ${scale} should give ${ew}x${eh} — the window is not the size the run asked for, so nothing was captured"
+    fi
+    ux_log "geometry: asked ${width}x${height} host-logical at host scale ${scale}; nested output read back ${pw}x${ph} physical (expected ${ew}x${eh}); frames must be ${pw}x${ph}"
+    export UX_EXPECT_PNG="${pw}x${ph}"
 }
 
 # ── The app window, inside the nested compositor ────────────────────────────
@@ -496,6 +577,23 @@ ux_note_capture_set() {
 # reads to agree, then treat it as landed. This is the whole fix; nothing
 # upstream of it is trustworthy without it.
 
+# ux_assert_png_size <png>
+#
+# Task 086. When UX_EXPECT_PNG ("WxH", set by ux_expect_requested_geometry) is
+# present, a frame of any other size is deleted and the run dies: a
+# wrong-sized frame that stays on disk carries an MD5 that looks like
+# evidence. With it unset (an entry point that has not measured yet) it does
+# nothing.
+ux_assert_png_size() {
+    local png=$1 want=${UX_EXPECT_PNG:-} got
+    [[ -n "$want" ]] || return 0
+    got=$(ux_png_physical_size "$png")
+    if [[ "$got" != "$want" ]]; then
+        rm -f -- "$png"
+        ux_die "frame ${png##*/} is ${got:-<unreadable>} but this run's window is ${want} — the frame was deleted and nothing was recorded"
+    fi
+}
+
 # ux_capture <niri-socket> <window-id> <target-path> -> prints the new
 # file's sha256 to stdout.
 ux_capture() {
@@ -518,6 +616,7 @@ ux_capture() {
             sleep 0.1
             size2=$(stat -c %s "$target" 2>/dev/null || echo -1)
             if [[ "$size1" == "$size2" ]]; then
+                ux_assert_png_size "$target"
                 sha256sum "$target" | awk '{print $1}'
                 return 0
             fi

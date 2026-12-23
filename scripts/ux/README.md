@@ -16,6 +16,20 @@ capture then exposes other sessions). What *is* floated and resized on the
 host, by `lib.sh`'s own helpers, is the nested compositor's disposable
 container window — never the application under test.
 
+**The window must be the size the run asked for — and the rig reads that
+back (task 086).** The three niri actions that place the container window
+(`move-window-to-floating`, `set-window-width`, `set-window-height`) return 0
+whether or not they did anything; once they left the window tiled at 1042×1144
+and the rig wrote six frames at the wrong size whose MD5s looked like evidence.
+Now `ux_host_float_and_resize` reads the host's geometry back (polling, because
+the resize lands late on a busy machine) and dies unless the window is
+*floating at exactly* the size asked for; `ux_expect_requested_geometry` then
+checks the nested output against request × the host output's scale, before the
+first frame; and `ux_capture` deletes and refuses any frame whose PNG is not that
+size. The log carries the read-back (`host: read back — … floating at WxH`,
+`geometry: … nested output read back …`). `rig-selftest.sh` section 5b shows each
+refusal with no display.
+
 **The machine must be quiet.** Before anything launches, `ux_machine_guard`
 reads the 1-minute load average, GPU busy percent and the number of processes
 holding the render node, records all three in the run's `-MACHINE.env` and

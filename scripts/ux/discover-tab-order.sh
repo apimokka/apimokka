@@ -74,6 +74,7 @@ host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) ||
     ux_die "host niri never reported a window for the nested compositor"
 ux_host_float_and_resize "$host_win_id" 1280 720
 sleep 0.3
+ux_expect_requested_geometry "$host_win_id" "$nested_sock" 1280 720
 
 mapfile -t xdg_env < <(ux_isolation_env "$output_dir/_scratch")
 app_pid=$(ux_launch_app "$binary" -u DISPLAY "WAYLAND_DISPLAY=$nested_display" "${xdg_env[@]}")
