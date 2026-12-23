@@ -209,6 +209,26 @@ pub(crate) enum Overlay {
     Drawer,
 }
 
+impl Overlay {
+    /// Task 089 (D-75, D-85): the overlays that belong to the workspace screen
+    /// — each is drawn only inside `AppView::Workspace` (`shell::view::view`),
+    /// so each must be closed when `view` leaves it. The confirm dialog is
+    /// not here: it is raised over the Dashboard and the Wizard too, and the
+    /// mode picker precedes every screen.
+    ///
+    /// Adding a variant to `Overlay` does not compile until the matches in
+    /// `App::overlay_is_open` and `App::close_workspace_overlay` name it, and
+    /// the task-089 test's own opener table does the same: a new overlay is
+    /// either listed here and closed, or says in those matches why it is not.
+    pub(crate) const WORKSPACE_SCOPED: [Overlay; 5] = [
+        Overlay::CommandPalette,
+        Overlay::TestRule,
+        Overlay::PathAssistant,
+        Overlay::WorkspaceMenu,
+        Overlay::Drawer,
+    ];
+}
+
 #[derive(Debug, Clone)]
 pub struct ConfirmDialogState {
     pub action: ConfirmAction,
@@ -721,7 +741,46 @@ impl App {
     /// is harmless; it is a no-op once the cursor is already valid.
     pub fn update(&mut self, msg: Message) {
         self.update_reducer(msg);
+        // Task 089: after EVERY message, in the one place all of them pass
+        // through, so a message that leaves the workspace (today the menu's
+        // two exits; tomorrow any other) cannot forget it.
+        self.enforce_overlay_scope();
         self.reclamp_identity_cursor();
+    }
+
+    /// Task 089 (D-75, D-85): an overlay belongs to the screen it was opened
+    /// over. When `view` is not `Workspace`, no workspace-scoped overlay is
+    /// open — they would otherwise wait, invisible (`topmost_overlay` is
+    /// `None` off the workspace), and reappear over the next workspace.
+    fn enforce_overlay_scope(&mut self) {
+        if self.view == AppView::Workspace {
+            return;
+        }
+        for overlay in Overlay::WORKSPACE_SCOPED {
+            self.close_workspace_overlay(overlay);
+        }
+    }
+
+    /// Closes one workspace-scoped overlay (and the state that only lives while
+    /// it is open). No wildcard arm. The two that are not workspace-scoped
+    /// are named and left alone, with the reason.
+    fn close_workspace_overlay(&mut self, overlay: Overlay) {
+        match overlay {
+            // Raised over the Dashboard and the Wizard as well; closed by its
+            // own two messages, never by a screen change.
+            Overlay::ConfirmDialog => {}
+            // Not a screen's overlay: it is the state before any screen.
+            Overlay::ModePicker => {}
+            Overlay::CommandPalette => {
+                self.command_palette.open = false;
+                self.command_palette.query = String::new();
+                self.command_palette.selected = None;
+            }
+            Overlay::TestRule => self.test_rule.open = false,
+            Overlay::PathAssistant => self.path_assistant.open = false,
+            Overlay::WorkspaceMenu => self.workspace_menu_open = false,
+            Overlay::Drawer => self.drawer = None,
+        }
     }
 
     fn update_reducer(&mut self, msg: Message) {
@@ -5117,7 +5176,12 @@ fn focus_release_decision(
 fn global_key_message(event: &iced::Event, status: iced::event::Status) -> Option<Message> {
     use iced::keyboard::key::Named;
 
-    let iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) = event
+    let iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+        key,
+        modifiers,
+        repeat,
+        ..
+    }) = event
     else {
         return None;
     };
@@ -5147,6 +5211,17 @@ fn global_key_message(event: &iced::Event, status: iced::event::Status) -> Optio
         return Some(Message::ArrowLeft);
     }
     if *key == iced::keyboard::Key::Named(Named::Enter) {
+        // Task 089 (D-84): activation takes the FIRST event of a press only.
+        // A held Return is `repeat: true` at 25 Hz from 600 ms in, and each
+        // repeat used to be a full activation — the confirm dialog blinked
+        // open and shut, and whether it was up when the finger lifted was the
+        // parity of the repeat count. Repeat exists for text and for moving
+        // (arrows, Tab below keep it); holding a key to press a button again
+        // is not an idiom. (Space is not mapped globally; if it ever is, it
+        // takes this same rule — `an_activation_key_ignores_repeat…` names it.)
+        if *repeat {
+            return None;
+        }
         return Some(Message::EnterPressed);
     }
     if *key == iced::keyboard::Key::Named(Named::Tab) {

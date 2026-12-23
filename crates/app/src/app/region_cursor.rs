@@ -2606,10 +2606,12 @@ fn scroll_snap_target_is_none_for_the_workspace_menus_open_and_create() {
 #[test]
 fn workspace_menu_open_from_the_top_bar_does_not_trap_the_dashboard() {
     // Task 035 §2(a), driven by messages, not by setting state directly:
-    // four keystrokes from a fresh workspace reach the Dashboard with
-    // `workspace_menu_open` left stale `true` (`Message::GoDashboard`
-    // does not clear it — only `OpenWorkspace`, a different row, does).
-    // Before this slice, `topmost_overlay()` kept reporting
+    // four keystrokes from a fresh workspace reach the Dashboard. (Then, and
+    // until task 089, with `workspace_menu_open` left stale `true`: only
+    // `OpenWorkspace` cleared it. Task 089's invariant — an overlay belongs
+    // to its screen — closes it on the transition, so the assertion below
+    // now says so; the rest of the check is unchanged.)
+    // Before task 035, `topmost_overlay()` kept reporting
     // `WorkspaceMenu` there, trapping the keyboard on three invisible
     // menu items with none of the Dashboard's own controls reachable.
     let mut a = expert_in_workspace();
@@ -2621,8 +2623,8 @@ fn workspace_menu_open_from_the_top_bar_does_not_trap_the_dashboard() {
 
     assert_eq!(a.view, AppView::Dashboard, "test setup sanity");
     assert!(
-        a.workspace_menu_open,
-        "test setup sanity: the flag is deliberately left stale, not cleared on transition"
+        !a.workspace_menu_open,
+        "task 089: leaving the workspace closes its menu; it is not left stale"
     );
     assert_eq!(
         a.topmost_overlay(),
