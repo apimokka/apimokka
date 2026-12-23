@@ -48,7 +48,11 @@ fn press_with(a: &mut App, named: Named, repeat: bool) -> usize {
 }
 
 fn press(a: &mut App, named: Named) {
-    assert_eq!(press_with(a, named, false), 1, "{named:?} must be one message");
+    assert_eq!(
+        press_with(a, named, false),
+        1,
+        "{named:?} must be one message"
+    );
 }
 
 /// Tab until the region cursor is on `want`, asserting every step moved it:
@@ -78,7 +82,10 @@ fn expert_in_a_dirty_workspace() -> App {
     assert_eq!(a.view, AppView::Workspace, "setup");
     // The mock's open workspace carries unsaved edits from the start (the top
     // bar says "Unsaved (1)"); the rig relies on it too: Create asks first.
-    assert!(a.requires_workspace_confirmation(), "setup: the workspace must be dirty");
+    assert!(
+        a.requires_workspace_confirmation(),
+        "setup: the workspace must be dirty"
+    );
     a
 }
 
@@ -91,7 +98,10 @@ fn one_press_of_return_is_one_message_and_a_held_return_is_the_same_message_agai
     // application cannot tell them apart — `global_key_message` ignores
     // `repeat` — which is what makes a held Return a stream of full
     // activations (see the held-key tests below).
-    let fresh = global_key_message(&key_event(Named::Enter, false), iced::event::Status::Ignored);
+    let fresh = global_key_message(
+        &key_event(Named::Enter, false),
+        iced::event::Status::Ignored,
+    );
     let repeat = global_key_message(&key_event(Named::Enter, true), iced::event::Status::Ignored);
     assert!(matches!(fresh, Some(Message::EnterPressed)));
     assert!(matches!(repeat, Some(Message::EnterPressed)));
@@ -107,15 +117,26 @@ fn walk_to_a_created_workspace_by_keys(a: &mut App) {
     // The switcher, then its menu.
     tab_to(a, Region::TopBar(crate::regions::TopBarField::Switcher));
     press(a, Named::Enter);
-    assert!(a.workspace_menu_open, "Return on the switcher opens the menu");
+    assert!(
+        a.workspace_menu_open,
+        "Return on the switcher opens the menu"
+    );
     // "Open another workspace" is a stop of the menu's own region.
     tab_to(a, Region::WorkspaceMenu(WorkspaceMenuField::Open));
     press(a, Named::Enter);
-    assert_eq!(a.view, AppView::Dashboard, "Return on Open goes to the Dashboard");
+    assert_eq!(
+        a.view,
+        AppView::Dashboard,
+        "Return on Open goes to the Dashboard"
+    );
     // The Dashboard's Create button, then the wizard.
     tab_to(a, Region::DashboardCreate);
     press(a, Named::Enter);
-    assert_eq!(a.view, AppView::Wizard, "Return on Create goes to the wizard");
+    assert_eq!(
+        a.view,
+        AppView::Wizard,
+        "Return on Create goes to the wizard"
+    );
     a.update(Message::WizardSetName("Shop".into()));
     tab_to(a, Region::Wizard(WizardField::Create));
     press(a, Named::Enter);
@@ -126,7 +147,10 @@ fn walk_to_a_created_workspace_by_keys(a: &mut App) {
     // The dialog opens on Cancel; Down reaches Proceed.
     press(a, Named::ArrowDown);
     press(a, Named::Enter);
-    assert!(a.confirm_dialog.is_none(), "Return on Proceed closes the dialog");
+    assert!(
+        a.confirm_dialog.is_none(),
+        "Return on Proceed closes the dialog"
+    );
     assert_eq!(a.view, AppView::Workspace, "the new workspace is open");
 }
 
@@ -195,23 +219,23 @@ fn a_confirm_request_is_still_raised_by_the_same_action_so_the_walk_above_is_the
     assert!(a.confirm_dialog.is_some());
 }
 
-
 // ── The same sweep task 087 ran live, as presses ─────────────────────────
 // (Task 087 item 3: the confirm dialog is one dismissal among several. These
 // are the others, with the answer recorded: one Return, one effect.)
 
 #[test]
 fn a_return_in_the_palette_runs_the_selected_command_exactly_once() {
-    // A command that toggles is the sharpest probe: twice is "no change".
+    // The theme cycles through four states, so "twice" lands two steps on, not
+    // back where it started: the test names the exact state one run gives.
     let mut a = expert_in_a_dirty_workspace();
     a.update(Message::ToggleCommandPalette);
     a.update(Message::PaletteQuery("toggle theme".into()));
     a.command_palette.selected = Some(0);
-    let before = a.theme_choice;
+    let once = a.theme_choice.toggle();
     press(&mut a, Named::Enter);
-    assert_ne!(
-        a.theme_choice, before,
-        "one Return must run the command once (toggled twice would look like nothing happened)"
+    assert_eq!(
+        a.theme_choice, once,
+        "one Return must run the command once: one step round the theme cycle"
     );
 }
 
@@ -223,7 +247,10 @@ fn a_return_on_test_rules_default_runs_the_test_once_and_the_dialog_stays_for_th
     let before = a.test_rule.result.clone();
     press(&mut a, Named::Enter);
     assert_ne!(a.test_rule.result, before, "Return ran the test");
-    assert!(a.test_rule.open, "the dialog stays: the result is what it is for");
+    assert!(
+        a.test_rule.open,
+        "the dialog stays: the result is what it is for"
+    );
 }
 
 #[test]
@@ -234,10 +261,20 @@ fn a_return_after_escape_activates_nothing_behind_the_dismissed_overlay() {
     a.update(Message::TestRuleOpen);
     press(&mut a, Named::Escape);
     assert!(!a.test_rule.open, "Escape closed Test Rule");
-    let (view, tab, menu, result) = (a.view, a.tab, a.workspace_menu_open, a.test_rule.result.clone());
+    let (view, tab, menu, result) = (
+        a.view,
+        a.tab,
+        a.workspace_menu_open,
+        a.test_rule.result.clone(),
+    );
     press(&mut a, Named::Enter);
     assert_eq!(
-        (a.view, a.tab, a.workspace_menu_open, a.test_rule.result.clone()),
+        (
+            a.view,
+            a.tab,
+            a.workspace_menu_open,
+            a.test_rule.result.clone()
+        ),
         (view, tab, menu, result),
         "the Return found nothing to activate"
     );
@@ -261,6 +298,10 @@ fn no_number_of_repeated_returns_ever_proceeds_a_confirm_dialog() {
     press(&mut a, Named::Enter);
     for _ in 0..200 {
         assert_eq!(press_with(&mut a, Named::Enter, true), 1);
-        assert_eq!(a.view, AppView::Wizard, "a repeat proceeded: the wizard was left");
+        assert_eq!(
+            a.view,
+            AppView::Wizard,
+            "a repeat proceeded: the wizard was left"
+        );
     }
 }
