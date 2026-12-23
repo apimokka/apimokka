@@ -4975,6 +4975,10 @@ mod tests_mk033;
 pub(crate) mod tests_mk023;
 
 #[cfg(test)]
+#[path = "app/key_presses.rs"]
+mod tests_d75_key_presses;
+
+#[cfg(test)]
 #[path = "app/region_cursor.rs"]
 mod tests_mk023_slice2;
 
