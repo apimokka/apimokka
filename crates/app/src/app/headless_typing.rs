@@ -81,6 +81,33 @@ impl Live {
         }
     }
 
+    /// What a click at `at` would send, **without** handing it to the app: the
+    /// only way to tell a disabled button from one whose message the app then
+    /// refuses.
+    fn messages_from_click(&mut self, at: Point) -> Vec<Message> {
+        self.cursor = mouse::Cursor::Available(at);
+        let mut messages = Vec::new();
+        let mut ui = UserInterface::build(
+            self.app.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let _ = ui.update(
+            &[
+                Event::Mouse(mouse::Event::CursorMoved { position: at }),
+                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+                Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+            ],
+            self.cursor,
+            &mut self.renderer,
+            &mut clipboard::Null,
+            &mut messages,
+        );
+        self.cache = ui.into_cache();
+        messages
+    }
+
     /// Every text input and every vertical scroll offset currently in the tree.
     fn probe(&mut self) -> (Vec<Input>, Vec<f32>) {
         let mut inputs = Vec::new();
@@ -2004,6 +2031,181 @@ fn the_off_wording_describes_the_switch_and_promises_no_event() {
             );
         }
     }
+}
+
+// ── Pause what is not running (task 077, D-69) ────────────────────────────
+//
+// The application receives no live events, so a Pause that "worked" would be
+// a claim about a stream that does not exist. With recording off it cannot be
+// pressed, and says why; with recording on it flips and says what it did.
+
+fn pause_word(locale: Locale) -> &'static str {
+    locale.t(Key::TracePause)
+}
+
+fn press_caption(live: &mut Live, caption: &str) {
+    let at = live
+        .texts()
+        .into_iter()
+        .find(|(t, _)| t == caption)
+        .unwrap_or_else(|| panic!("no {caption:?} on the screen"))
+        .1
+        .center();
+    live.click(at);
+}
+
+#[test]
+fn pause_cannot_be_pressed_with_recording_off_and_says_why() {
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, false);
+        assert!(
+            live.shows(pause_word(locale)),
+            "{locale:?}: disabled, not hidden"
+        );
+        assert!(
+            live.shows(locale.t(Key::TracePauseUnavailable)),
+            "{locale:?}: the strip says why"
+        );
+        press_caption(&mut live, pause_word(locale));
+        assert!(!live.app.trace_paused, "{locale:?}: the press did nothing");
+        assert!(
+            live.shows(pause_word(locale)) && !live.shows(locale.t(Key::TraceResume)),
+            "{locale:?}: still Pause, never Resume"
+        );
+        assert!(
+            !live.shows(locale.t(Key::TracePausedNote)),
+            "{locale:?}: nothing claims a pause"
+        );
+        // The message itself is refused, for any path that still sends it.
+        live.app.update(Message::TracePauseToggle);
+        assert!(!live.app.trace_paused, "{locale:?}: the message is a no-op");
+    }
+}
+
+#[test]
+fn the_pause_button_itself_is_disabled_with_recording_off_and_live_with_it_on() {
+    // Not only that the app refuses the message: the button sends none.
+    for locale in [Locale::En, Locale::Ja] {
+        for recording in [true, false] {
+            let mut live = trace_screen(locale, recording);
+            let at = live
+                .texts()
+                .into_iter()
+                .find(|(t, _)| t == pause_word(locale))
+                .expect("Pause is drawn either way")
+                .1
+                .center();
+            let sent = live.messages_from_click(at);
+            assert_eq!(
+                sent.iter().any(|m| matches!(m, Message::TracePauseToggle)),
+                recording,
+                "{locale:?}, recording {recording}: {sent:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn pause_can_be_pressed_with_recording_on_and_says_what_it_did() {
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, true);
+        assert!(
+            !live.shows(locale.t(Key::TracePauseUnavailable))
+                && !live.shows(locale.t(Key::TracePausedNote)),
+            "{locale:?}: no strip before the press"
+        );
+        press_caption(&mut live, pause_word(locale));
+        assert!(live.app.trace_paused, "{locale:?}: the press registered");
+        assert!(
+            live.shows(locale.t(Key::TraceResume)),
+            "{locale:?}: the caption flips"
+        );
+        assert!(
+            live.shows(locale.t(Key::TracePausedNote)),
+            "{locale:?}: and the screen says nothing is arriving"
+        );
+        press_caption(&mut live, locale.t(Key::TraceResume));
+        assert!(!live.app.trace_paused, "{locale:?}: Resume undoes it");
+        assert!(
+            live.shows(pause_word(locale)) && !live.shows(locale.t(Key::TracePausedNote)),
+            "{locale:?}: back to Pause, the note gone"
+        );
+    }
+}
+
+#[test]
+fn a_pause_left_over_from_before_recording_went_off_is_not_shown() {
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, true);
+        live.app.update(Message::TracePauseToggle);
+        assert!(live.app.trace_paused, "setup sanity");
+        live.app.update(Message::SettingsSetTraceEnabled(false));
+        assert!(
+            live.shows(pause_word(locale)) && !live.shows(locale.t(Key::TraceResume)),
+            "{locale:?}: a disabled Resume would claim a pause nobody can end"
+        );
+        assert!(!live.shows(locale.t(Key::TracePausedNote)), "{locale:?}");
+    }
+}
+
+#[test]
+fn pause_is_a_stop_in_the_keyboard_order_only_while_it_can_be_pressed() {
+    use crate::regions::Region;
+    for recording in [true, false] {
+        let live = trace_screen(Locale::En, recording);
+        assert_eq!(
+            Region::order_for(&live.app).contains(&Region::TracePause),
+            recording,
+            "recording {recording}"
+        );
+    }
+}
+
+#[test]
+fn pausing_changes_no_list_because_nothing_reads_the_flag() {
+    // The doc comment on `trace_paused` says no list, filter or detail panel
+    // consults it. This is that sentence as a test: if a later change makes
+    // the flag hide or hold anything, the comment is false and this fails.
+    for locale in [Locale::En, Locale::Ja] {
+        let mut live = trace_screen(locale, true);
+        let ids = |live: &Live| -> Vec<u64> {
+            crate::regions::filtered_trace_events(&live.app)
+                .iter()
+                .map(|e| e.event_id)
+                .collect()
+        };
+        let before = ids(&live);
+        assert!(!before.is_empty(), "the fixture is populated");
+        assert!(every_event_is_listed(&mut live), "{locale:?}: before");
+        live.app.update(Message::TracePauseToggle);
+        assert!(live.app.trace_paused, "setup sanity");
+        assert_eq!(before, ids(&live), "{locale:?}: the filtered list");
+        assert!(every_event_is_listed(&mut live), "{locale:?}: drawn rows");
+        assert_eq!(
+            live.app.trace.len(),
+            before.len(),
+            "{locale:?}: nothing dropped from the stream"
+        );
+    }
+}
+
+#[test]
+fn both_trace_strips_are_drawn_with_the_strip_style() {
+    // Task 077 (D-70). A container's corner radius is not observable through
+    // the simulator's selectors, so the view's side of the rule is a source
+    // guard (compile-time `include_str!`, no file read at run time): the Trace
+    // screen's strips use `theme::strip_style` -- the cards' radius, tested in
+    // `theme/tests.rs` -- and never the chip's pill.
+    let source = include_str!("../screens/trace.rs");
+    assert_eq!(
+        source.matches("theme::strip_style").count(),
+        2,
+        "the recording-off strip and the paused strip"
+    );
+    assert!(
+        !source.contains("chip_style"),
+        "a full-width strip with a pill's corners is what D-70 recorded"
+    );
 }
 
 #[path = "headless_derived.rs"]

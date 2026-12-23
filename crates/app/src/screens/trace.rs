@@ -54,6 +54,25 @@ fn cursor_wrap<'a>(has_cursor: bool, el: Element<'a, Message>) -> Element<'a, Me
 
 // ── Event stream ──────────────────────────────────────────────────────────────
 
+/// Task 077 (D-69): Pause is disabled — present, not hidden — while recording
+/// is off, because it would pause a stream the screen has just said is not
+/// running. The strip under the filter bar says why. Built so the `on_press`
+/// stays a literal call the control census counts.
+fn pause_button(app: &App) -> Element<'_, Message> {
+    let caption = if app.trace_is_paused() {
+        app.t(Key::TraceResume)
+    } else {
+        app.t(Key::TracePause)
+    };
+    let pause =
+        button(text(caption).size(size::BODY)).padding(Padding::from([space::S2, space::S3]));
+    if app.trace_pause_available() {
+        pause.on_press(Message::TracePauseToggle).into()
+    } else {
+        pause.into()
+    }
+}
+
 fn event_stream<'a>(app: &'a App, events: &[&'a MatchTraceEvent]) -> Element<'a, Message> {
     let filter_bar = container(
         row![
@@ -72,17 +91,7 @@ fn event_stream<'a>(app: &'a App, events: &[&'a MatchTraceEvent]) -> Element<'a,
             Space::new().width(space::S2),
             cursor_wrap(
                 app.focused_region == Some(Region::TracePause),
-                button(
-                    text(if app.trace_paused {
-                        app.t(Key::TraceResume)
-                    } else {
-                        app.t(Key::TracePause)
-                    })
-                    .size(size::BODY)
-                )
-                .on_press(Message::TracePauseToggle)
-                .padding(Padding::from([space::S2, space::S3]))
-                .into(),
+                pause_button(app),
             ),
             cursor_wrap(
                 app.focused_region == Some(Region::TraceClear),
@@ -174,15 +183,37 @@ fn event_stream<'a>(app: &'a App, events: &[&'a MatchTraceEvent]) -> Element<'a,
     // history reading as a live feed. When there are none, the empty state
     // above already names the cause, so the strip would only repeat it.
     if recording_off && !events.is_empty() {
+        // Task 077 (D-69): the clause under the note is why Pause is disabled.
         stream = stream.push(
             container(
-                text(app.t(Key::TraceRecordingOffNote))
+                column![
+                    text(app.t(Key::TraceRecordingOffNote))
+                        .size(size::BODY_SMALL)
+                        .line_height(theme::line_height::body_small()),
+                    text(app.t(Key::TracePauseUnavailable))
+                        .size(size::BODY_SMALL)
+                        .line_height(theme::line_height::body_small()),
+                ]
+                .spacing(space::S1),
+            )
+            .padding(Padding::from([space::S2, space::S4]))
+            .width(Length::Fill)
+            .style(theme::strip_style),
+        );
+    }
+    // Task 077 (D-69): Pause pressed with recording on. Nothing arrives to be
+    // held back, so the caption flipping to Resume must not stand alone as a
+    // claim; this says what the press did. Same strip, same shape.
+    if app.trace_is_paused() {
+        stream = stream.push(
+            container(
+                text(app.t(Key::TracePausedNote))
                     .size(size::BODY_SMALL)
                     .line_height(theme::line_height::body_small()),
             )
             .padding(Padding::from([space::S2, space::S4]))
             .width(Length::Fill)
-            .style(theme::chip_style),
+            .style(theme::strip_style),
         );
     }
     stream

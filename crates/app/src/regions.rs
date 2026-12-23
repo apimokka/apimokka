@@ -1271,7 +1271,11 @@ impl Region {
                     }
                     WorkspaceTab::Trace => {
                         order.push(Region::TraceFilter);
-                        order.push(Region::TracePause);
+                        // Task 077 (D-69): a disabled button is not a stop
+                        // in the order; the same rule as the view's.
+                        if app.trace_pause_available() {
+                            order.push(Region::TracePause);
+                        }
                         order.push(Region::TraceClear);
                         // Always declared, even when the filtered list is
                         // empty — `len` is 0 there, the same "empty region,

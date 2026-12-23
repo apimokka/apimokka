@@ -185,6 +185,10 @@ pub fn t(key: Key) -> &'static str {
         Key::TraceRecordingOffEmpty => {
             "Trace recording is off, and no events were observed. The switch is in Settings, under Trace."
         }
+        Key::TracePauseUnavailable => "Pause is unavailable until recording is on.",
+        Key::TracePausedNote => {
+            "Paused. No live events arrive in this preview yet, so there is nothing to hold back."
+        }
         Key::TraceDroppedEvents => "events dropped (queue full)",
         Key::TraceMatchedLabel => "Matched",
         Key::TraceFallbackLabel => "Fallback",

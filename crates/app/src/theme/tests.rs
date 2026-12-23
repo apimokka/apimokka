@@ -990,3 +990,30 @@ fn the_pinned_and_unpinned_toggles_differ_in_fill_and_edge_in_every_state() {
         }
     }
 }
+
+// ── The note strip takes the cards' radius (task 077, D-70) ─────────────────
+
+#[test]
+fn the_note_strip_is_the_chips_colours_in_the_cards_corners() {
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let (strip, chip, card) = (strip_style(&t), chip_style(&t), card_style(&t));
+        // The radius is the card's, in every preset, and not the pill's.
+        assert_eq!(
+            strip.border.radius, card.border.radius,
+            "{}: the strip's corners are the cards'",
+            p.name
+        );
+        assert_ne!(
+            strip.border.radius, chip.border.radius,
+            "{}: not the chip's pill",
+            p.name
+        );
+        // Nothing else changed: fill, text, border colour and width, shadow.
+        assert_eq!(strip.background, chip.background, "{}: fill", p.name);
+        assert_eq!(strip.text_color, chip.text_color, "{}: text", p.name);
+        assert_eq!(strip.border.color, chip.border.color, "{}: edge", p.name);
+        assert_eq!(strip.border.width, chip.border.width, "{}: width", p.name);
+        assert_eq!(strip.shadow, chip.shadow, "{}: shadow", p.name);
+    }
+}

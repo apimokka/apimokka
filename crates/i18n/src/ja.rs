@@ -175,6 +175,10 @@ pub fn t(key: Key) -> &'static str {
         Key::TraceRecordingOffEmpty => {
             "トレースの記録はオフで、観測されたイベントもありません。切り替えは「設定」の「トレース」にあります。"
         }
+        Key::TracePauseUnavailable => "記録がオンになるまで一時停止は使えません。",
+        Key::TracePausedNote => {
+            "一時停止中です。このプレビューにはライブのイベントがまだ届かないため、止めるものはありません。"
+        }
         Key::TraceDroppedEvents => "件のイベントが削除されました（キュー満杯）",
         Key::TraceMatchedLabel => "マッチ",
         Key::TraceFallbackLabel => "フォールバック",

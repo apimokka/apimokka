@@ -426,6 +426,23 @@ pub fn chip_style(t: &Theme) -> container::Style {
     }
 }
 
+/// A full-width note strip in a column of cards (task 077, D-70).
+///
+/// The chip's fill, text and border, with the **cards' own radius**, read from
+/// `card_style` itself so the two cannot drift: a pill is made for a short
+/// chip, and a pill as wide as the list beside square-cornered cards is the
+/// inconsistency D-70 recorded. Nothing else differs from `chip_style`.
+pub fn strip_style(t: &Theme) -> container::Style {
+    let chip = chip_style(t);
+    container::Style {
+        border: Border {
+            radius: card_style(t).border.radius,
+            ..chip.border
+        },
+        ..chip
+    }
+}
+
 /// Modal dialog surface — highest elevation.
 ///
 /// Task 017 D-1/D-2: this used `..Default::default()` for `border` — width

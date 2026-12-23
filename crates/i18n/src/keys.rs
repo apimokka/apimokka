@@ -195,6 +195,8 @@ pub enum Key {
     TraceEmptyMessage,
     TraceRecordingOffNote,  // strip over events that were observed earlier
     TraceRecordingOffEmpty, // recording off and nothing observed
+    TracePauseUnavailable,  // task 077: why the disabled Pause is disabled
+    TracePausedNote,        // task 077: Pause pressed; no live events arrive yet
     TraceDroppedEvents,     // "N events dropped (queue full)"
     TraceMatchedLabel,
     TraceFallbackLabel,

@@ -472,6 +472,19 @@ pub struct App {
 
     pub trace: Vec<apimokka_model::MatchTraceEvent>,
     pub selected_trace: Option<u64>,
+    /// Whether the person pressed Pause on the Trace screen (task 077, D-69).
+    ///
+    /// **This flag holds nothing back, and that is on purpose.** The
+    /// application receives no live events yet — `mock::sample_trace_events()`
+    /// is a fixed list — so there is no stream to pause. It is read only
+    /// through [`App::trace_is_paused`], for the Pause button's caption and
+    /// the "paused" note on the Trace screen; **no list, filter, detail panel
+    /// or counter consults it** (a test pins that). The live stream arrives
+    /// with integration (R2), and Pause gets its meaning then. Until then it is
+    /// neither a defect to fix nor a control to delete.
+    ///
+    /// With recording off there is nothing to pause either, so the button is
+    /// disabled and this flag is ignored (`trace_is_paused`).
     pub trace_paused: bool,
     /// Live filter string for the trace event list. Empty = show all. (MK-042)
     pub trace_filter: String,
@@ -1566,7 +1579,12 @@ impl App {
                 self.tab = crate::selection::WorkspaceTab::Trace;
             }
             Message::TracePauseToggle => {
-                self.trace_paused = !self.trace_paused;
+                // Task 077 (D-69): with recording off the button is disabled
+                // and the region is not in the focus order; this guard is the
+                // same rule for any path that still sends the message.
+                if !self.trace_recording_off() {
+                    self.trace_paused = !self.trace_paused;
+                }
             }
             Message::TraceClear => {
                 self.trace.clear();
@@ -4651,6 +4669,18 @@ impl App {
             .as_ref()
             .and_then(|session| session.prototype.trace.as_ref())
             .is_some_and(|trace| !trace.enabled)
+    }
+
+    /// Task 077 (D-69): Pause can be pressed only while trace recording is on.
+    pub(crate) fn trace_pause_available(&self) -> bool {
+        !self.trace_recording_off()
+    }
+
+    /// Task 077 (D-69): what the Trace screen shows as paused. A flag left
+    /// over from before recording was switched off does not count: nothing
+    /// is being recorded, so nothing is paused.
+    pub(crate) fn trace_is_paused(&self) -> bool {
+        self.trace_paused && self.trace_pause_available()
     }
 
     pub(crate) fn undo_stack(&self) -> &[HistoryEntry] {
