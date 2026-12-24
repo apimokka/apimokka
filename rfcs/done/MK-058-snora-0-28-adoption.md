@@ -457,6 +457,40 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   forces a change. The one decision it raises — take 0.74 — is mine to
 >   schedule, and goes out as **task 085**.
 >
+> **0.76.0, 2026-12-24 — the first notice that reports a fault we may share, and
+> the first since 0.73 that is not a free bump.** Letter:
+> `.git-exclude/upstream/snora/receive/0.76.0/snora-0.76.0-to-app-teams-controls-that-did-not-fit.md`.
+> In 0.75 and earlier, a dialog taller than its window had buttons that were
+> **not drawn and still Tab-reachable and Enter-pressable**; side bars and narrow
+> rows did the same. 0.76 scrolls what does not fit and refuses to press a
+> control with no visible size.
+>
+> - **This one reaches our surface, unlike 0.74's.** `snora/src/design/render.rs`
+>   is byte-identical 0.74 → 0.76, but it `use`s `crate::overlay::dialog`, and
+>   **`overlay/dialog.rs` changed**: the card's content is now wrapped in
+>   `scrolling_layer(…, ScrollKeys::Always, …)`. We render four dialogs and the
+>   bottom drawer through `design::render` with snora's own `Dialog` and `Sheet`,
+>   so **the bump is a behaviour and appearance change on a path we use**, not a
+>   version string. Their note says content that fits is laid out as it was;
+>   that is exactly what our six frames and the dialog captures are for, and the
+>   rig can take them again since task 086.
+> - **Their one request is a real question about our own tree, and I have
+>   registered it rather than answered it.** *“Check a row of your own that holds
+>   more controls than fit — snora cannot wrap it for you.”* Ours is the top bar.
+>   Task 084 proved **no cell is over-full at the floor** on all six CI legs, but
+>   that is a layout claim; **nothing in the tree says whether a clipped control
+>   stays in `Region::order_for`**. **D-87**, S2 if present, and its answer
+>   decides whether the 0.76 bump is a fix for us or only an upgrade.
+> - **Where we have deliberately diverged, and it stands.** 0.76 shows long names
+>   **whole**, on a further line. We **cut** ours to a measured budget
+>   (`shell/name_fit.rs`, tasks 083–084) because the top bar is one row and
+>   wrapping it would move every control below. Different problem, different
+>   answer; the divergence is intentional and recorded here so it is not read as
+>   drift.
+> - **Nothing is relayed to the owner** — no reply is asked for. The sequencing
+>   is mine: **D-87 first, then the bump**, because the investigation tells us
+>   what the bump is worth.
+>
 > **Standing practice from here, set with C7's conditional authorization on
 > 2026-11-09:** every snora notice that arrives gets **one paragraph here**,
 > assessing it against the surface list above, written on receipt rather than
