@@ -1224,6 +1224,54 @@ not because any of it is scheduled here. Detail:
   crate is **four items**, none of which needs them; a shipped GUI carries the
   rest regardless. Recorded as a supply-chain measurement, not a complaint.
 
+**A C6 input, recorded 2026-12-26: publishing from one tag, from the omriss
+team — and a protection gap on this repository, found while reading it.**
+Letter:
+`.git-exclude/upstream/omriss/receive/omriss-to-app-teams-release-pipeline-2026-12-24.md`.
+They release a Rust desktop app to a GitHub Release, crates.io and the
+**Microsoft Store** from one `release.yml`, proven on their 0.19.0 tag. No reply
+is asked for. Four things bear on us, and the first is not about them.
+
+- **The `microsoft-store` environment on `apimokka/apimokka` has no protection
+  of any kind.** The owner created it on 2026-12-26 with all five Store secrets.
+  Read back the same day: `protection_rules: []`, `deployment_branch_policy:
+  null`. **This is precisely the pitfall the letter devotes §2 to**, and their
+  §2.1 is the fix — a deployment branch policy of type `tag` matching
+  `[0-9]*.[0-9]*.[0-9]*`, which leaves existing secrets untouched (they checked:
+  five before, five after). Until it is set, **any branch of this public
+  repository can name that environment and read the five values**. Fork pull
+  requests cannot — GitHub withholds secrets from them — so the exposure is to
+  write access and to any workflow we add ourselves; nothing in `ci.yml` or
+  `gate.yml` references it today, and there is no `release.yml` at all. **Not an
+  emergency, one setting from contained, and not mine to change without asking.**
+- **Where the credentials live is a question my own rule answers badly now.**
+  This roadmap says C6 *“runs after production integration, never from this
+  mockup”* — **my sentence, in a plan the owner accepted**, not a decision they
+  made in their own words. They have now put live Store credentials on *this*
+  repository and created a Store product. Either the rule has been overtaken
+  and this repository is the publication home, or the credentials are early and
+  in the wrong place. **Asked, not assumed.**
+- **Two of their decisions we should copy, and one we already practise.**
+  **Trusted publishing** for crates.io is an OIDC exchange with **no token
+  stored anywhere**, which should replace “the tag, crates.io” in C6's list as
+  written. **Pinning what a pinned action downloads** is the supply-chain lesson:
+  `microsoft/microsoft-store-apppublisher`, even pinned to a commit, installs
+  `msstore` at `latest`, and that program receives the Store secret; they
+  replaced it with a script that checks a recorded SHA-256. And their workflow is
+  guarded by **65 mutations, each proved to go red** — our own method, arriving
+  from outside, which is the best evidence yet that it is not a local habit.
+- **The Store is new scope, not a new step.** C6's list names a tarball,
+  checksums, crates.io and AUR. An MSIX, a Partner Center account, an Entra
+  tenant and a Store listing are none of those. **MK-061 has to cover it when it
+  is drafted**, and their §4.1 (only a Microsoft Entra *work* account can create
+  the CI application) is the part that costs a day if it is met late.
+
+**One lesson of theirs applies to me rather than to the programme.** Their
+lesson 10: polling with `gh run watch` spends the API limit **for the whole
+account**, and several sessions watching at once ran them into HTTP 403. I have
+used `gh run watch` repeatedly this cycle, on a machine that runs other teams'
+sessions. I have stopped: read a run once, wait a minute or two, read it again.
+
 **A CI condition, recorded 2026-12-23: a starved macOS queue is not a red
 leg.** Three times in one day — task 085's first commit, task 077 and task 086 —
 a `macos-latest` job ended **cancelled** after sitting queued for exactly 15
