@@ -491,6 +491,40 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   is mine: **D-87 first, then the bump**, because the investigation tells us
 >   what the bump is worth.
 >
+> **0.77.0, 2026-12-27 — the notice that ends the idea of a cheap snora bump.**
+> Letter:
+> `.git-exclude/upstream/snora/receive/0.77.0/snora-0.77.0-to-app-teams-tab-works-by-itself.md`.
+> `snora::render` now **answers Tab and Shift+Tab itself**, because a window
+> whose application had not wired the key had controls no keyboard could reach.
+> Good for them, and **it collides head-on with MK-023**.
+>
+> - **Their own letter names our case: *“If you use Tab for something else, your
+>   listener no longer hears it.”*** We use Tab for the region cursor — the
+>   keyboard model this programme spent MK-023 building. And the collision is
+>   silent by construction: `global_key_message` returns `None` for any event
+>   iced reports as **`Captured`** (`app.rs`, with **`Escape` as the one named
+>   exception**, handled above that guard). **Tab is not an exception.** So if
+>   `render` captures Tab, our Tab arm is never reached, `Region::order_for`
+>   stops receiving the key, and snora's focus moves instead — **with nothing
+>   failing to compile and no warning**, which is what their letter says to
+>   expect.
+> - **What does *not* apply to us:** we stack no layer over `render` — every arm
+>   of `shell/view.rs` returns `snora::design::render(…)` as the whole view — so
+>   the `answer_tab(stack![…])` wrapper they ask for is not our fix. And we call
+>   neither `snora::keyboard::traverse` nor iced's `focus_next`, so there is no
+>   double-move to delete. **Our problem is the opposite of the one they
+>   documented: not focus moving twice, but our own key never arriving.**
+> - **With 0.76's finding beside it, the conclusion is structural.** Task 091
+>   measured that 0.76's scrolling dialog **would not have fixed D-87 for us** —
+>   it turns *squeezed-to-nothing* into *scrolled-away*, with the cursor still
+>   able to stand on a button reachable only by scrolling. So 0.76 brings no fix
+>   we need, and 0.77 takes away the key our accessibility work is built on.
+> - **Decision: the snora pin holds at 0.74, and moving past it is no longer a
+>   bump task.** It is **MK-062 / C7** — a negotiation between snora's keyboard
+>   model and ours, to be opened with M6's findings in hand, and it may well end
+>   in *“not yet”*. **Nothing is relayed to the owner**; no reply is asked for,
+>   and nothing forces a change today.
+>
 > **Standing practice from here, set with C7's conditional authorization on
 > 2026-11-09:** every snora notice that arrives gets **one paragraph here**,
 > assessing it against the surface list above, written on receipt rather than
