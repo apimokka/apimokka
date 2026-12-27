@@ -35,6 +35,7 @@ out_dir=$(cd -- "$out_dir" && pwd -P)
 mkdir -p -- "$out_dir/_checkpoints"
 
 ux_machine_guard "$out_dir/proof-MACHINE.env"
+ux_assert_session_unlocked
 binary="$repository_root/target/debug/apimokka"
 ux_build_app "$repository_root"
 [[ -x "$binary" ]] || ux_die "binary not found after the build: $binary"
@@ -74,7 +75,6 @@ trap cleanup EXIT
 read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$cfg" "$out_dir/_nested-niri.log")
 host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) || ux_die "host niri never reported a window for the nested compositor"
 ux_host_float_and_resize "$host_win_id" 1280 720
-sleep 0.3
 ux_expect_requested_geometry "$host_win_id" "$nested_sock" 1280 720
 
 mapfile -t xdg_env < <(ux_isolation_env "$out_dir/_scratch")

@@ -118,6 +118,27 @@ expect fail "float-and-resize with actions that return 0 and do nothing dies" ge
 says "not 'floating 1280 720'" "…for that reason"
 expect ok "float-and-resize passes when the read-back agrees" geom 'floating 1280 720' ux_host_float_and_resize 7 1280 720
 says "read back" "…and logs the read-back"
+# Task 092: the static (tiled) window has the same guard, with "tiled" in the answer.
+expect fail "a tiled window of the wrong height is refused" geom 'tiled 1280 1144' ux_assert_host_tiled_size 7 1280 720
+says "not 'tiled 1280 720'" "…naming both"
+says "nothing was captured" "…and that nothing was captured"
+expect fail "a floating window is not what the tiled path asked for" geom 'floating 1280 720' ux_assert_host_tiled_size 7 1280 720
+expect fail "a window that has gone is refused (tiled path)" geom 'gone' ux_assert_host_tiled_size 7 1280 720
+expect ok "tiled at exactly the size asked for passes" geom 'tiled 1280 720' ux_assert_host_tiled_size 7 1280 720
+expect fail "tile-and-resize with actions that do nothing dies" geom 'tiled 1042 1144' ux_host_tile_and_resize 7 1280 720
+expect ok "tile-and-resize passes when the read-back agrees, and logs it" geom 'tiled 1280 720' ux_host_tile_and_resize 7 1280 720
+says "is tiled at 1280x720" "…the read-back is logged"
+expect ok "place_window defaults to the floating (086) path" geom 'floating 1280 720' ux_host_place_window 7 1280 720
+says "is floating at 1280x720" "…reading back floating"
+expect ok "UX_HOST_WINDOW=tiled takes the tiled path" env UX_HOST_WINDOW=tiled bash -c 'source "$1/lib.sh"; ux_host_window_geometry() { echo "tiled 1280 720"; }; niri() { return 0; }; UX_HOST_SETTLE_TICKS=2; ux_host_place_window 7 1280 720' _ "$script_dir"
+says "is tiled at 1280x720" "…reading back tiled"
+expect ok "UX_HOST_WINDOW=floating names the 086 path explicitly" env UX_HOST_WINDOW=floating bash -c 'source "$1/lib.sh"; ux_host_window_geometry() { echo "floating 1280 720"; }; niri() { return 0; }; UX_HOST_SETTLE_TICKS=2; ux_host_place_window 7 1280 720' _ "$script_dir"
+says "is floating at 1280x720" "…and reads back floating"
+expect fail "an unknown UX_HOST_WINDOW is refused" env UX_HOST_WINDOW=sideways bash -c 'source "$1/lib.sh"; ux_host_place_window 7 1280 720' _ "$script_dir"
+expect fail "hidden mode is refused with the tiled window" env UX_HOST_HIDE=1 bash -c 'source "$1/lib.sh"; niri() { return 0; }; ux_host_tile_and_resize 7 1280 720' _ "$script_dir"
+for f in run-configuration.sh probe.sh discover-tab-order.sh; do
+    expect ok "$f places its window through ux_host_place_window" grep -q 'ux_host_place_window "\$host_win_id"' "$script_dir/$f"
+done
 # A resize that lands late (it did, on a busy machine) is waited for, not refused.
 printf 0 > "$work/polls"
 expect ok "a resize that lands on the third read is waited for" bash -c '
@@ -288,41 +309,42 @@ guard() { # guard <load line text> [record] — runs the guard against injected 
     UX_LOADAVG_FILE="$loadfile" UX_GPU_BUSY_FILE="$gpufile" UX_RENDER_NODE="$work/render-node" \
         bash -c "source '$script_dir/lib.sh'; ux_machine_guard ${2:+'$2'}"
 }
-expect fail "the guard refuses at a load above the line" guard "15.3 14.1 9.0 3/900 123" "$work/rec-refused"
-says "load average 15.3" "…naming what was measured"
-says "needs <= 8.0" "…and the line"
-says "provisional" "…saying the line is a guess"
+# Task 092: the guard WARNS, it never refuses - the deadline of ux_await_frame
+# is the correctness guard.
+expect ok "the guard does not refuse at a load above the line" guard "15.3 14.1 9.0 3/900 123" "$work/rec-warned"
+says "load 15.3" "…naming what was measured"
+says "warning line 8.0" "…and the line"
+says "WARNING" "…as a warning"
 says "GPU busy 40%" "…with the GPU reading"
-says "2 process(es) on the render node" "…and the render-node holders"
-says "UX_IGNORE_LOAD=1" "…and the way past it"
-says "Nothing was launched" "…and that it stopped"
-expect ok "…and the refusal still recorded the machine" grep -q '^MACHINE_VERDICT=refused$' "$work/rec-refused"
-expect ok "…with the load" grep -q '^MACHINE_LOAD_1MIN=15.3$' "$work/rec-refused"
-expect ok "…the GPU" grep -q '^MACHINE_GPU_BUSY_PERCENT=40$' "$work/rec-refused"
-expect ok "…and the holders" grep -q '^MACHINE_RENDER_HOLDERS=2$' "$work/rec-refused"
-expect ok "UX_IGNORE_LOAD=1 runs anyway" env UX_IGNORE_LOAD=1 bash -c "$(declare -f guard); loadfile='$loadfile'; gpufile='$gpufile'; script_dir='$script_dir'; work='$work'; guard '15.3 14.1 9.0 3/900 123' '$work/rec-override'"
-says "UX_IGNORE_LOAD=1: running although" "…and says it did"
-expect ok "…recording that it was overridden" grep -q '^MACHINE_VERDICT=overridden$' "$work/rec-override"
-expect ok "a load of exactly the line passes" guard "8.00 7.0 5.0 1/900 1" "$work/rec-line"
+says "render-node holders 2" "…and the render-node holders"
+says "Running anyway" "…saying it carries on"
+expect ok "…recording the verdict as a warning" grep -q '^MACHINE_VERDICT=warning$' "$work/rec-warned"
+expect ok "…with the load" grep -q '^MACHINE_LOAD_1MIN=15.3$' "$work/rec-warned"
+expect ok "…the GPU" grep -q '^MACHINE_GPU_BUSY_PERCENT=40$' "$work/rec-warned"
+expect ok "…and the holders" grep -q '^MACHINE_RENDER_HOLDERS=2$' "$work/rec-warned"
+expect ok "a load of exactly the line is ok" guard "8.00 7.0 5.0 1/900 1" "$work/rec-line"
 expect ok "…and is recorded ok" grep -q '^MACHINE_VERDICT=ok$' "$work/rec-line"
-expect fail "a load just above the line is refused" guard "8.01 7.0 5.0 1/900 1"
+expect ok "a load just above the line passes with a warning" guard "8.01 7.0 5.0 1/900 1" "$work/rec-above"
+expect ok "…recorded as a warning" grep -q '^MACHINE_VERDICT=warning$' "$work/rec-above"
 expect ok "a quiet machine passes" guard "2.87 3.0 3.0 1/900 1" "$work/rec-quiet"
 expect ok "an absent GPU reading is unknown, not zero" env UX_GPU_BUSY_FILE=/nonexistent UX_LOADAVG_FILE="$loadfile" UX_RENDER_NODE=/nonexistent bash -c "source '$script_dir/lib.sh'; ux_machine_guard '$work/rec-unknown'"
 expect ok "…recorded as unknown" grep -q '^MACHINE_GPU_BUSY_PERCENT=unknown$' "$work/rec-unknown"
 expect ok "…and so are the holders" grep -q '^MACHINE_RENDER_HOLDERS=unknown$' "$work/rec-unknown"
-expect fail "an unreadable load average is refused, not assumed idle" env UX_LOADAVG_FILE=/nonexistent bash -c "source '$script_dir/lib.sh'; ux_machine_guard"
+expect ok "an unreadable load average warns, it is not assumed idle and not a refusal" env UX_LOADAVG_FILE=/nonexistent bash -c "source '$script_dir/lib.sh'; ux_machine_guard '$work/rec-noload'"
 says "could not be read" "…for that reason"
+expect ok "…recorded as a warning" grep -q '^MACHINE_VERDICT=warning$' "$work/rec-noload"
+expect ok "the guard has no ux_die in it" bash -c '! sed -n "/^ux_machine_guard()/,/^}/p" "$1" | grep -q ux_die' _ "$script_dir/lib.sh"
 
-# …and at the entry point, the refusal comes BEFORE the repeat-limit ledger, so
-# a refused run does not use up one of a capture set's two. Run in a copy of
-# the scripts so the real ledger is out of reach whatever the guard does.
-mkdir -p "$work/repo/scripts"
-cp -r "$script_dir" "$work/repo/scripts/ux"
-echo "15.3 14.1 9.0 3/900 123" > "$loadfile"
-expect fail "run-configuration.sh refuses on a busy machine" env UX_LOADAVG_FILE="$loadfile" UX_GPU_BUSY_FILE="$gpufile" bash "$work/repo/scripts/ux/run-configuration.sh" --name busy --width 10 --height 10 --out-dir "$work/busy-out"
-says "load average 15.3" "…with the number"
-expect ok "…before the ledger was touched" test ! -e "$work/repo/.git-exclude/release-evidence/.capture-runs"
-expect ok "…with the machine recorded for the run" grep -q '^MACHINE_VERDICT=refused$' "$work/busy-out/busy-MACHINE.env"
+# Task 092: a run that wrote no frame is not a repeat of its capture set.
+mkdir -p "$work/emptyrun" "$work/fullrun"
+touch "$work/fullrun/set-00-launch.png"
+printf 'k1\nk1\n' > "$work/ledger-forget"
+expect ok "an empty run is forgotten" lib ux_forget_empty_capture_set "$work/ledger-forget" k1 "$work/emptyrun" set
+says "not counted" "…and it says so"
+expect ok "…one line of the key is gone" bash -c '[[ $(grep -c "^k1$" "$1") == 1 ]]' _ "$work/ledger-forget"
+expect ok "a run that wrote a frame stays counted" lib ux_forget_empty_capture_set "$work/ledger-forget" k1 "$work/fullrun" set
+expect ok "…the ledger is unchanged" bash -c '[[ $(grep -c "^k1$" "$1") == 1 ]]' _ "$work/ledger-forget"
+
 # The manifest carries the three numbers, pass or fail.
 mkpng_rec="$work/rec-quiet"
 expect ok "the manifest lists the machine readings" bash -c "python3 - '$work/f.png' <<'PY'
@@ -336,6 +358,128 @@ bash '$script_dir/manifest.sh' --theme light --renderer wgpu --machine '$work/re
 expect ok "…the load" grep -q 'MACHINE_LOAD_1MIN` = 2.87' "$work/man.md"
 expect ok "…the GPU" grep -q 'MACHINE_GPU_BUSY_PERCENT` = 40' "$work/man.md"
 expect ok "…the holders" grep -q 'MACHINE_RENDER_HOLDERS` = 2' "$work/man.md"
+
+# 7. Task 090: the rig waits for a state, never for a duration. All of it runs
+#    on a stubbed `ux_capture` that plays back a script of frame hashes.
+await() { # await <want> <prev-hash> -> runs ux_await_frame against the stub
+    bash -c '
+        source "$1/lib.sh"; wk=$2
+        ux_capture() { # <sock> <win> <target>
+            local i; i=$(cat "$wk/frame-index"); echo $((i + 1)) > "$wk/frame-index"
+            local n; n=$(wc -l < "$wk/frames"); if [[ -n ${CYCLE:-} ]]; then i=$((i % n)); elif (( i >= n )); then i=$((n - 1)); fi
+            mkdir -p "$(dirname "$3")"
+            local h; h=$(sed -n "$((i + 1))p" "$wk/frames"); printf "%s" "$h" > "$3"; echo "$h"
+        }
+        # the stub frame is its own hash; two frames are "alike" when equal, or (ALIKE=1) when they start with the same letter
+        _ux_alike() { if [[ -n ${ALIKE:-} ]]; then [[ "$(head -c1 "$1")" == "$(head -c1 "$2")" ]]; else [[ "$(cat "$1")" == "$(cat "$2")" ]]; fi; }
+        UX_SETTLED_FRAME="$wk/settled-frame"; rm -f "$UX_SETTLED_FRAME"; [[ -n ${PREV_FRAME:-} ]] && printf "%s" "$PREV_FRAME" > "$UX_SETTLED_FRAME"
+        prev=$4
+        UX_SETTLE_POLLS=3 ux_await_frame sock 1 "$wk/ckpt.png" prev "the thing the key does" "$3"
+        echo "settled-on=$prev ckpt=$([[ -e "$wk/ckpt.png" ]] && echo kept || echo removed)"
+    ' _ "$script_dir" "$work" "$1" "$2"
+}
+frames() { # frames <hash>... — the script ux_capture plays back, one per poll, then repeats the last
+    printf '%s\n' "$@" > "$work/frames"; echo 0 > "$work/frame-index"
+}
+frames A A B B B
+expect ok "a frame that leaves the previous one and holds still is taken" await change A
+says "settled-on=B ckpt=kept" "…and is what the wait settles on (checkpoint kept)"
+frames B B B
+expect ok "quiet mode needs only stillness" await quiet A
+says "settled-on=B" "…whatever it was"
+expect ok "a caret blinking between two phases of one screen is taken as still" env ALIKE=1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames B1 B2 B1 B2 B1 B2; await change A"
+says "settled-on=B" "…whichever phase it ends on"
+expect ok "after a blink, the other phase is not a change and a new screen is" env ALIKE=1 PREV_FRAME=B1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames B2 B1 B2 D D D; await change B1"
+says "settled-on=D" "…the old screen's phases are skipped, the new screen is settled on"
+expect fail "a frame that never leaves the previous one dies at the deadline" env UX_WAIT_DEADLINE=1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames A; await change A"
+says "waiting for: the thing the key does" "…naming the state it waited for"
+says "never left" "…and what it saw instead (the old frame)"
+says "Captured nothing" "…and that nothing was captured"
+says "does not tell the two apart and does not replay" "…and that it did not replay"
+expect ok "…the checkpoint is gone" test ! -e "$work/ckpt.png"
+expect fail "a frame that keeps changing never counts as held still" env CYCLE=1 UX_WAIT_DEADLINE=1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames B C D; await change A"
+says "never held still" "…and says it kept changing (a repeating key, a redraw)"
+expect fail "a change that goes back to the previous frame is not a new state" env UX_WAIT_DEADLINE=1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames B A; await change A"
+says "never left" "…it did not settle on the old frame"
+expect fail "the deliverable capture must reproduce the settled frame" bash -c '
+    source "$1/lib.sh"; ux_capture() { echo png > "$3"; echo OTHER; }
+    prev=SETTLED; ux_evidence_capture sock 1 "$2/evidence.png" prev' _ "$script_dir" "$work"
+says "window moved after it held still" "…naming why"
+expect ok "…and the file was deleted" test ! -e "$work/evidence.png"
+expect ok "the deliverable capture of the settled frame passes" bash -c '
+    source "$1/lib.sh"; ux_capture() { echo png > "$3"; echo SETTLED; }
+    prev=SETTLED; ux_evidence_capture sock 1 "$2/evidence.png" prev; [[ -e "$2/evidence.png" ]]' _ "$script_dir" "$work"
+# The caret tolerance, on real PNGs (skipped, and said so, without Pillow).
+if python3 -c 'import PIL' 2>/dev/null; then
+    python3 -I - "$work" <<'PY'
+import sys, zlib, struct
+w, h = 200, 120
+def png(path, boxes):
+    rows = []
+    for y in range(h):
+        row = bytearray([244, 244, 250] * w)
+        for (x0, y0, x1, y1) in boxes:
+            if y0 <= y < y1:
+                for x in range(x0, x1):
+                    row[x*3:x*3+3] = bytes([20, 20, 20])
+        rows.append(b'\x00' + bytes(row))
+    def chunk(k, d): return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(b''.join(rows))) + chunk(b'IEND', b''))
+d = sys.argv[1]
+png(d + '/p-plain.png', [])
+png(d + '/p-caret.png', [(80, 40, 81, 61)])
+png(d + '/p-ring.png', [(60, 30, 140, 70)])
+png(d + '/p-stem.png', [(80, 40, 82, 54)])
+png(d + '/p-caret2.png', [(80, 40, 82, 61)])
+PY
+    expect ok "a caret-sized difference is alike" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret.png") == "alike 1 21" ]]' _ "$script_dir" "$work"
+    expect ok "…a focus-ring-sized one is not" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-ring.png") == different* ]]' _ "$script_dir" "$work"
+    expect ok "…a caret on a fractional x (2 wide) is alike" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret2.png") == "alike 2 21" ]]' _ "$script_dir" "$work"
+    expect ok "…the 2 x 14 stem of a typed l is not a caret" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-stem.png") == "different 2 14" ]]' _ "$script_dir" "$work"
+    expect ok "…and identical frames are the same" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-plain.png") == same ]]' _ "$script_dir" "$work"
+else
+    printf 'skip  the caret tolerance on real PNGs (Pillow is not installed)\n'
+fi
+# A locked session is refused by name, before anything is launched.
+printf '#!/bin/sh\necho "$LOCKED_STUB"\n' > "$work/stubs/loginctl"; chmod +x "$work/stubs/loginctl"
+expect fail "a locked session is refused" env LOCKED_STUB=yes bash -c 'source "$1/lib.sh"; ux_assert_session_unlocked' _ "$script_dir"
+says "session is locked" "…saying so, not 'the actions returned 0'"
+expect ok "an unlocked session passes" env LOCKED_STUB=no bash -c 'source "$1/lib.sh"; ux_assert_session_unlocked' _ "$script_dir"
+expect ok "an unreadable hint is unknown, not locked" env LOCKED_STUB= bash -c 'source "$1/lib.sh"; ux_assert_session_unlocked' _ "$script_dir"
+rm -f "$work/stubs/loginctl"
+# A die inside a command substitution used to end only the substitution.
+expect fail "a die inside \$(...) ends the whole run, not just the substitution" bash -c '
+    source "$1/lib.sh"; f() { ux_die "boom"; }; h=$(f); echo CONTINUED-AFTER-DIE'  _ "$script_dir"
+expect ok "…and the run did not continue" bash -c '! grep -q CONTINUED-AFTER-DIE "$1"' _ "$work/out"
+# Typing is one character at a time, each waited for.
+expect ok "text is typed one character per wait" bash -c '
+    source "$1/lib.sh"; source "$1/app-nav.sh"
+    log=$2/typed; : > "$log"
+    ux_wtype_text() { echo "type:$2" >> "$log"; }
+    ux_await_frame() { echo "wait:$5" >> "$log"; }
+    prev=x; ux_app_type_text d s 1 "$2/dir" prev "設定へ" lbl
+    [[ $(grep -c "^type:" "$log") == 3 ]] && [[ $(grep -c "^wait:" "$log") == 3 ]] &&
+    [[ $(sed -n 1p "$log") == "type:設" && $(sed -n 2p "$log") == wait:* && $(sed -n 3p "$log") == "type:定" ]]' _ "$script_dir" "$work"
+expect ok "a space rides with the next visible character" bash -c '
+    source "$1/lib.sh"; source "$1/app-nav.sh"
+    log=$2/typed2; : > "$log"
+    ux_wtype_text() { echo "type:$2" >> "$log"; }
+    ux_await_frame() { echo "wait" >> "$log"; }
+    prev=x; ux_app_type_text d s 1 "$2/dir" prev "a b" lbl
+    [[ $(printf "%s\n" "$(cat "$log")") == $(printf "type:a\nwait\ntype: b\nwait") ]]' _ "$script_dir" "$work"
+expect fail "typing text that ends in a space dies (nothing to wait for)" bash -c '
+    source "$1/lib.sh"; source "$1/app-nav.sh"; prev=x; ux_app_type_text d s 1 d prev "ab " l' _ "$script_dir"
+expect ok "a key is sent first and its state waited for after" bash -c '
+    source "$1/lib.sh"; source "$1/app-nav.sh"
+    log=$2/step; : > "$log"
+    ux_wtype_key() { echo "key:$2" >> "$log"; }
+    ux_await_frame() { echo "wait:$5" >> "$log"; }
+    prev=x; ux_app_step d s 1 ckpt prev key Return "the dashboard"
+    [[ $(cat "$log") == $(printf "key:Return\nwait:the dashboard") ]]' _ "$script_dir" "$work"
+# The drive path contains no fixed pause and no replay.
+for f in app-nav.sh run-configuration.sh discover-tab-order.sh probe.sh; do
+    expect ok "$f has no sleep, ux_pause or ux_capture_step" bash -c '! grep -nE "^[^#]*\b(sleep|ux_pause|ux_capture_step)\b" "$1"' _ "$script_dir/$f"
+done
 
 # The guard and its refusals never reached a display tool either.
 if [[ -e "$work/stub-calls" ]]; then

@@ -2,13 +2,15 @@
 # RFC MK-056 layer L2 — apimokka-specific keyboard navigation, built on
 # scripts/ux/lib.sh's generic rig primitives.
 #
-# Every function here performs one state-changing action via wtype, then
-# verifies it landed with a checkpoint capture (lib.sh's ux_capture_step,
-# retrying the same action on a dropped key rather than reinterpreting the
-# frame) before returning — "assert, then continue" (GUI evidence rules).
-# Checkpoint frames go to <out-dir>/_checkpoints/, not the run's own
-# deliverable evidence; callers capture deliverable frames separately,
-# after the state they need is already confirmed live.
+# Every function here sends ONE key (or one character) via wtype, then WAITS
+# for the application to show the state that key produces (lib.sh's
+# ux_await_frame: the frame leaves the previous one and holds still, up to a
+# deadline) before the next key is sent — task 090. There are no fixed pauses
+# and nothing is ever replayed: a key that does not take effect ends the run,
+# naming the state it waited for. Checkpoint frames go to
+# <out-dir>/_checkpoints/, not the run's own deliverable evidence; callers
+# capture deliverable frames separately (ux_evidence_capture), after the state
+# they need is already confirmed live.
 #
 # Sequences below are not guessed: each was driven interactively and
 # confirmed against the running application before being written here
@@ -18,6 +20,54 @@ set -uo pipefail
 
 _ux_nav_checkpoint_dir() {
     printf '%s/_checkpoints\n' "$1"
+}
+
+# _ux_send <display> <kind: key|ctrl|shift> <key>
+_ux_send() {
+    case "$2" in
+        key) ux_wtype_key "$1" "$3" ;;
+        ctrl) ux_wtype_ctrl_key "$1" "$3" ;;
+        shift) ux_wtype_shift_key "$1" "$3" ;;
+        *) ux_die "_ux_send: unknown kind '$2'" ;;
+    esac
+}
+
+# ux_app_step <display> <sock> <winid> <checkpoint> <prev-hash-var> <kind> <key> <state>
+#   [change|quiet]
+#
+# One key, then the wait for <state>. The only way a key is sent in this file.
+ux_app_step() {
+    local display=$1 sock=$2 winid=$3 ckpt=$4 prev_var=$5 kind=$6 key=$7 state=$8 want=${9:-change}
+    _ux_send "$display" "$kind" "$key"
+    ux_await_frame "$sock" "$winid" "$ckpt" "$prev_var" "$state" "$want"
+}
+
+# ux_app_type_text <display> <sock> <winid> <checkpoint-dir> <prev-hash-var> <text> <label>
+#
+# One visible character at a time (a space rides with the character after it,
+# since a space alone changes no pixel), each waited for: the text field shows a new
+# character, and the frame holds still, before the next is sent. A character
+# that is dropped is therefore a death naming WHICH one (D-82: typing the
+# Japanese search used to drop keys at a different step each run, silently
+# shortening the text). What this cannot see is a character that arrives as the
+# WRONG character: the frame changes either way.
+ux_app_type_text() {
+    local display=$1 sock=$2 winid=$3 dir=$4 prev_var=$5 text=$6 label=$7
+    local LC_ALL=C.UTF-8 i ch n pending=
+    n=${#text}
+    [[ "${text: -1}" != [[:space:]] ]] ||
+        ux_die "ux_app_type_text: \"$text\" ends in whitespace; a trailing space changes no pixel, so there is no state to wait for"
+    for (( i = 0; i < n; i++ )); do
+        ch=${text:i:1}
+        # Whitespace draws nothing (only the caret moves, and the caret is a
+        # tolerated change): it travels WITH the next visible character, and
+        # that character is the state waited for.
+        if [[ "$ch" == [[:space:]] ]]; then pending+=$ch; continue; fi
+        ux_wtype_text "$display" "$pending$ch"
+        ux_await_frame "$sock" "$winid" "$dir/$label-char-$((i + 1)).png" "$prev_var" \
+            "character $((i + 1)) of $n ('$ch') of \"$text\" to appear in the field"
+        pending=
+    done
 }
 
 # ux_app_select_mode <display> <sock> <winid> <out-dir> <prev-hash-var> <guided|expert>
@@ -36,21 +86,15 @@ _ux_nav_checkpoint_dir() {
 # second Tab.
 ux_app_select_mode() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 mode=$6
-    local ckpt; ckpt="$(_ux_nav_checkpoint_dir "$out_dir")/mode-selected.png"
-
-    local do_select
-    do_select() {
-        ux_wtype_key "$display" Tab
-        ux_pause 0.2
-        if [[ "$mode" == expert ]]; then
-            ux_wtype_key "$display" Down
-            ux_pause 0.2
-        fi
-        ux_wtype_key "$display" Return
-        ux_pause 0.4
-    }
-    do_select
-    ux_capture_step "$sock" "$winid" "$ckpt" "$prev_hash_var" yes do_select
+    local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
+    ux_app_step "$display" "$sock" "$winid" "$dir/mode-1-first-card.png" "$prev_hash_var" key Tab \
+        "the mode picker's first card focused"
+    if [[ "$mode" == expert ]]; then
+        ux_app_step "$display" "$sock" "$winid" "$dir/mode-2-expert-card.png" "$prev_hash_var" key Down \
+            "the mode picker's Expert card focused"
+    fi
+    ux_app_step "$display" "$sock" "$winid" "$dir/mode-3-chosen.png" "$prev_hash_var" key Return \
+        "the screen after choosing $mode mode"
     ux_log "mode selected: $mode"
 }
 
@@ -64,25 +108,22 @@ ux_app_select_mode() {
 # first Dashboard Tab stop.)
 ux_app_open_first_workspace() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5
-    local ckpt; ckpt="$(_ux_nav_checkpoint_dir "$out_dir")/workspace-opened.png"
-
-    local do_open
-    do_open() {
-        ux_wtype_key "$display" Tab
-        ux_pause 0.3
-        ux_wtype_key "$display" Return
-        ux_pause 0.4
-        ux_wtype_key "$display" Tab
-        ux_pause 0.3
-        ux_wtype_key "$display" Tab
-        ux_pause 0.3
-        ux_wtype_key "$display" Tab
-        ux_pause 0.3
-        ux_wtype_key "$display" Return
-        ux_pause 0.5
-    }
-    do_open
-    ux_capture_step "$sock" "$winid" "$ckpt" "$prev_hash_var" yes do_open
+    local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
+    ux_app_step "$display" "$sock" "$winid" "$dir/open-1-welcome-action.png" "$prev_hash_var" key Tab \
+        "Welcome's Open workspace focused"
+    ux_app_step "$display" "$sock" "$winid" "$dir/open-2-dashboard.png" "$prev_hash_var" key Return \
+        "the Dashboard"
+    ux_app_step "$display" "$sock" "$winid" "$dir/open-3-create.png" "$prev_hash_var" key Tab \
+        "the Dashboard's Create new workspace focused"
+    ux_app_step "$display" "$sock" "$winid" "$dir/open-4-search.png" "$prev_hash_var" key Tab \
+        "the Dashboard's search field focused"
+    ux_app_step "$display" "$sock" "$winid" "$dir/open-5-first-card.png" "$prev_hash_var" key Tab \
+        "the Dashboard's first workspace card focused"
+    ux_app_step "$display" "$sock" "$winid" "$dir/open-6-routes.png" "$prev_hash_var" key Return \
+        "the first workspace open on Routes"
+    # The one state that is not a pixel: the window title carries the
+    # workspace's name only once a workspace is open.
+    ux_await_title "$sock" "$UX_FOCUS_PID" '* — apimokka' "a workspace open (the window title carries its name)"
     ux_log "first workspace opened, landed on Routes"
 }
 
@@ -108,32 +149,22 @@ ux_app_palette_run() {
     local search=$6 expect_change=${7:-yes} skip_escape=${8:-no}
     local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
     local tag; tag="$(printf '%s' "$search" | tr -c 'a-zA-Z0-9' '-')"
+    local want=change
+    [[ "$expect_change" == yes ]] || want=quiet
 
-    # Each step is verified on its own and retried on its own. Replaying the
-    # whole sequence on a stalled frame is not safe: Ctrl+K toggles the
-    # palette, so a replay after a dropped Return would CLOSE it (found
-    # live, task 037 round 2: a Test Rule run captured the palette still
-    # open because Return was dropped — the old end-of-sequence check saw a
-    # changed frame and passed). Every step here ends in a frame that must
-    # differ from the one before it, and its retry is idempotent.
-    local do_open do_down do_return do_escape
-    do_open() { ux_wtype_ctrl_key "$display" k; ux_pause 0.3; }
-    do_down() { ux_wtype_key "$display" Down; ux_pause 0.3; }
-    do_return() { ux_wtype_key "$display" Return; ux_pause 0.5; }
-    do_escape() { ux_wtype_key "$display" Escape; ux_pause 0.3; }
-
-    do_open
-    ux_capture_step "$sock" "$winid" "$dir/palette-$tag-1-open.png" "$prev_hash_var" yes do_open
-    ux_wtype_text "$display" "$search"
-    ux_pause 0.3
-    ux_capture_step "$sock" "$winid" "$dir/palette-$tag-2-typed.png" "$prev_hash_var" yes
-    do_down
-    ux_capture_step "$sock" "$winid" "$dir/palette-$tag-3-selected.png" "$prev_hash_var" yes do_down
-    do_return
-    ux_capture_step "$sock" "$winid" "$dir/palette-$tag-4-ran.png" "$prev_hash_var" "$expect_change" do_return
+    # Every key is its own step and waits for its own state; nothing is
+    # replayed (Ctrl+K toggles, and a replay after a dropped Return would
+    # CLOSE the palette — found live, task 037 round 2).
+    ux_app_step "$display" "$sock" "$winid" "$dir/palette-$tag-1-open.png" "$prev_hash_var" ctrl k \
+        "the command palette open"
+    ux_app_type_text "$display" "$sock" "$winid" "$dir" "$prev_hash_var" "$search" "palette-$tag-2-typed"
+    ux_app_step "$display" "$sock" "$winid" "$dir/palette-$tag-3-selected.png" "$prev_hash_var" key Down \
+        "the palette's row for \"$search\" selected"
+    ux_app_step "$display" "$sock" "$winid" "$dir/palette-$tag-4-ran.png" "$prev_hash_var" key Return \
+        "the palette command \"$search\" run" "$want"
     if [[ "$skip_escape" != yes ]]; then
-        do_escape
-        ux_capture_step "$sock" "$winid" "$dir/palette-$tag-5-closed.png" "$prev_hash_var" yes do_escape
+        ux_app_step "$display" "$sock" "$winid" "$dir/palette-$tag-5-closed.png" "$prev_hash_var" key Escape \
+            "the palette closed"
     fi
     ux_log "palette command run: $search"
 }
@@ -270,11 +301,8 @@ ux_app_open_save_diff_drawer() {
 # then stops the run.
 ux_app_show_region_cursor() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5
-    local ckpt; ckpt="$(_ux_nav_checkpoint_dir "$out_dir")/cursor-shown.png"
-    local do_tab
-    do_tab() { ux_wtype_key "$display" Tab; ux_pause 0.3; }
-    do_tab
-    ux_capture_step "$sock" "$winid" "$ckpt" "$prev_hash_var" yes do_tab
+    ux_app_step "$display" "$sock" "$winid" "$(_ux_nav_checkpoint_dir "$out_dir")/cursor-shown.png" "$prev_hash_var" key Tab \
+        "the region cursor's ring visible after one Tab"
 }
 
 # ux_app_select_first_rule <display> <sock> <winid> <out-dir> <prev-hash-var> [tabs=5] [rule=0]
@@ -290,17 +318,17 @@ ux_app_show_region_cursor() {
 # else has moved the region cursor, and read the frame it leaves).
 ux_app_select_first_rule() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 tabs=${6:-5} rule=${7:-0}
-    local ckpt; ckpt="$(_ux_nav_checkpoint_dir "$out_dir")/rule-selected.png"
-    local i k
-    for (( i = 0; i < tabs; i++ )); do
-        ux_wtype_key "$display" Tab
-        ux_pause 0.4
+    local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
+    local i k n=0
+    for (( i = 1; i <= tabs; i++ )); do
+        ux_app_step "$display" "$sock" "$winid" "$dir/rule-tab-$i.png" "$prev_hash_var" key Tab \
+            "Tab $i of $tabs moving the region cursor towards the sidebar"
     done
     for k in Right Down $(for (( i = 0; i < rule; i++ )); do printf 'Down '; done) Return; do
-        ux_wtype_key "$display" "$k"
-        ux_pause 0.4
+        n=$(( n + 1 ))
+        ux_app_step "$display" "$sock" "$winid" "$dir/rule-key-$n-$k.png" "$prev_hash_var" key "$k" \
+            "$k in the sidebar (step $n of selecting the rule)"
     done
-    ux_capture_step "$sock" "$winid" "$ckpt" "$prev_hash_var" yes
     ux_log "first rule selected, editor open"
 }
 
@@ -320,18 +348,14 @@ ux_app_open_test_rule() {
 # One Escape: dismisses the topmost overlay (Test Rule, drawer, ...).
 ux_app_close_overlay() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5
-    local ckpt; ckpt="$(_ux_nav_checkpoint_dir "$out_dir")/overlay-closed.png"
-    local do_close
-    do_close() { ux_wtype_key "$display" Escape; ux_pause 0.4; }
-    do_close
-    ux_capture_step "$sock" "$winid" "$ckpt" "$prev_hash_var" yes do_close
+    ux_app_step "$display" "$sock" "$winid" "$(_ux_nav_checkpoint_dir "$out_dir")/overlay-closed.png" "$prev_hash_var" key Escape \
+        "the topmost overlay closed"
 }
 
 # ux_app_tab_times <display> <sock> <winid> <out-dir> <prev-hash-var> <n> [label]
 #
-# n single Tabs, each verified by its own checkpoint (a dropped Tab is
-# idempotent to replay, and ux_capture_step's re-poll tells a late key from a
-# lost one). Used to walk the region cursor to a field below the fold: the
+# n single Tabs, each waited for on its own (the ring must move and the frame
+# hold still before the next; nothing is replayed). Used to walk the region cursor to a field below the fold: the
 # application's own `App::scroll_snap_target` scrolls the rule editor's WHEN or
 # RESPOND column to the cursor, so this is the same keyboard path a participant
 # has, not a rig-side scroll. Editor focus order is regions.rs `editor_fields`
@@ -341,11 +365,10 @@ ux_app_close_overlay() {
 ux_app_tab_times() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 n=$6 label=${7:-tab}
     local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
-    local do_tab i
-    do_tab() { ux_wtype_key "$display" Tab; ux_pause 0.3; }
+    local i
     for (( i = 1; i <= n; i++ )); do
-        do_tab
-        ux_capture_step "$sock" "$winid" "$dir/$label-$i.png" "$prev_hash_var" yes do_tab
+        ux_app_step "$display" "$sock" "$winid" "$dir/$label-$i.png" "$prev_hash_var" key Tab \
+            "Tab $i of $n ($label) moving the region cursor"
     done
 }
 
@@ -353,11 +376,20 @@ ux_app_tab_times() {
 # One verified key (the frame must change).
 ux_app_key() {
     local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 key=$6 label=${7:-key}
-    local dir; dir="$(_ux_nav_checkpoint_dir "$out_dir")"
-    local do_key
-    do_key() { ux_wtype_key "$display" "$key"; ux_pause 0.3; }
-    do_key
-    ux_capture_step "$sock" "$winid" "$dir/$label.png" "$prev_hash_var" yes do_key
+    ux_app_step "$display" "$sock" "$winid" "$(_ux_nav_checkpoint_dir "$out_dir")/$label.png" "$prev_hash_var" key "$key" \
+        "$key ($label) taking effect"
+}
+
+# ux_app_ctrl_key / ux_app_shift_key: the same, with the modifier.
+ux_app_ctrl_key() {
+    local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 key=$6 label=${7:-ctrl-key}
+    ux_app_step "$display" "$sock" "$winid" "$(_ux_nav_checkpoint_dir "$out_dir")/$label.png" "$prev_hash_var" ctrl "$key" \
+        "Ctrl+$key ($label) taking effect"
+}
+ux_app_shift_key() {
+    local display=$1 sock=$2 winid=$3 out_dir=$4 prev_hash_var=$5 key=$6 label=${7:-shift-key}
+    ux_app_step "$display" "$sock" "$winid" "$(_ux_nav_checkpoint_dir "$out_dir")/$label.png" "$prev_hash_var" shift "$key" \
+        "Shift+$key ($label) taking effect"
 }
 
 # ux_app_back_to_dashboard <display> <sock> <winid> <out-dir> <prev-hash-var>
@@ -396,10 +428,7 @@ ux_app_create_named_workspace() {
     ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-create"
     ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "wizard-open"
     ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Tab "to-name-field"
-    local do_type
-    do_type() { ux_wtype_text "$display" "$name"; ux_pause 0.5; }
-    do_type
-    ux_capture_step "$sock" "$winid" "$dir/name-typed.png" "$prev_hash_var" yes do_type
+    ux_app_type_text "$display" "$sock" "$winid" "$dir" "$prev_hash_var" "$name" "name-typed"
     ux_app_tab_times "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" 5 "wizard-to-create"
     ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "confirm-open"
     # The mock's open workspace has unsaved edits, so Create asks first
@@ -409,9 +438,9 @@ ux_app_create_named_workspace() {
     ux_app_key "$display" "$sock" "$winid" "$out_dir" "$prev_hash_var" Return "workspace-created"
     # The first frame that differs from the dialog is not the settled one: in
     # the 880 px English run it showed the new notice over the previous
-    # workspace's top bar (task 083). Let the window finish before anyone
-    # captures it.
-    ux_pause 1.5
+    # workspace's top bar (task 083). The title is the state that says the new
+    # workspace is the open one; the wait above has already held still on it.
+    ux_await_title "$sock" "$UX_FOCUS_PID" "$name"' — apimokka' "the new workspace \"$name\" open (the window title carries its name)"
     ux_log "created a workspace named through the wizard"
 }
 

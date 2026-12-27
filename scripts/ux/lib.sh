@@ -30,8 +30,18 @@ ux_log() {
     printf '[ux] %s\n' "$1" >&2
 }
 
+# The shell that loaded this library: the one a death must end. A die inside
+# `$(...)` (every `prev_hash=$(ux_capture ...)`) used to end only that
+# subshell, and the rig carried on with an empty value (task 090 found it:
+# a wrong-sized frame was deleted and refused, and the run went on). The
+# subshell now also ends its owner, whose TERM trap exits 1 (running the
+# caller's EXIT trap, so the nested compositor is still cleaned up).
+UX_OWNER_PID=$BASHPID
+trap 'exit 1' TERM
+
 ux_die() {
     printf '[ux] ERROR: %s\n' "$1" >&2
+    [[ "$BASHPID" == "$UX_OWNER_PID" ]] || kill -TERM "$UX_OWNER_PID" 2>/dev/null
     exit 1
 }
 
@@ -52,6 +62,22 @@ ux_pause() {
     sleep "$(awk -v d="$1" -v k="${UX_PAUSE_SCALE:-1}" 'BEGIN { print d * k }')"
 }
 
+# ux_assert_session_unlocked
+#
+# While the owner's session is locked niri still ANSWERS layout actions (exit
+# 0) and does nothing with them: the host window stays tiled at 1042x1144 and
+# the run dies in task 086's read-back with "the three actions returned 0", which
+# says nothing about the cause (task 090 hit this). The lock is a fact about the
+# session, so it is read from the session (logind's LockedHint) and refused
+# before anything is launched. An unreadable hint is "unknown", not locked.
+ux_assert_session_unlocked() {
+    local hint
+    hint=$(loginctl show-session "${XDG_SESSION_ID:-auto}" -p LockedHint --value 2>/dev/null) || return 0
+    if [[ "$hint" == yes ]]; then
+        ux_die "the owner's session is locked (logind LockedHint=yes): niri accepts layout actions and ignores them, so the rig cannot place its window. Nothing was launched. Run it with the session unlocked."
+    fi
+}
+
 # ── The machine, before the first key (task 072) ────────────────────────────
 #
 # The rig sends keystrokes to a nested compositor that has to be *scheduled* to
@@ -62,17 +88,21 @@ ux_pause() {
 # `UX_PAUSE_SCALE` does not help: the renderer is not slow, the input races a
 # compositor that is not running.
 #
-# So the rig measures first, records what it saw, and refuses above a line.
-# It does NOT wait for the machine to go quiet (a rig that blocks hides in a
-# pipeline and nobody learns why), does not retry, and reads nothing of any
-# other project (their locks are theirs).
+# So the rig measures first and records what it saw. Task 092 (the architect's
+# review of 090): it USED to refuse above a line; it now WARNS. The evidence:
+# both failures task 090 found (a typed "l" read as a caret blink, a hidden
+# window's stale frames) happened under the line; the line's rationale - keys
+# landing on the wrong control - is what the waits (ux_await_frame) now
+# prevent, by deadline and loud death, naming the state; and the guard stopped
+# every run that could have shown the rig failing above it, besides blocking an
+# owner-approved run. The reading is still taken, recorded in the
+# <name>-MACHINE.env record and printed in the run header; quote it in review
+# requests. The rig still does not wait for the machine to go quiet, does not
+# retry, and reads nothing of any other project (their locks are theirs).
 
-# The line is PROVISIONAL. It is a guess from two data points: runs failed at
-# 15.0-15.8 and one passed at 2.87. This machine has 32 cores, so the line is
-# not about cores, it is about competing work. Every run records its three
-# readings (ux_machine_guard, below), so after a dozen runs the line can be set
-# from evidence instead of from one bad afternoon: a pass at load 9 is as
-# informative as a failure at 7. Change it here and say why in the commit.
+# The line below is only where the WARNING starts. It is a guess from two data
+# points (runs failed at 15.0-15.8 and one passed at 2.87 before the waits
+# existed; 32 cores, so it is about competing work, not cores).
 UX_LOAD_LINE=8.0
 
 # ux_machine_readings -> prints "<load1> <gpu-busy-percent|unknown> <holders|unknown>"
@@ -112,24 +142,22 @@ ux_machine_readings() {
 
 # ux_machine_guard [record-file]
 #
-# Measure, record, and refuse above the line. Call it FIRST in every entry
-# point, before the repeat-limit ledger (a refused run must not use up one of
-# a capture set's two runs) and before anything is launched.
+# Measure, record, WARN above the line - never refuse (task 092). Call it first
+# in every entry point, before anything is launched, so the reading describes
+# the machine the run started on.
 #
-# The record is written whether the run is allowed or not, as KEY=value lines:
+# The record is written either way, as KEY=value lines:
 #   MACHINE_LOAD_1MIN, MACHINE_GPU_BUSY_PERCENT, MACHINE_RENDER_HOLDERS,
-#   MACHINE_LOAD_LINE, MACHINE_VERDICT (ok | refused | overridden)
-# `UX_IGNORE_LOAD=1` runs anyway, like the rig's other escapes, and says so.
+#   MACHINE_LOAD_LINE, MACHINE_VERDICT (ok | warning)
+# "warning" = above the line, or the load could not be read. The deadline in
+# ux_await_frame is the correctness guard now; this is information.
 ux_machine_guard() {
     local record=${1:-} load gpu holders verdict=ok
     read -r load gpu holders < <(ux_machine_readings)
     if [[ "$load" == unknown ]]; then
-        verdict=refused
+        verdict=warning
     elif awk -v l="$load" -v m="$UX_LOAD_LINE" 'BEGIN { exit !(l + 0 > m + 0) }'; then
-        verdict=refused
-    fi
-    if [[ "$verdict" == refused && "${UX_IGNORE_LOAD:-}" == 1 ]]; then
-        verdict=overridden
+        verdict=warning
     fi
     if [[ -n "$record" ]]; then
         mkdir -p -- "$(dirname -- "$record")"
@@ -137,22 +165,19 @@ ux_machine_guard() {
             printf 'MACHINE_LOAD_1MIN=%s\n' "$load"
             printf 'MACHINE_GPU_BUSY_PERCENT=%s\n' "$gpu"
             printf 'MACHINE_RENDER_HOLDERS=%s\n' "$holders"
-            printf 'MACHINE_LOAD_LINE=%s (provisional)\n' "$UX_LOAD_LINE"
+            printf 'MACHINE_LOAD_LINE=%s (a warning line, not a refusal)\n' "$UX_LOAD_LINE"
             printf 'MACHINE_VERDICT=%s\n' "$verdict"
         } > "$record"
     fi
-    ux_log "machine: load ${load} (line ${UX_LOAD_LINE}, provisional), GPU busy ${gpu}%, render-node holders ${holders}: ${verdict}"
-    case "$verdict" in
-        ok) return 0 ;;
-        overridden)
-            ux_log "UX_IGNORE_LOAD=1: running although the machine is above the line; the numbers are in the record"
-            return 0
-            ;;
-    esac
-    if [[ "$load" == unknown ]]; then
-        ux_die "the 1-minute load average could not be read (${UX_LOADAVG_FILE:-/proc/loadavg}), so the rig cannot tell whether the machine is too busy. Set UX_IGNORE_LOAD=1 to run anyway. Nothing was launched."
+    ux_log "machine: load ${load} (warning line ${UX_LOAD_LINE}), GPU busy ${gpu}%, render-node holders ${holders}: ${verdict}"
+    if [[ "$verdict" == warning ]]; then
+        if [[ "$load" == unknown ]]; then
+            ux_log "WARNING: the 1-minute load average could not be read (${UX_LOADAVG_FILE:-/proc/loadavg}); running anyway - the waits' deadline is the guard"
+        else
+            ux_log "WARNING: load ${load} is above ${UX_LOAD_LINE}: something else is using this machine. Running anyway - a wait that times out dies naming the state and captures nothing. Quote this load in the review request."
+        fi
     fi
-    ux_die "load average ${load} (the rig needs <= ${UX_LOAD_LINE}, a provisional line set from two runs); GPU busy ${gpu}%, ${holders} process(es) on the render node. Something else is using this machine, a build or another session's tests. The capture rig cannot drive the app reliably while the machine is loaded: its keystrokes land on the wrong control. Wait for it to finish, or set UX_IGNORE_LOAD=1 to run anyway. Nothing was launched."
+    return 0
 }
 
 # ── The build, inside the CPU and heat budget ───────────────────────────────
@@ -342,6 +367,64 @@ ux_host_float_and_resize() {
         # again, now on the hidden workspace (the task-086 guards untouched).
         ux_assert_host_window_size "$id" "$width" "$height"
     fi
+}
+
+# ── A static window (task 092) ──────────────────────────────────────────────
+#
+# The owner recommended twice that the rig use a static window, not a floating
+# one. Task 090's report said "height cannot be set to 720: the tile is the
+# workspace's height". Measured (window-state-experiment.log, task 092): FALSE.
+# `set-window-height --id` takes effect on a lone tiled window: the host read
+# the window back as tiled 1280x720 (and 1280x700, 1280x600) with the tile size
+# equal to the window size. So a TILED window can be held at the size the run
+# asked for (`UX_HOST_WINDOW=tiled`). It is NOT the default: with it five of
+# the six baseline frames are byte-identical and `02-settings` is not (a 120x44
+# px outline on the Language pill, twice in a row; see the task 092 report), and
+# re-baselining is not ours to do. The default stays `floating`, the 086 path,
+# untouched; the architect/owner decide.
+#
+# The 086 guard is not weakened: the same "read the host's answer back, retry
+# for a late resize, die naming both sizes, capture nothing" - only the state
+# word in the answer is "tiled". `ux_assert_host_window_size` (floating) and
+# `ux_host_float_and_resize` are not edited; the floating path still uses them.
+
+# ux_assert_host_tiled_size <host-window-id> <logical-width> <logical-height>
+ux_assert_host_tiled_size() {
+    local id=$1 width=$2 height=$3 got
+    got=$(ux_host_window_geometry "$id")
+    [[ "$got" == "tiled $width $height" ]] ||
+        ux_die "host window $id is '${got}' (state width height), not 'tiled $width $height' — the niri actions returned 0 but the window is not the size the run asked for, so nothing was captured"
+}
+
+# ux_host_tile_and_resize <host-window-id> <logical-width> <logical-height>
+ux_host_tile_and_resize() {
+    local id=$1 width=$2 height=$3
+    [[ "${UX_HOST_HIDE:-}" != 1 ]] ||
+        ux_die "UX_HOST_HIDE=1 needs the floating window (UX_HOST_WINDOW=floating): hidden mode is opt-in and not for evidence (D-88)"
+    ux_log "host: holding tiled window $id at ${width}x${height} (logical, host scale)"
+    niri msg action set-window-width --id "$id" "$width" ||
+        ux_die "set-window-width failed for host window $id"
+    niri msg action set-window-height --id "$id" "$height" ||
+        ux_die "set-window-height failed for host window $id"
+    local tick=0 max=${UX_HOST_SETTLE_TICKS:-40} got=
+    while (( tick < max )); do
+        got=$(ux_host_window_geometry "$id")
+        [[ "$got" == "tiled $width $height" ]] && break
+        sleep 0.25
+        tick=$(( tick + 1 ))
+    done
+    ux_assert_host_tiled_size "$id" "$width" "$height"
+    ux_log "host: read back — window $id is tiled at ${width}x${height} (after $tick poll(s))"
+}
+
+# ux_host_place_window <host-window-id> <logical-width> <logical-height>
+# The entry points call this: floating by default (the baselines), tiled on request.
+ux_host_place_window() {
+    case "${UX_HOST_WINDOW:-floating}" in
+        tiled) ux_host_tile_and_resize "$@" ;;
+        floating) ux_host_float_and_resize "$@" ;;
+        *) ux_die "UX_HOST_WINDOW='${UX_HOST_WINDOW}': expected tiled or floating" ;;
+    esac
 }
 
 # ── Out of the owner's sight (task 088) ─────────────────────────────────────
@@ -660,6 +743,23 @@ ux_note_capture_set() {
     printf '%s\n' "$key" >> "$ledger"
 }
 
+# ux_forget_empty_capture_set <ledger-file> <key> <out-dir> <name>
+#
+# Task 092: a run that wrote no frame is not a repeat. The repeat limit exists
+# to stop captures being redone until they look right; a start that died before
+# the first deliverable (a deadline, a refused window) produced nothing to
+# redo. Removes the LAST ledger line equal to <key> when <out-dir> holds no
+# "<name>-*.png". A run that wrote even one frame stays counted.
+ux_forget_empty_capture_set() {
+    local ledger=$1 key=$2 out_dir=$3 name=$4 n
+    compgen -G "$out_dir/${name}-*.png" >/dev/null && return 0
+    [[ -f "$ledger" ]] || return 0
+    n=$(grep -n -F -x -- "$key" "$ledger" | tail -1 | cut -d: -f1)
+    [[ -n "$n" ]] || return 0
+    sed -i "${n}d" "$ledger"
+    ux_log "no frame was written: this run is not counted against '$key'"
+}
+
 # ── Capture, with proof that it landed ──────────────────────────────────────
 #
 # `niri msg action screenshot-window` returns *before* the PNG is written —
@@ -720,53 +820,154 @@ ux_capture() {
     ux_die "capture never settled: $target"
 }
 
-# ux_capture_step <niri-socket> <window-id> <target-path> <prev-hash-var>
-#   [expect-change: yes|no, default yes]
+# ── Waiting for a state, never for a duration (task 090) ────────────────────
 #
-# Wraps ux_capture with the retry discipline the GUI evidence rules and
-# task 037 both ask for: "a frame that did not change must read as a
-# dropped key, never a frozen application" — retry the drive step, do not
-# reinterpret the frame. <prev-hash-var> is a nameref: read as the hash to
-# compare against, written with the new hash on return. Caller supplies a
-# retry callback as the remaining arguments (a command to re-run the
-# dropped input before recapturing); with none given, this only captures
-# and reports, it does not retry. "Repeat limit" (GUI evidence rules): at
-# most two retries (three attempts total) before this stops the run rather
-# than looping a third time.
-ux_capture_step() {
-    local sock=$1 win_id=$2 target=$3 prev_hash_var=$4 expect_change=${5:-yes}
-    shift 5 || shift $#
-    local -n _ux_prev_hash="$prev_hash_var"
-    local attempt=1 new_hash
+# `sleep 0.3` is not a synchronisation. Every key the rig sends is followed by
+# a wait on what the application then LOOKS like: the frame must leave the one
+# it showed before the key, and then hold still. The signal is the only one the
+# application offers from outside — its pixels — and what it cannot see is
+# written down in README.md ("What a wait can and cannot see").
+#
+# Nothing here is replayed. A key that merely arrived late is doubled by a
+# replay (a Return replayed into a fresh dialog once ran the test), and a key
+# that was lost is no different, to the rig, from one that is late: both are
+# "the frame has not moved yet". So there is one rule: wait up to a deadline,
+# and past it stop, loudly, with nothing captured.
+#
+#   UX_WAIT_DEADLINE   seconds a state may take (default 15, times UX_PAUSE_SCALE).
+#                      A deadline, not a pause: a state that arrives is taken at
+#                      once, whatever this is set to.
+#   UX_SETTLE_POLLS    consecutive identical frames that count as "holding
+#                      still" (default 3; a poll is a screenshot, ~0.3 s).
+
+# The last frame a wait settled on, as a file: the next wait asks "is this still
+# that screen?" of it, not only "is this the same hash?" (see _ux_alike).
+UX_SETTLED_FRAME=
+UX_LIB_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+
+# _ux_alike <frame-a> <frame-b> — true when the two frames show the same screen:
+# identical, or differing only inside a caret-shaped box (at most 2 wide, 16 to 48 tall, physical px; iced blinks
+# the caret of a focused text field, a 1-2 x 21 px column here, so a hash of the
+# whole frame alternates between two values with nothing having happened).
+# What this cannot see: a real change that small. Without Pillow there is no
+# tolerance, said once, and a focused text field then never "holds still".
+_ux_alike() {
+    local out rc
+    out=$(python3 -I "$UX_LIB_DIR/frame-probe.py" diff "$1" "$2" 2>/dev/null); rc=$?
+    if (( rc == 3 )); then
+        [[ -n "${UX_WARNED_NO_PILLOW:-}" ]] || { UX_WARNED_NO_PILLOW=1; ux_log "Pillow is not installed: a blinking caret will not be tolerated (python3 -m pip install Pillow)"; }
+        return 1
+    fi
+    [[ "$out" == same || "$out" == alike* ]]
+}
+
+# ux_await_frame <niri-socket> <window-id> <checkpoint-path> <prev-hash-var>
+#   <state> [change|quiet]
+#
+# change (default): wait until the frame is NOT the screen the last wait settled
+#   on and has then held still for UX_SETTLE_POLLS polls. quiet: wait only for
+#   it to hold still (used when nothing was sent, or no change is expected).
+# "Same screen" is _ux_alike, not byte equality: see there (the caret).
+# On success <prev-hash-var> holds the settled frame's hash and the checkpoint
+# file is that frame. On the deadline: <state> is named, what was seen instead
+# is named, the checkpoint is deleted, and the run ends.
+ux_await_frame() {
+    local sock=$1 win_id=$2 ckpt=$3 prev_var=$4 state=$5 want=${6:-change}
+    local -n _aw_prev="$prev_var"
+    local deadline need start now elapsed hash cand= run=0 polls=0 same_as_before
+    local cand_file; cand_file="$(dirname -- "$ckpt")/.candidate.png"
+    [[ -n "$UX_SETTLED_FRAME" ]] || UX_SETTLED_FRAME="$(dirname -- "$ckpt")/.settled.png"
+    deadline=$(awk -v d="${UX_WAIT_DEADLINE:-15}" -v k="${UX_PAUSE_SCALE:-1}" 'BEGIN { print d * k }')
+    need=${UX_SETTLE_POLLS:-3}
+    start=$(date +%s.%N)
+    local -A distinct=()
     while :; do
-        new_hash=$(ux_capture "$sock" "$win_id" "$target")
-        if [[ "$expect_change" == no || "$new_hash" != "$_ux_prev_hash" ]]; then
-            _ux_prev_hash=$new_hash
+        hash=$(ux_capture "$sock" "$win_id" "$ckpt") || exit 1
+        [[ -n "$hash" ]] || ux_die "waiting for $state: the capture returned no hash"
+        polls=$(( polls + 1 ))
+        distinct[$hash]=1
+        same_as_before=no
+        if [[ "$want" == change && -n "$_aw_prev" ]]; then
+            if [[ "$hash" == "$_aw_prev" ]] || { [[ -s "$UX_SETTLED_FRAME" ]] && _ux_alike "$UX_SETTLED_FRAME" "$ckpt"; }; then
+                same_as_before=yes
+            fi
+        fi
+        if [[ "$same_as_before" == yes ]]; then
+            cand= run=0        # still (or again) the screen from before the key
+        elif [[ -n "$cand" ]] && { [[ "$hash" == "$cand" ]] || _ux_alike "$cand_file" "$ckpt"; }; then
+            run=$(( run + 1 ))
+        else
+            cand=$hash run=1
+            cp -f -- "$ckpt" "$cand_file"
+        fi
+        if (( run >= need )); then
+            _aw_prev=$hash
+            cp -f -- "$ckpt" "$UX_SETTLED_FRAME"
+            rm -f -- "$cand_file"
             return 0
         fi
-        if (( attempt >= 3 )); then
-            ux_die "capture $target identical to the previous frame after 3 attempts — stopping rather than repeating a 4th time (GUI evidence rules' repeat limit); treat as a dropped key, not a rendered state"
+        now=$(date +%s.%N)
+        elapsed=$(awk -v a="$start" -v b="$now" 'BEGIN { printf "%.1f", b - a }')
+        if awk -v e="$elapsed" -v d="$deadline" 'BEGIN { exit !(e >= d) }'; then
+            break
         fi
-        # A late key and a lost key look identical in a single comparison, and
-        # replaying a key that was merely late doubles it (task 037 round 2: a
-        # Return replayed into a fresh dialog ran the test). So before calling
-        # a key dropped, wait a longer interval and compare again: if the
-        # frame moved on its own in the meantime the key was only late.
-        ux_pause "${UX_STABLE_WAIT:-1.0}"
-        local settled
-        settled=$(ux_capture "$sock" "$win_id" "$target")
-        if [[ "$settled" != "$_ux_prev_hash" ]]; then
-            ux_log "capture $target changed after a ${UX_STABLE_WAIT:-1.0}s re-poll — the key was late, not lost; not replaying it"
-            _ux_prev_hash=$settled
-            return 0
-        fi
-        ux_log "capture $target identical to the previous frame, and still so after a ${UX_STABLE_WAIT:-1.0}s re-poll (attempt $attempt) — treating as a dropped key, retrying the drive step"
-        if (( $# > 0 )); then
-            "$@"
-        fi
-        sleep 0.3
-        attempt=$(( attempt + 1 ))
+        sleep 0.1
     done
+    rm -f -- "$ckpt" "$cand_file"
+    if [[ -z "$cand" ]]; then
+        ux_die "waiting for: $state — the frame never left ${_aw_prev:0:12} in ${elapsed}s ($polls polls). Captured nothing (checkpoint removed). Either the key was lost or the application did not respond; the rig does not tell the two apart and does not replay."
+    fi
+    ux_die "waiting for: $state — the frame changed but never held still for $need polls in ${elapsed}s ($polls polls, ${#distinct[@]} distinct frames). Something keeps redrawing, or a key is repeating. Captured nothing (checkpoint removed)."
+}
+
+# ux_evidence_capture <niri-socket> <window-id> <target-path> <prev-hash-var>
+#
+# The deliverable capture. It follows a wait that has already settled on this
+# frame, so it must show the same screen (_ux_alike; byte for byte unless a
+# caret blinks in it): if it does not, the window moved after it was "settled"
+# and the file is deleted, nothing recorded. (With an empty <prev-hash-var> —
+# the very first frame — there is nothing to compare and it behaves as a plain
+# capture.)
+ux_evidence_capture() {
+    local sock=$1 win_id=$2 target=$3 prev_var=$4
+    local -n _ev_prev="$prev_var"
+    local hash
+    hash=$(ux_capture "$sock" "$win_id" "$target") || exit 1
+    if [[ -n "$_ev_prev" && "$hash" != "$_ev_prev" ]]; then
+        if ! { [[ -s "$UX_SETTLED_FRAME" ]] && _ux_alike "$UX_SETTLED_FRAME" "$target"; }; then
+            rm -f -- "$target"
+            ux_die "the frame for ${target##*/} (${hash:0:12}) is not the screen the last wait settled on (${_ev_prev:0:12}): the window moved after it held still. Deleted; nothing recorded."
+        fi
+    fi
+    _ev_prev=$hash
+    [[ -z "$UX_SETTLED_FRAME" ]] || cp -f -- "$target" "$UX_SETTLED_FRAME"
+}
+
+# ux_window_title <niri-socket> <app-pid> -> the nested window's title.
+ux_window_title() {
+    NIRI_SOCKET="$1" niri msg --json windows 2>/dev/null |
+        jq -r --argjson pid "$2" '[.[] | select(.pid == $pid)][0].title // empty'
+}
+
+# ux_await_title <niri-socket> <app-pid> <glob> <state>
+#
+# The one signal that is not a pixel: App::title() is "<workspace> — apimokka"
+# only once a workspace is open. Waits for a title matching <glob>; the same
+# deadline and the same loud death.
+ux_await_title() {
+    local sock=$1 pid=$2 glob=$3 state=$4 title= start now elapsed
+    local deadline; deadline=$(awk -v d="${UX_WAIT_DEADLINE:-15}" -v k="${UX_PAUSE_SCALE:-1}" 'BEGIN { print d * k }')
+    start=$(date +%s.%N)
+    while :; do
+        title=$(ux_window_title "$sock" "$pid")
+        # shellcheck disable=SC2053
+        [[ "$title" == $glob ]] && return 0
+        now=$(date +%s.%N)
+        elapsed=$(awk -v a="$start" -v b="$now" 'BEGIN { printf "%.1f", b - a }')
+        awk -v e="$elapsed" -v d="$deadline" 'BEGIN { exit !(e >= d) }' && break
+        sleep 0.1
+    done
+    ux_die "waiting for: $state — the window title never matched '$glob' in ${elapsed}s; it was '${title:-<empty>}'."
 }
 
 # ── Measured geometry ────────────────────────────────────────────────────────

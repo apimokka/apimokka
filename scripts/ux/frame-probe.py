@@ -4,6 +4,14 @@
   frame-probe.py size   FILE          -> "W H"
   frame-probe.py pixel  FILE X Y      -> "R G B"
   frame-probe.py ground FILE          -> "R G B" at the top bar's own fill
+  frame-probe.py diff   A B          -> "same" | "alike W H" | "different W H"
+                                         (task 090: W H = the bounding box of
+                                         the differing pixels; "alike" means
+                                         the box is at most 2 wide and 16..48 tall, physical
+                                         px — the size of a text caret, which
+                                         iced blinks — so two frames that are
+                                         alike show the same screen). Needs
+                                         Pillow; exits 3 without it.
   frame-probe.py count  FILE R G B [TOL] -> number of pixels within TOL (default 6)
                                          per channel of R,G,B — e.g. how many
                                          pixels of a preset's primary colour
@@ -81,7 +89,35 @@ def pixel(path, x, y):
     return tuple(rows[y][x * bpp : x * bpp + 3])
 
 
+# The caret is a thin full-line-height bar: 1 or 2 physical pixels wide (it
+# lands on a fractional x) and about 21 tall at the rig's 1.2 scale. The stem of
+# a typed "l" is 2 x 14: found live in task 090, where a width-only tolerance
+# took a typed "l" for a caret blink. So a difference is a caret only if it is
+# narrow AND as tall as a text line. A glyph taller than 16 px and at most 2
+# wide ("|", a descending bar) would still be taken for one, and so would any
+# caret in a field with a line shorter than 16 px (README: what a wait cannot see).
+CARET_MAX_W, CARET_MIN_H, CARET_MAX_H = 2, 16, 48
+
+
+def diff(a, b):
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        sys.exit(3)
+    ia, ib = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+    if ia.size != ib.size:
+        return f"different {ia.size[0]}x{ia.size[1]} vs {ib.size[0]}x{ib.size[1]}"
+    box = ImageChops.difference(ia, ib).getbbox()
+    if box is None:
+        return "same"
+    w, h = box[2] - box[0], box[3] - box[1]
+    return f"{'alike' if w <= CARET_MAX_W and CARET_MIN_H <= h <= CARET_MAX_H else 'different'} {w} {h}"
+
+
 def main():
+    if sys.argv[1] == "diff":
+        print(diff(sys.argv[2], sys.argv[3]))
+        return
     cmd, path = sys.argv[1], sys.argv[2]
     if cmd == "size":
         _, w, h, _ = header(path)

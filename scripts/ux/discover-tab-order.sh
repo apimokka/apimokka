@@ -72,8 +72,7 @@ trap cleanup EXIT
 
 host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) ||
     ux_die "host niri never reported a window for the nested compositor"
-ux_host_float_and_resize "$host_win_id" 1280 720
-sleep 0.3
+ux_host_place_window "$host_win_id" 1280 720
 ux_expect_requested_geometry "$host_win_id" "$nested_sock" 1280 720
 
 mapfile -t xdg_env < <(ux_isolation_env "$output_dir/_scratch")
@@ -84,13 +83,17 @@ ux_bind_instance "$nested_sock" "$app_pid"
 ux_assert_focus "$nested_sock" "$app_pid"
 
 prev_hash=""
-ux_capture_step "$nested_sock" "$app_win_id" "$output_dir/00-initial.png" prev_hash yes
+ux_await_frame "$nested_sock" "$app_win_id" "$output_dir/00-initial.png" prev_hash \
+    "the application's first frame holding still" quiet
 
 for (( i = 1; i <= max_tabs; i++ )); do
     printf -v step '%02d' "$i"
-    step_fn() { ux_wtype_key "$nested_display" Tab; sleep 0.2; }
-    step_fn
-    ux_capture_step "$nested_sock" "$app_win_id" "$output_dir/${step}-after-tab-$i.png" prev_hash no step_fn
+    # quiet: a Tab whose ring is not drawn is exactly what this tool exists to
+    # find, so "no change" is an answer here, not a failure. It also means this
+    # tool cannot tell a lost Tab from one with no visible ring.
+    ux_wtype_key "$nested_display" Tab
+    ux_await_frame "$nested_sock" "$app_win_id" "$output_dir/${step}-after-tab-$i.png" prev_hash \
+        "the frame after Tab $i holding still" quiet
 done
 
 ux_log "done — inspect $output_dir/*.png in order to find the Tab index for each control of interest"

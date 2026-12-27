@@ -12,7 +12,7 @@
 #     [--scale <nested-output-scale, default 1.2>] \
 #
 # --width/--height size the HOST container window (passed straight to
-# ux_host_float_and_resize) — NOT the resulting nested-logical window
+# ux_host_place_window) — NOT the resulting nested-logical window
 # size, which also depends on --scale against this host's own baseline
 # scale (host-logical = nested-logical × nested-scale ÷ host-scale). When
 # --scale matches the host's own baseline the two are equal, which is why
@@ -148,20 +148,22 @@ mkdir -p -- "$out_dir"
 out_dir=$(cd -- "$out_dir" && pwd -P) || ux_die "cannot resolve --out-dir to an absolute path"
 mkdir -p -- "$out_dir/_checkpoints"
 
-# Task 072: measure the machine before anything else, record it, refuse above
-# the line. Before the ledger below: a refused run is not a run of the set.
+# Task 072/092: measure the machine before anything else and record it; above the
+# line it warns, it does not refuse.
 ux_machine_guard "$out_dir/${name}-MACHINE.env"
+ux_assert_session_unlocked
 
 # The repeat limit (GUI rules): a ledger OUTSIDE the evidence directory, so
 # deleting a directory to re-run does not reset the count.
-ux_note_capture_set "$repository_root/.git-exclude/release-evidence/.capture-runs" "$out_dir|$name"
+ledger_file="$repository_root/.git-exclude/release-evidence/.capture-runs"
+ux_note_capture_set "$ledger_file" "$out_dir|$name"
 
 app_env=()
 case "$renderer" in
     wgpu) ;;
     software)
         app_env=(ICED_BACKEND=tiny-skia)
-        export UX_PAUSE_SCALE=3 UX_CAPTURE_SETTLE=2.5
+        export UX_PAUSE_SCALE=3 UX_CAPTURE_SETTLE=2.5 UX_SETTLE_POLLS=6
         ;;
     *) ux_die "--renderer must be wgpu or software, got: $renderer" ;;
 esac
@@ -205,13 +207,14 @@ read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$n
 cleanup() {
     ux_kill_app "${app_pid:-}" 2>/dev/null || true
     ux_stop_nested_compositor "$nested_pid" 2>/dev/null || true
+    # Task 092: a run that wrote no frame is not a repeat of the set.
+    ux_forget_empty_capture_set "$ledger_file" "$out_dir|$name" "$out_dir" "$name"
 }
 trap cleanup EXIT
 
 host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) ||
     ux_die "host niri never reported a window for nested compositor pid $nested_pid"
-ux_host_float_and_resize "$host_win_id" "$width" "$height"
-sleep 0.3
+ux_host_place_window "$host_win_id" "$width" "$height"
 ux_expect_requested_geometry "$host_win_id" "$nested_sock" "$width" "$height"
 
 mapfile -t xdg_env < <(ux_isolation_env "$out_dir/_scratch")
@@ -229,7 +232,12 @@ case "$renderer:$renderer_measured" in
     *) ux_die "requested renderer '$renderer' but measured '$renderer_measured' — evidence would not be comparable" ;;
 esac
 
-prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-00-launch.png")
+# The first frame is waited for like every other: the window is mapped before it
+# is painted, so "the application's first frame, holding still" is the state.
+prev_hash=
+UX_SETTLE_POLLS=5 ux_await_frame "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/launch.png" prev_hash \
+    "the application's first frame (the mode picker) holding still" quiet
+ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-00-launch.png" prev_hash
 
 ux_app_select_mode "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$mode"
 ux_app_open_first_workspace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
@@ -250,13 +258,13 @@ maybe_show_cursor() {
 
 # Each deliverable capture below follows a navigation step that already
 # verified its own landing via a checkpoint capture (app-nav.sh's own
-# ux_capture_step calls) — there is no *new* action between "state
-# confirmed" and "screenshot it for the record", so a plain ux_capture is
-# the honest call here, not a second expect-change comparison against a
-# frame that correctly has not changed since the checkpoint right before
-# it.
+# ux_await_frame calls) — there is no *new* action between "state
+# confirmed" and "screenshot it for the record", so ux_evidence_capture asks
+# something different of it: that it reproduce, byte for byte, the frame the
+# last wait settled on (a window that moved after "holding still" is deleted
+# and stops the run).
 maybe_show_cursor
-prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-01-routes.png")
+ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-01-routes.png" prev_hash
 
 # The rule editor — the application's densest surface, which round 1 never
 # rendered below 1280 (Routes was captured in its empty state). It must be
@@ -266,7 +274,7 @@ prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-01-routes.
 editor_tabs=5
 [[ "$show_cursor" == yes ]] && editor_tabs=4
 ux_app_select_first_rule "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$editor_tabs" "$rule"
-prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-04-editor.png")
+ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-04-editor.png" prev_hash
 extra_frames=()
 
 # Combination 2's own question — focus indication against high-contrast
@@ -277,7 +285,7 @@ extra_frames=()
 # row together. Down puts the cursor back so the Tab counts below stay valid.
 if [[ "$show_cursor" == yes ]]; then
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Up "cursor-up"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-06-cursor-on-unselected.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-06-cursor-on-unselected.png" prev_hash
     extra_frames+=("$out_dir/${name}-06-cursor-on-unselected.png")
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Down "cursor-down"
 fi
@@ -292,12 +300,10 @@ if [[ "$redo_banner" == yes ]]; then
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "move-down"
     # The edit has just pushed an undo entry: this is the Undo banner, which
     # had never been captured (task 075).
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-10-undo-banner.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-10-undo-banner.png" prev_hash
     extra_frames+=("$out_dir/${name}-10-undo-banner.png")
-    undo_it() { ux_wtype_ctrl_key "$nested_display" z; ux_pause 0.3; }
-    undo_it
-    ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/undone.png" prev_hash yes undo_it
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-09-redo-banner.png")
+    ux_app_ctrl_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash z "undone"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-09-redo-banner.png" prev_hash
     extra_frames+=("$out_dir/${name}-09-redo-banner.png")
 fi
 
@@ -310,24 +316,22 @@ fi
 # BodyPath, BodyPathAssistant, BodyOp, BodyValue).
 if [[ "$walk_conditions" == yes ]]; then
     ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 11 "to-header-value"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-07-header-value.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-07-header-value.png" prev_hash
     ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 6 "to-body-value"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-08-body-value.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-08-body-value.png" prev_hash
     extra_frames+=("$out_dir/${name}-07-header-value.png" "$out_dir/${name}-08-body-value.png")
 fi
 
 ux_app_open_test_rule "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
-# A dialog raised over a palette that has just closed takes the software
-# renderer several repaints to settle (stale-damage ghosts of the palette
-# otherwise survive in the frame); wait it out rather than capture the
-# transition. A no-op on wgpu (UX_PAUSE_SCALE is 1: a 1.5 s wait).
-ux_pause 1.5
-prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-05-testrule.png")
+# (A dialog raised over a palette that has just closed takes the software
+# renderer several repaints to settle; its UX_SETTLE_POLLS is higher for that,
+# and the wait that ended the step above is what holds the frame still.)
+ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-05-testrule.png" prev_hash
 ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
 
 ux_app_open_settings "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
 maybe_show_cursor
-prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-02-settings.png")
+ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-02-settings.png" prev_hash
 
 # Task 076: switch trace recording off from Settings, then look at the Trace
 # screen. From the Settings frame the region cursor is on its first stop or
@@ -335,16 +339,13 @@ prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-02-setting
 # Trace checkbox. Each key is a verified one (the frame must change).
 if [[ "$trace_off" == yes ]]; then
     [[ "$mode" == expert ]] || ux_die "--trace-off needs --mode expert (Guided hides the Trace checkbox behind a disclosure)"
-    shift_back() { ux_wtype_shift_key "$nested_display" Tab; ux_pause 0.3; }
-    shift_back
-    ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/shift-tab-1.png" prev_hash yes shift_back
-    shift_back
-    ux_capture_step "$nested_sock" "$app_win_id" "$out_dir/_checkpoints/shift-tab-2.png" prev_hash yes shift_back
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-12-trace-checkbox-focused.png")
+    ux_app_shift_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Tab "shift-tab-1"
+    ux_app_shift_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Tab "shift-tab-2"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-12-trace-checkbox-focused.png" prev_hash
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "trace-switched-off"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-13-trace-checkbox-off.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-13-trace-checkbox-off.png" prev_hash
     ux_app_open_trace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-11-trace-off.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-11-trace-off.png" prev_hash
     extra_frames+=("$out_dir/${name}-12-trace-checkbox-focused.png" "$out_dir/${name}-13-trace-checkbox-off.png" "$out_dir/${name}-11-trace-off.png")
 fi
 
@@ -357,16 +358,16 @@ if [[ "$trace_paused" == yes ]]; then
     [[ "$trace_off" == no ]] || ux_die "--trace-paused cannot be combined with --trace-off (Pause is not a stop while recording is off)"
     ux_app_open_trace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
     ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 6 "to-pause"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-trace-pause-focused.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-trace-pause-focused.png" prev_hash
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "pause-pressed"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-18-trace-paused.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-18-trace-paused.png" prev_hash
     extra_frames+=("$out_dir/${name}-17-trace-pause-focused.png" "$out_dir/${name}-18-trace-paused.png")
 fi
 
 ux_app_open_routes "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
 ux_app_open_save_diff_drawer "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
 maybe_show_cursor
-prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-03-drawer.png")
+ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-03-drawer.png" prev_hash
 
 # Task 080: the Dashboard, last, so nothing before it is affected. The drawer
 # is over the workspace; close it, go back through the workspace menu, then
@@ -375,12 +376,12 @@ prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-03-drawer.
 if [[ "$dashboard" == yes ]]; then
     ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
     ux_app_back_to_dashboard "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-14-dashboard.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-14-dashboard.png" prev_hash
     ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 4 "to-first-pin"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-15-dashboard-pin-cursor.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-15-dashboard-pin-cursor.png" prev_hash
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Down "to-second-pin"
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "second-pinned"
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-16-dashboard-pinned.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-16-dashboard-pinned.png" prev_hash
     # @overlay: the Dashboard is not a workspace, so its ground is not compared
     # with the theme's workspace ground (it reads pure white in Light).
     extra_frames+=("$out_dir/${name}-14-dashboard.png@overlay" "$out_dir/${name}-15-dashboard-pin-cursor.png@overlay" "$out_dir/${name}-16-dashboard-pinned.png@overlay")
@@ -393,15 +394,14 @@ if [[ -n "$long_name" ]]; then
     ux_app_create_named_workspace "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$long_name"
     # The menu is open on the new workspace as soon as it exists: keep it (the
     # full name is there), then Escape closes it and the bar is what is left.
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-18-long-name-menu.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-18-long-name-menu.png" prev_hash
     ux_app_close_overlay "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash
-    ux_pause 1.0
-    prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-long-name.png")
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-17-long-name.png" prev_hash
     # The menu is an overlay over the workspace (dimmed ground).
     extra_frames+=("$out_dir/${name}-17-long-name.png" "$out_dir/${name}-18-long-name-menu.png@overlay")
     if [[ "$busy_bar" == yes ]]; then
         ux_app_make_bar_busy "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
-        prev_hash=$(ux_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-19-long-name-busy.png")
+        ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-19-long-name-busy.png" prev_hash
         extra_frames+=("$out_dir/${name}-19-long-name-busy.png")
     fi
 fi

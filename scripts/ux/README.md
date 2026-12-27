@@ -41,16 +41,19 @@ once produced a frame of the wrong screen), where the same steps passed six time
 visible. `scripts/ux/hidden-paint-proof.sh` is the measurement (`UX_HOST_HIDE=0` is
 its visible control). Do not turn it on for evidence.
 
-**The machine must be quiet.** Before anything launches, `ux_machine_guard`
+**The machine's load is recorded, and warned about (task 092).** Before anything launches, `ux_machine_guard`
 reads the 1-minute load average, GPU busy percent and the number of processes
 holding the render node, records all three in the run's `-MACHINE.env` and
-manifest, and **refuses above a provisional line of 8.0** (`UX_IGNORE_LOAD=1`
-overrides). Under load the scripted keystrokes outrun the repaint and land on
-the wrong control: on 2026-12-19 that cost seven runs and produced six
-plausible-looking wrong frames before anyone read `/proc/loadavg`. Evidence so
-far: passes at **2.87** and **7.67**, failures at **15.0–15.8**. **A build or
-gate you ran yourself counts towards the load** — after a full gate this machine
-read 24.7, so the order is gate, let it settle, then rig.
+manifest, and **warns above a line of 8.0** — it no longer refuses (task 092).
+Before the waits existed, load made the scripted keystrokes outrun the repaint
+and land on the wrong control: on 2026-12-19 that cost seven runs (failures at
+**15.0–15.8**, a pass at **2.87**). The waits now prevent that by deadline and
+loud death, and the evidence is against the line as a gate: both failures task 090
+found were at loads 4–8, under it, and the guard blocked every run that could
+have shown the rig failing above it. **Quote the load in review requests**; it
+is printed in the run header and recorded in `-MACHINE.env`. **A build or gate
+you ran yourself counts towards the load**: after a full gate this machine read
+24.7, so the order is still gate, let it settle, then rig.
 
 **Input:** `wtype`, speaking `zwp_virtual_keyboard_manager_v1` against the
 nested compositor's own socket — the only path that reaches apimokka's
@@ -66,12 +69,13 @@ scripts run against.
 
 **Capture:** `niri msg action screenshot-window` returns *before* the PNG
 is written. Every capture in this directory goes through
-`lib.sh`'s `ux_capture`/`ux_capture_step`, which delete the target first,
-poll for the file to exist and for two consecutive size reads to agree,
-then — for a capture expected to differ from the one before it — compare
-hashes and retry the drive step (not reinterpret the frame) on a match,
-up to twice, before stopping the run rather than looping a third time.
-Three capture attempts were lost to the unguarded version of this in task
+`lib.sh`'s `ux_capture`, which deletes the target first and polls for the
+file to exist and for two consecutive size reads to agree. Every KEY goes
+through `app-nav.sh`'s `ux_app_step`, which sends it and then **waits for a
+state** (`ux_await_frame`), never for a duration (task 090; see "What a wait
+can and cannot see" below). A deliverable frame is taken with
+`ux_evidence_capture`, which must reproduce the frame the last wait settled
+on or the run stops. Three capture attempts were lost to the unguarded version of this in task
 035; the same discipline correctly told an input stall from a frozen
 application in task 036.
 
@@ -110,16 +114,17 @@ The matrix forces the software renderer via `.cargo/config.toml` (`[env]`).
   `ux_machine_guard` reads the 1-minute load average, the GPU busy percent
   (`unknown` where the machine has no `gpu_busy_percent`, never zero) and the
   number of processes holding the render node, writes them to
-  `<name>-MACHINE.env` (and into the frame manifest) **whether the run goes
-  ahead or not**, and refuses above a load of 8.0 with the numbers in the
-  message. The line is **provisional**: a guess from two data points (seven
-  runs failed at 15.0-15.8, one passed at 2.87), on a 32-core machine, so it is
-  about competing work, not cores; the records are there so it can be set from
-  evidence. It does **not** wait for the machine to quiet down, and does not
-  retry: it refuses, says the number, and exits. `UX_IGNORE_LOAD=1` runs anyway
-  and the record says `overridden`. The refusal comes before the repeat-limit
-  ledger, so a refused run is not a run of the set. Your own build or test run
-  counts: let it finish before you start the rig.
+  `<name>-MACHINE.env` (and into the frame manifest), and **warns** above a
+  load of 8.0 with the numbers (`MACHINE_VERDICT=warning`); it never refuses
+  (task 092). The line is a guess from two data points taken before the waits
+  existed, on a 32-core machine. It does **not** wait for the machine to quiet
+  down and does not retry. `UX_IGNORE_LOAD` no longer exists. Your own build or
+  test run counts towards the load: let it finish before you start the rig.
+- **A run that wrote no frame is not a repeat** (task 092). The repeat limit
+  stops captures being redone until they look right; a start that died before
+  its first deliverable produced nothing to redo, so `run-configuration.sh`
+  removes that run's ledger line on exit (`ux_forget_empty_capture_set`). A run
+  that wrote even one frame stays counted.
 - `rig-selftest.sh` (no display needed, in the release gate) proves each of
   these refuses what it should. It stubs `niri` and `wtype`, so it runs on a
   CI runner and can never reach a real session.
@@ -264,6 +269,106 @@ renaming anything by hand. Checkpoint frames used only to verify a drive
 step landed go to `_checkpoints/` under the same `--out-dir` and are not
 themselves evidence.
 
+## What a wait can and cannot see (task 090)
+
+`sleep 0.3` is not a synchronisation, and until task 090 every key in this
+directory was followed by one. A fixed pause is too short exactly when the
+machine is slow or the window is hidden (task 088: the same six frames, one of
+them the *Create-workspace wizard where Routes belongs*), and too long the rest
+of the time. The rig now sends ONE key (or one character) and waits for what
+the application then *looks like*:
+
+- `ux_await_frame` polls screenshots until the frame is not the screen the last
+  wait settled on **and** has held still for `UX_SETTLE_POLLS` (3) polls. A
+  deadline (`UX_WAIT_DEADLINE`, 15 s) is the only time in it, and it is a
+  deadline, not a pause: a state that arrives is taken at once.
+- Past the deadline the run stops, **names the state it waited for and what it
+  saw instead, deletes the checkpoint, and captures nothing.** It never
+  replays a key (a late key doubled by a replay once ran a freshly opened Test
+  Rule), and it does not try to tell a lost key from a slow application: both
+  are "the frame has not moved".
+- Typing is one character per wait, so a dropped character is a death naming
+  *which* one (D-82), not a silently shorter search string.
+- The deliverable capture (`ux_evidence_capture`) must show the same screen the
+  last wait settled on. A frame that moved after "holding still" is deleted.
+- One non-pixel signal exists: the window title is `<workspace> — apimokka`
+  only once a workspace is open (`ux_await_title`). It checks the one step the
+  pixels cannot name — that the workspace is *the open one* — and is used after
+  opening a workspace and after creating one.
+- A session that is **locked** is refused before anything is launched
+  (`ux_assert_session_unlocked`): niri answers layout actions with exit 0 and
+  ignores them, which showed up as "the three actions returned 0" and said
+  nothing about why.
+
+**What the pixels cannot see, stated plainly:**
+
+1. **A change to the wrong state.** The wait knows the frame moved and settled,
+   not that it moved to the state the next step needs. A key that took effect
+   but landed somewhere else looks like success. What prevents it is order:
+   each key is sent only after the previous one's effect settled, and nothing
+   is replayed, so keys cannot arrive out of step — but a dropped key whose
+   absence *also* changes the frame would pass. The checkpoint PNGs are there
+   for a person to look at; the six MD5s are the check that matters.
+2. **A caret.** iced blinks the caret of a focused text field (a 1 x 21 px
+   column), so the whole-frame hash alternates between two values with nothing
+   having happened. "The same screen" is therefore not byte equality but
+   *identical, or differing only inside a caret-shaped box (at most 2 wide, 16 to 48 tall)* (`frame-probe.py diff`,
+   needs Pillow; without it a focused text field never "holds still" and the
+   run says so). A real change confined to a box that small is invisible to the
+   wait. Deliverable frames with a focused text field are not byte-reproducible
+   for the same reason; none of the six defaults has one.
+3. **Holding still is not being done.** An intermediate state that lasts longer
+   than three polls (about a second) is taken as the settled one. Task 083
+   found one (the new workspace's notice over the old top bar); the title wait
+   covers that single case, nothing covers the rest.
+4. **Key-up.** `wtype -k` sends a press and a release and returns once the
+   *nested compositor* has the requests; its exit status says nothing about
+   whether the *application* saw either. Task 087 saw a lost release under
+   load: the application then received 25 Hz repeats with nobody holding the
+   key. The rig has **no signal for a key being up**: no tool in this
+   directory reads key state, and the application exposes none. What it can
+   see is a consequence — a repeating Tab or arrow keeps changing the frame,
+   so the wait dies with "never held still" — and what it cannot is a
+   repeating Return, because the application now ignores repeats of
+   activation (D-84, task 089), which is correct and leaves nothing to see.
+   This changes what can be claimed about every key-driven capture: *the
+   key took effect*, never *the key was released*.
+5. **Stale frames, hidden windows (D-88).** A hidden window's nested compositor
+   serves *stale* frames — the screenshot after a key still shows the previous
+   state for a while, 0.3 s in one measurement and at least three polls in
+   another (task 090: `open-5-first-card.png` was byte-identical to the earlier
+   `open-3-create.png`, Return then opened the Create wizard). Once staleness
+   outlasts the stillness window **no pixel signal can tell a stale frame from a
+   settled one.** Two hidden attempts, two different loud deaths, and the six
+   defaults were not reproduced hidden. So **`UX_HOST_HIDE=1` is opt-in and not
+   for evidence** (a rule, not a default); making it usable needs a signal that
+   is not a pixel (a presentation or frame-callback timestamp from the nested
+   compositor), which has not been started. The deadline still makes it fail
+   loudly rather than record a wrong frame.
+6. **A narrow glyph and the caret.** A typed `l` is a 2 x 14 stem; the caret is
+   1-2 x 21. With a width-only tolerance the wait never saw the `l` arrive
+   (deterministic, character 16 of "test current rule"). The rule is width at
+   most 2 **and** height 16-48. Still invisible: a glyph column that thin and
+   that tall (`|`), and a caret in a field with a line shorter than 16 px, which
+   would count as a change.
+7. **Software rendering.** The software renderer keeps its `UX_CAPTURE_SETTLE`
+   sleep before each screenshot, the one remaining fixed delay in the capture
+   path, because its stale-damage ghosts are not distinguishable from a state
+   by hash.
+
+**The window's state (task 092).** The container window is *floating* by
+default (task 086's read-back, untouched). `UX_HOST_WINDOW=tiled` holds it
+*tiled* at the same size instead: niri's `set-window-height --id` does take
+effect on a lone tiled window (measured: tiled 1280x720, and 1280x700, 1280x600;
+the earlier "the tile is the workspace's height" was wrong). It has the same
+read-back (`ux_assert_host_tiled_size`: dies naming both sizes, captures
+nothing). It is **not the default** because it moves a baseline: five of the six
+frames are byte-identical and `02-settings` is not (a 120 x 44 px blue outline on
+the Language pill, twice in a row, 0343b72d instead of bc761195). The cause is
+most likely the host pointer resting over the nested window where the tile sits
+— hover, which the rig cannot control and cannot read — but that is inferred,
+not proved. Re-baselining is not the rig's decision.
+
 ## Known limitations, stated rather than hidden
 
 - **`--renderer software`** (iced's `tiny-skia`) exists only for when wgpu
@@ -303,10 +408,6 @@ themselves evidence.
   frame unchanged is retried and then stops the run. (Under High Contrast the
   ring was once invisible — D-29, closed by task 038 — and the helper carried
   a `soft` mode for it; that branch was removed with D-36.)
-- **Stability re-poll.** `ux_capture_step` no longer replays a key the first
-  time a frame looks unchanged: it waits `UX_STABLE_WAIT` (default 1 s,
-  scaled by `UX_PAUSE_SCALE`) and compares again, so a *late* key is told from
-  a *lost* one (a replayed Return once ran a freshly opened Test Rule dialog).
 - **Below-the-fold surfaces: use the application's own scroll.**
   `--walk-conditions` (Expert, `--rule 2`) Tabs the region cursor through the
   rule editor (`ux_app_tab_times`); `App::scroll_snap_target` scrolls the WHEN

@@ -26,6 +26,7 @@ source "$script_dir/app-nav.sh"
 
 # Task 072: a smoke test that fails on a busy machine says so, not "no window".
 ux_machine_guard
+ux_assert_session_unlocked
 
 binary="$repository_root/target/debug/apimokka"
 ux_build_app "$repository_root"
@@ -66,8 +67,7 @@ read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$c
 
 host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) ||
     ux_die "host niri never reported a window for the nested compositor"
-ux_host_float_and_resize "$host_win_id" 1280 720
-sleep 0.3
+ux_host_place_window "$host_win_id" 1280 720
 ux_expect_requested_geometry "$host_win_id" "$nested_sock" 1280 720
 
 mapfile -t xdg_env < <(ux_isolation_env "$work_dir")
@@ -79,10 +79,13 @@ ux_assert_focus "$nested_sock" "$app_pid"
 ux_log "backend: $(ux_backend_evidence "$nested_sock" "$app_pid")"
 ux_log "app pid=$app_pid, nested window id=$app_win_id, renderer: $(ux_renderer_evidence "$app_pid")"
 
-hash_before=$(ux_capture "$nested_sock" "$app_win_id" "$work_dir/before.png")
+hash_before=
+ux_await_frame "$nested_sock" "$app_win_id" "$work_dir/before.png" hash_before "the first frame holding still" quiet
 ux_wtype_key "$nested_display" Tab
-sleep 0.3
-hash_after=$(ux_capture "$nested_sock" "$app_win_id" "$work_dir/after.png")
+hash_after=$hash_before
+# A Tab that makes no visible change is this probe's FAIL; the wait's own
+# deadline (loud, nothing captured) is how it says so.
+UX_WAIT_DEADLINE=${UX_WAIT_DEADLINE:-8} ux_await_frame "$nested_sock" "$app_win_id" "$work_dir/after.png" hash_after "a visible change after one Tab"
 
 if [[ "$hash_before" == "$hash_after" ]]; then
     ux_log "RESULT: FAIL — a Tab keystroke produced no visible change; see $work_dir before cleanup runs"
