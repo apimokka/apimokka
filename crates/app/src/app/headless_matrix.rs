@@ -157,20 +157,20 @@ fn setup(surface: Surface, mode: Option<AudienceMode>, locale: Locale, theme: Th
 // ── What the harness reports ──────────────────────────────────────────────
 
 #[derive(Clone, Debug)]
-struct Item {
-    text: String,
-    is_input: bool,
-    bounds: Rectangle,
-    visible: Option<Rectangle>,
+pub(super) struct Item {
+    pub(super) text: String,
+    pub(super) is_input: bool,
+    pub(super) bounds: Rectangle,
+    pub(super) visible: Option<Rectangle>,
 }
 
 #[derive(Clone, Debug, Default)]
-struct Tree {
-    items: Vec<Item>,
-    scroll_content: Vec<Rectangle>,
+pub(super) struct Tree {
+    pub(super) items: Vec<Item>,
+    pub(super) scroll_content: Vec<Rectangle>,
 }
 
-fn inspect(app: &App, size: Size) -> Tree {
+pub(super) fn inspect(app: &App, size: Size) -> Tree {
     let mut ui = Simulator::with_size(iced::Settings::default(), size, app.view());
     let mut tree = Tree::default();
     // `find` stops at the first match; a selector that never matches visits
@@ -213,14 +213,14 @@ fn inspect(app: &App, size: Size) -> Tree {
 
 const EPS: f32 = 0.6;
 
-fn contains(outer: Rectangle, inner: Rectangle) -> bool {
+pub(super) fn contains(outer: Rectangle, inner: Rectangle) -> bool {
     outer.x - EPS <= inner.x
         && inner.x + inner.width <= outer.x + outer.width + EPS
         && outer.y - EPS <= inner.y
         && inner.y + inner.height <= outer.y + outer.height + EPS
 }
 
-fn generic_violations(tree: &Tree, size: Size) -> Vec<String> {
+pub(super) fn generic_violations(tree: &Tree, size: Size) -> Vec<String> {
     let mut out = Vec::new();
     for it in &tree.items {
         if it.text.is_empty() && !it.is_input {
@@ -263,7 +263,7 @@ fn generic_violations(tree: &Tree, size: Size) -> Vec<String> {
     out
 }
 
-fn find<'t>(tree: &'t Tree, text: &str) -> Vec<&'t Item> {
+pub(super) fn find<'t>(tree: &'t Tree, text: &str) -> Vec<&'t Item> {
     tree.items.iter().filter(|i| i.text == text).collect()
 }
 

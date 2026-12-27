@@ -5295,3 +5295,7 @@ pub(crate) fn recovery_label(action: apimokka_model::RecoveryAction) -> Key {
         apimokka_model::RecoveryAction::OpenSettings => Key::ErrorActionOpenSettings,
     }
 }
+
+#[cfg(test)]
+#[path = "app/headless_reach.rs"]
+mod tests_reach;
