@@ -295,16 +295,17 @@ fn every_region_of_every_fixed_size_overlay_is_on_screen_at_the_floor_and_at_lau
     );
 }
 
-/// D-87, found: the Test Rule dialog is a column of fixed width and
-/// unbounded height — one result line per condition the rule has — in a window
-/// of bounded height. Past a handful of conditions its footer (Close, Run) is
-/// squeezed out while `Region::TestRule(Close | Run)` stay in the order, and
-/// the dialog opens with the cursor on Run.
+/// D-87 (fixed, task 094): the Test Rule dialog used to be a column of fixed
+/// width and unbounded height — one result line per condition the rule has — in
+/// a window of bounded height; past a handful of conditions its footer (Close,
+/// Run) was squeezed out while `Region::TestRule(Close | Run)` stayed in the
+/// keyboard order and the dialog opened with the cursor on Run. Its body now
+/// scrolls inside a bounded container and the header and footer sit outside it.
 ///
-/// Red until the dialog bounds its own height (task 091 proposes how; the fix
-/// is the architect's decision, not this test's).
+/// What keeps this green meaningful is
+/// `the_rule_flags_outside_clipped_and_squeezed_and_passes_a_whole_control`
+/// below: the detector is shown to flag each shape of loss on synthetic trees.
 #[test]
-#[ignore = "D-87 is open: the Test Rule dialog loses Close and Run once the rule has seven conditions (the mock rule has three). Run with --ignored to see it fail; task 091 reports it."]
 fn the_test_rule_dialog_keeps_its_buttons_however_many_conditions_the_rule_has() {
     let mut failures = Vec::new();
     for locale in [Locale::En, Locale::Ja] {
@@ -334,31 +335,10 @@ fn the_test_rule_dialog_keeps_its_buttons_however_many_conditions_the_rule_has()
     );
 }
 
-/// The threshold, so the report can say it: how many conditions a Test Rule
-/// dialog holds before it loses a control, per window size. Not an assertion
-/// of a number — a measurement, printed with `--nocapture`, and pinned only in
-/// that it is finite (the dialog does lose controls) so the ignored test above
-/// is not vacuous.
-#[test]
-fn the_test_rule_dialog_does_lose_controls_when_the_rule_grows_so_the_ignored_test_is_not_vacuous()
-{
-    for (w, h) in SIZES {
-        let lose_at = (0..30).find(|&n| {
-            !unseen(
-                &test_rule_with(n, 0, AudienceMode::Expert, Locale::En),
-                Size::new(w, h),
-            )
-            .is_empty()
-        });
-        eprintln!(
-            "TASK091 Test Rule loses a control at {w}x{h} with {lose_at:?} extra header conditions (the mock rule has 3 conditions)"
-        );
-        assert!(
-            lose_at.is_some(),
-            "{w}x{h}: the dialog no longer loses a control — this test and the ignored one need revisiting"
-        );
-    }
-}
+// (Task 094 retired `the_test_rule_dialog_does_lose_controls_when_the_rule_grows_
+// so_the_ignored_test_is_not_vacuous` here: its job was to show the dialog DID lose
+// controls, so the then-ignored test above was not vacuous, and it ended with the
+// defect it existed to prove. The detector's own power is still tested below.)
 
 /// The rule itself, on synthetic trees: it must flag each shape of loss and
 /// pass a whole control, or a green sweep means nothing.

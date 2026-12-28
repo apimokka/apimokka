@@ -9,7 +9,9 @@ use crate::regions::{Cursor, Region, TestRuleField, test_rule_field_id};
 use crate::theme::{self, size, space};
 use crate::widgets;
 use apimokka_i18n::Key;
-use iced::widget::{Space, button, column, container, mouse_area, row, text, text_input};
+use iced::widget::{
+    Space, button, column, container, mouse_area, row, scrollable, text, text_input,
+};
 use iced::{Alignment, Element, Length, Padding, Theme};
 
 /// Same shape as `rule_editor.rs`'s own `cursor_wrap` — this dialog's
@@ -60,6 +62,13 @@ fn click_focus<'a>(
         .on_release(Message::RegionClicked(Region::TestRule(field)))
         .into()
 }
+
+/// Task 094 (D-87): the most height the dialog's scrolling body takes. A
+/// constant, not a measurement: the 700 px window floor is what makes it enough
+/// (header, footer, dividers and padding add about 170 px around it), the way
+/// 1040 px made the top bar fit. `Region::order_for` stays a pure function of
+/// the model; nothing here asks how tall anything turned out to be.
+const BODY_MAX_HEIGHT: f32 = 400.0;
 
 pub fn view(app: &App) -> Element<'_, Message> {
     let tr = &app.test_rule;
@@ -131,99 +140,109 @@ pub fn view(app: &App) -> Element<'_, Message> {
         })
         .collect();
 
+    // Task 094 (D-87): the dialog's height is bounded. The header (title and
+    // ✕) and the footer (Close, Run) are outside the one scrollable, as in the
+    // bottom drawer (D-27): the controls a keyboard cursor can stand on are
+    // always on screen, and what grows — one result line per condition —
+    // scrolls. The bound is a constant, not a measurement: the window floor
+    // (700 px) is what makes it enough, the way 1040 px made the top bar fit.
+    let header = row![
+        text(app.t(Key::TestRuleTitle))
+            .size(size::SECTION)
+            .width(Length::Fill),
+        cursor_wrap(
+            app,
+            TestRuleField::Dismiss,
+            button(text("✕").size(size::BODY))
+                .on_press(Message::TestRuleClose)
+                .padding(Padding::from([space::S1, space::S2]))
+                .into(),
+        ),
+    ]
+    .align_y(Alignment::Center);
+    let body = column![
+        // One permanent child for the hint and the notice, so the fields
+        // below never move when the notice appears or goes.
+        column![
+            text(app.t(Key::TestRuleHint))
+                .size(size::BODY_SMALL)
+                .line_height(theme::line_height::body_small())
+                .color(theme::muted(&app.theme())),
+            limitation_el,
+        ],
+        widgets::divider(),
+        widgets::field(
+            app.t(Key::TestRuleMethod),
+            row(method_btns)
+                .spacing(space::S1)
+                .wrap()
+                .vertical_spacing(space::S1)
+                .into()
+        ),
+        widgets::field(
+            app.t(Key::TestRulePath),
+            click_focus(
+                TestRuleField::Path,
+                text_input("/api/orders", &tr.url_path)
+                    .id(test_rule_field_id(TestRuleField::Path).unwrap())
+                    .on_input(Message::TestRuleSetPath)
+                    .style(theme::text_input_style)
+                    .size(size::BODY)
+                    .padding(Padding::from([space::S2, space::S3]))
+                    .width(Length::Fill),
+            ),
+        ),
+        widgets::field(
+            app.t(Key::TestRuleHeaders),
+            click_focus(
+                TestRuleField::Headers,
+                text_input("content-type: application/json", &tr.headers_text)
+                    .id(test_rule_field_id(TestRuleField::Headers).unwrap())
+                    .on_input(Message::TestRuleSetHeaders)
+                    .style(theme::text_input_style)
+                    .size(size::CAPTION)
+                    .padding(Padding::from([space::S2, space::S3]))
+                    .width(Length::Fill),
+            ),
+        ),
+        widgets::field(
+            app.t(Key::TestRuleBody),
+            click_focus(
+                TestRuleField::Body,
+                text_input("{}", &tr.body)
+                    .id(test_rule_field_id(TestRuleField::Body).unwrap())
+                    .on_input(Message::TestRuleSetBody)
+                    .style(theme::text_input_style)
+                    .size(size::CAPTION)
+                    .padding(Padding::from([space::S2, space::S3]))
+                    .width(Length::Fill),
+            ),
+        ),
+        result_el,
+    ]
+    .spacing(space::S3);
+    let footer = row![
+        Space::new().width(Length::Fill),
+        cursor_wrap(
+            app,
+            TestRuleField::Close,
+            widgets::ghost_btn(app.t(Key::BtnClose), Message::TestRuleClose),
+        ),
+        cursor_wrap(
+            app,
+            TestRuleField::Run,
+            widgets::primary_btn(app.t(Key::BtnRunTest), Message::TestRuleRun),
+        ),
+    ]
+    .spacing(space::S3)
+    .align_y(Alignment::Center);
+
     container(
         column![
-            row![
-                text(app.t(Key::TestRuleTitle))
-                    .size(size::SECTION)
-                    .width(Length::Fill),
-                cursor_wrap(
-                    app,
-                    TestRuleField::Dismiss,
-                    button(text("✕").size(size::BODY))
-                        .on_press(Message::TestRuleClose)
-                        .padding(Padding::from([space::S1, space::S2]))
-                        .into(),
-                ),
-            ]
-            .align_y(Alignment::Center),
-            // One permanent child for the hint and the notice, so the fields
-            // below never move when the notice appears or goes.
-            column![
-                text(app.t(Key::TestRuleHint))
-                    .size(size::BODY_SMALL)
-                    .line_height(theme::line_height::body_small())
-                    .color(theme::muted(&app.theme())),
-                limitation_el,
-            ],
+            header,
+            container(scrollable(body)).max_height(BODY_MAX_HEIGHT),
             widgets::divider(),
-            widgets::field(
-                app.t(Key::TestRuleMethod),
-                // Preventive (task 041): five fixed-width choices, as the
-                // editor's Method group (D-31). Fits at 880x700 today only
-                // because the dialog is wide; wrapping removes the edge.
-                row(method_btns)
-                    .spacing(space::S1)
-                    .wrap()
-                    .vertical_spacing(space::S1)
-                    .into()
-            ),
-            widgets::field(
-                app.t(Key::TestRulePath),
-                click_focus(
-                    TestRuleField::Path,
-                    text_input("/api/orders", &tr.url_path)
-                        .id(test_rule_field_id(TestRuleField::Path).unwrap())
-                        .on_input(Message::TestRuleSetPath)
-                        .style(theme::text_input_style)
-                        .size(size::BODY)
-                        .padding(Padding::from([space::S2, space::S3]))
-                        .width(Length::Fill),
-                ),
-            ),
-            widgets::field(
-                app.t(Key::TestRuleHeaders),
-                click_focus(
-                    TestRuleField::Headers,
-                    text_input("content-type: application/json", &tr.headers_text)
-                        .id(test_rule_field_id(TestRuleField::Headers).unwrap())
-                        .on_input(Message::TestRuleSetHeaders)
-                        .style(theme::text_input_style)
-                        .size(size::CAPTION)
-                        .padding(Padding::from([space::S2, space::S3]))
-                        .width(Length::Fill),
-                ),
-            ),
-            widgets::field(
-                app.t(Key::TestRuleBody),
-                click_focus(
-                    TestRuleField::Body,
-                    text_input("{}", &tr.body)
-                        .id(test_rule_field_id(TestRuleField::Body).unwrap())
-                        .on_input(Message::TestRuleSetBody)
-                        .style(theme::text_input_style)
-                        .size(size::CAPTION)
-                        .padding(Padding::from([space::S2, space::S3]))
-                        .width(Length::Fill),
-                ),
-            ),
-            result_el,
-            widgets::divider(),
-            row![
-                Space::new().width(Length::Fill),
-                cursor_wrap(
-                    app,
-                    TestRuleField::Close,
-                    widgets::ghost_btn(app.t(Key::BtnClose), Message::TestRuleClose),
-                ),
-                cursor_wrap(
-                    app,
-                    TestRuleField::Run,
-                    widgets::primary_btn(app.t(Key::BtnRunTest), Message::TestRuleRun),
-                ),
-            ]
-            .spacing(space::S3)
-            .align_y(Alignment::Center),
+            footer,
         ]
         .spacing(space::S3)
         .padding(space::S5)
