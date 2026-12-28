@@ -481,6 +481,30 @@ for f in app-nav.sh run-configuration.sh discover-tab-order.sh probe.sh; do
     expect ok "$f has no sleep, ux_pause or ux_capture_step" bash -c '! grep -nE "^[^#]*\b(sleep|ux_pause|ux_capture_step)\b" "$1"' _ "$script_dir/$f"
 done
 
+# Task 099: the pointer shield must not let a run that has no shield look like a
+# run that has one. A shield that never mapped, or died, or said it cannot, is a
+# run with an uncontrolled pointer.
+printf '#!/bin/sh\necho "READY 1x1" > "$1"\nsleep 5\n' > "$work/shield-ok"
+printf '#!/bin/sh\nexit 1\n' > "$work/shield-dies"
+printf '#!/bin/sh\necho "error: compositor lacks wlr-layer-shell" > "$1"\nsleep 5\n' > "$work/shield-errors"
+printf '#!/bin/sh\n: > "$1"\nsleep 5\n' > "$work/shield-silent"
+chmod +x "$work"/shield-*
+shield_run() { # shield_run <fake-binary-name>
+    bash -c 'source "$1/lib.sh"; export UX_SHIELD_SETTLE_TICKS=3; fake="$2/$3"
+        ux_build_pointer_shield() { printf "%s\n" "$fake"; }
+        out=$(ux_start_pointer_shield wayland-9 "$2") || exit 1
+        read -r pid _ <<<"$out"; kill "$pid" 2>/dev/null; echo "$out"' _ "$script_dir" "$work" "$1"
+}
+expect ok "a shield that maps is accepted" shield_run shield-ok
+expect fail "a shield that exits before it maps is refused" shield_run shield-dies
+says "exited before it mapped" "…for that reason"
+expect fail "a shield that reports an error is refused" shield_run shield-errors
+says "the pointer shield failed" "…for that reason"
+expect fail "a shield that never maps is refused" shield_run shield-silent
+says "did not map within" "…for that reason"
+expect ok "the proof script never floats the host window" grep -q '^export UX_HOST_WINDOW=tiled' "$script_dir/pointer-shield-proof.sh"
+expect ok "the shield is opt-in, not a default" bash -c '! grep -nE "UX_POINTER_SHIELD:-1|UX_POINTER_SHIELD=\\$\{" "$1"' _ "$script_dir/run-configuration.sh"
+
 # The guard and its refusals never reached a display tool either.
 if [[ -e "$work/stub-calls" ]]; then
     printf 'WRONG a display tool was invoked by the machine guard: %s\n' "$(cat "$work/stub-calls")"; fail=1

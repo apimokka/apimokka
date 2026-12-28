@@ -369,6 +369,27 @@ most likely the host pointer resting over the nested window where the tile sits
 — hover, which the rig cannot control and cannot read — but that is inferred,
 not proved. Re-baselining is not the rig's decision.
 
+**The pointer (task 099, D-90 / D-91).** The host's pointer reaches the nested
+compositor, and so the application, wherever the owner's mouse rests; a frame
+could therefore depend on a control hovered by it (tiled, `02-settings` once
+came back with the Language pick_list's border painted by iced's hover style).
+`UX_POINTER_SHIELD=1` (OPT-IN, until the owner and architect accept it) maps a
+fully transparent overlay-layer surface over the whole nested output *before*
+the application starts (`pointer-shield/pointer-shield.c`, built per run with
+`wayland-scanner` and `gcc`; the layer-shell and xdg-shell XML are vendored
+beside it with their licences). It is topmost, so it takes pointer focus and the
+application never gets an enter or a motion; it asks for no keyboard focus, so
+`wtype` still types into the application, and a window screenshot does not
+include layers. It is also an **instrument**: its log (`_pointer-shield.log`)
+records `pointer-enter X Y` when the host's pointer is over the window. A frame
+that matches its baseline proves nothing about the pointer unless that log shows
+an enter. `pointer-shield-proof.sh` is the A/B in one run (shield up, Settings
+scrolled so a text input is under the pointer; shield down): it exits 0 only if
+the region under the pointer is still with the shield up *and* changes with it
+down, and 3 (not discriminating) if the pointer was never over the window. Its
+fixed waits (1 s, 1.5 s) are not in the drive path and cannot produce a false
+pass: a wait too short gives a FAIL, never a PASS.
+
 ## Known limitations, stated rather than hidden
 
 - **`--renderer software`** (iced's `tiny-skia`) exists only for when wgpu

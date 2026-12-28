@@ -222,6 +222,7 @@ read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$n
 
 cleanup() {
     ux_kill_app "${app_pid:-}" 2>/dev/null || true
+    ux_stop_pointer_shield "${shield_pid:-}" "${shield_log:-}" 2>/dev/null || true
     ux_stop_nested_compositor "$nested_pid" 2>/dev/null || true
     # Task 092: a run that wrote no frame is not a repeat of the set.
     ux_forget_empty_capture_set "$ledger_file" "$out_dir|$name" "$out_dir" "$name"
@@ -232,6 +233,13 @@ host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) ||
     ux_die "host niri never reported a window for nested compositor pid $nested_pid"
 ux_host_place_window "$host_win_id" "$width" "$height"
 ux_expect_requested_geometry "$host_win_id" "$nested_sock" "$width" "$height"
+
+# Task 099 (opt-in): a transparent overlay that takes the pointer, so the frame
+# does not depend on where the owner's mouse rests. Mapped BEFORE the app, so the
+# app is never under the pointer, not even for an instant.
+if [[ "${UX_POINTER_SHIELD:-}" == 1 ]]; then
+    read -r shield_pid shield_log < <(ux_start_pointer_shield "$nested_display" "$out_dir")
+fi
 
 mapfile -t xdg_env < <(ux_isolation_env "$out_dir/_scratch")
 app_pid=$(ux_launch_app "$binary" -u DISPLAY "WAYLAND_DISPLAY=$nested_display" "${xdg_env[@]}" "${app_env[@]}")

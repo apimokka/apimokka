@@ -1013,3 +1013,73 @@ ux_renderer_evidence() {
         printf 'tiny-skia (no /dev/dri/render* fd open)\n'
     fi
 }
+
+# ── A pointer that never reaches the application (task 099, D-90 / D-91) ────
+#
+# The nested compositor hands the host's pointer to whatever surface is under
+# it. The host places the nested window where the owner's mouse may be resting,
+# so a frame depended on an input nobody controlled or recorded: tiled,
+# `02-settings` came back with the Language pick_list's border painted by iced's
+# hover style (312 px). `pointer-shield/pointer-shield.c` maps a fully
+# transparent overlay-layer surface over the whole nested output. It is topmost,
+# so it takes pointer focus and the application never gets an enter or a
+# motion; it asks for no keyboard focus, so the application keeps it. It is
+# also an instrument: its log says whether the host's pointer was over the
+# window at all, which a frame that matches its baseline cannot.
+#
+# OPT-IN (`UX_POINTER_SHIELD=1`) until the owner and architect accept it.
+
+# ux_build_pointer_shield <out-dir> -> prints the built binary's path.
+ux_build_pointer_shield() {
+    local out_dir=$1 src
+    src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/pointer-shield"
+    local tool
+    for tool in wayland-scanner gcc pkg-config; do
+        command -v "$tool" >/dev/null 2>&1 || ux_die "UX_POINTER_SHIELD=1 needs $tool to build the shield (not found)"
+    done
+    pkg-config --exists wayland-client || ux_die "UX_POINTER_SHIELD=1 needs the wayland-client development files (pkg-config wayland-client)"
+    local work="$out_dir/_pointer-shield"
+    mkdir -p -- "$work"
+    wayland-scanner client-header "$src/wlr-layer-shell-unstable-v1.xml" "$work/wlr-layer-shell-client-protocol.h" &&
+        wayland-scanner private-code "$src/wlr-layer-shell-unstable-v1.xml" "$work/layer-protocol.c" &&
+        wayland-scanner private-code "$src/xdg-shell.xml" "$work/xdg-protocol.c" ||
+        ux_die "wayland-scanner failed on the vendored protocol XML"
+    # shellcheck disable=SC2046 # pkg-config prints several words on purpose
+    gcc -O1 -Wall -Wextra -I"$work" -o "$work/pointer-shield" "$src/pointer-shield.c" \
+        "$work/layer-protocol.c" "$work/xdg-protocol.c" $(pkg-config --cflags --libs wayland-client) ||
+        ux_die "the pointer shield did not compile"
+    printf '%s\n' "$work/pointer-shield"
+}
+
+# ux_start_pointer_shield <nested-display> <out-dir> -> prints "<pid> <log>".
+# Dies unless the overlay mapped (READY in its log) within 10 s: a shield that
+# did not map is a run with an uncontrolled pointer, and must not look like one
+# that was controlled.
+ux_start_pointer_shield() {
+    local display=$1 out_dir=$2 bin log pid
+    bin=$(ux_build_pointer_shield "$out_dir") || exit 1
+    log="$out_dir/_pointer-shield.log"
+    # A stale READY from an earlier run in this directory must not pass for this one.
+    rm -f -- "$log"
+    WAYLAND_DISPLAY="$display" "$bin" "$log" >/dev/null 2>&1 &
+    pid=$!
+    local tick=0 max=${UX_SHIELD_SETTLE_TICKS:-40}
+    while (( tick < max )); do
+        grep -q '^READY' "$log" 2>/dev/null && break
+        grep -q '^error' "$log" 2>/dev/null && ux_die "the pointer shield failed: $(grep '^error' "$log" | head -1)"
+        ux_process_alive "$pid" || ux_die "the pointer shield exited before it mapped (see $log)"
+        sleep 0.25
+        tick=$(( tick + 1 ))
+    done
+    grep -q '^READY' "$log" 2>/dev/null || ux_die "the pointer shield did not map within $(( max / 4 )) s (see $log)"
+    ux_log "pointer shield pid $pid mapped: $(grep '^READY' "$log")"
+    printf '%s %s\n' "$pid" "$log"
+}
+
+# ux_stop_pointer_shield <pid> <log>: stop it and print what it saw.
+ux_stop_pointer_shield() {
+    local pid=$1 log=$2
+    [[ -n "$pid" ]] || return 0
+    ux_kill_app "$pid"
+    ux_log "pointer shield saw: $(grep -E '^(pointer-enter|summary)' "$log" 2>/dev/null | tr '\n' ';')"
+}
