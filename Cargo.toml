@@ -23,7 +23,18 @@ apimock-routing             = "6"
 http                        = "1.4"
 
 # GUI stack
-iced                        = { version = "0.14", features = ["tokio", "advanced"] }
+# iced's eight defaults as of 0.14.0 (checked 2026-12-28 against its Cargo.toml):
+#   wgpu, tiny-skia, crisp, web-colors, thread-pool, linux-theme-detection, x11, wayland.
+# We take every one EXCEPT linux-theme-detection (task 095, D-94): it pulls mundy,
+# zbus and zvariant for a system colour-scheme read this application never makes
+# (four themes, chosen in Settings; `App::theme` always names one, so iced's
+# system-derived default theme is never used). Cargo cannot exclude one default,
+# so this list is a COPY and goes stale the day iced adds a default: re-read iced's
+# [features] default on every iced bump (MK-062's checklist carries the line).
+iced                        = { version = "0.14", default-features = false, features = [
+    "wgpu", "tiny-skia", "crisp", "web-colors", "thread-pool", "x11", "wayland",
+    "tokio", "advanced",
+] }
 snora                       = { version = "0.74", default-features = false, features = ["design"] }
 iced_test                   = "0.14"   # dev only: the headless UI level (task 043)
 
