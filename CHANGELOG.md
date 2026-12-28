@@ -32,10 +32,22 @@ for four days of it.
   application fits. Launch is **1280×720**; the floor is **1040×700**,
   measured from the bar's worst reachable state rather than chosen (D-58,
   D-35).
+- **The Test Rule dialog cannot outgrow its window.** Its body had no height
+  limit — one line per condition — so with a rule of eight conditions at the
+  window's floor the footer was crushed: *Close* clipped to a word and **Run
+  test to a stripe, with the keyboard cursor sitting on it.** The dialog opens
+  with the cursor on Run, so Return pressed a button nobody could see. The body
+  now scrolls inside a bounded container and the buttons sit outside it (D-87).
+- **An overlay belongs to its screen.** Every overlay flag outlived the screen
+  that opened it, so leaving a workspace with the menu open left the menu open
+  behind it, and a held Return blinked the confirm dialog. Activation now
+  ignores key repeats; navigation keeps them (D-75, D-85, D-84).
+
 - **A long workspace name gives way instead of pushing the top bar's controls
   off the edge.** The name is cut to a fixed budget, the same in every state,
   so its length no longer changes as chips come and go; the full name stays in
   the workspace menu (D-35).
+
 
 ### Changed
 
@@ -46,8 +58,22 @@ for four days of it.
 
 ### Internal
 
-- **The capture rig refuses a machine that is too busy** and records the load
-  it ran at, so a byte-identical frame means something.
+- **The capture rig waits for a state, not a duration.** Every fixed pause is
+  gone from the drive path: one primitive polls until the frame has changed
+  and held still, and on its deadline it **deletes the checkpoint and dies
+  naming what it was waiting for** rather than recording a frame it cannot
+  vouch for. The six baselines reproduce byte-identically without a single
+  sleep (D-86).
+- **The machine load line is a warning, not a refusal**, and the load is
+  recorded in every run. It had been refusing runs since the rig was built, on
+  a line set from two measurements; the failures actually found happened below
+  it, and the waits above replace the fault it was guarding against.
+- **The keyboard path takes a platform, so both accelerators are pressed from
+  one host.** A test built Ctrl+K by hand and asserted the command palette
+  opened; on macOS the primary modifier is ⌘, so the event was not an
+  accelerator at all and the test failed there — red on macOS for four
+  commits. `global_key_message` is now parameterized the way `accelerator.rs`
+  already was, and one test asserts all four cells (D-89).
 - **Our layout numbers were measured on one platform's fonts.** Two tests that
   recorded Linux measurements were replaced by a floor with headroom that all
   six CI legs agree on (D-76).
