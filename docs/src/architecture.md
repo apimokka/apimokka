@@ -11,7 +11,7 @@ crates/app (apimokka)
   ├── crates/model (apimokka-model)
   ├── crates/i18n (apimokka-i18n)
   ├── iced 0.14
-  └── snora 0.42 (design only: default-features = false, features = ["design"])
+  └── snora 0.74 (design only: default-features = false, features = ["design"])
 
 crates/model
   ├── http 1.4
@@ -22,7 +22,7 @@ crates/i18n
   └── no external dependencies
 ```
 
-The root manifest requests snora 0.42 from crates.io with
+The root manifest requests snora 0.74 from crates.io with
 `default-features = false, features = ["design"]`; the lockfile resolves the
 snora family to 0.42.0. **The pin is deliberate and held through M6** — a
 snora release changes rendered appearance by snora's own account, and M6's

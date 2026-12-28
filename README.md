@@ -11,8 +11,8 @@
 
 apimokka is a desktop interface for apimock-rs: workspace management, visual
 rule editing, live-request tracing, server settings, and audience-mode
-switching — built on [iced 0.14](https://github.com/iced-rs/iced) and
-[snora 0.42](https://crates.io/crates/snora) with the Snora Design system.
+switching — built on [iced](https://github.com/iced-rs/iced) and
+[snora](https://crates.io/crates/snora) with the Snora Design system.
 It builds and its tests pass on Linux, macOS and Windows.
 
 **What it does not do, stated precisely, because the boundary is deliberate:**
@@ -73,7 +73,7 @@ to reach the full Routes workbench.
   ⌘⇧Z on macOS) applies compensating port transactions and rebinds recreated
   node identities.
 - **MK-038 fallback file lifecycle** — two-buffer (saved baseline + draft), explicit Save, confirmed Revert, live JSON validity badge
-- **Snora Design tokens** — built on snora 0.42's design system, with four themes (Light, Dark, **High Contrast Light, High Contrast Dark**), selectable in Settings → Appearance. High-contrast modes add visible card/panel borders for low-vision users. **Contrast is measured here, not inherited**: this crate's own contract tests assert every pairing it draws in all four presets — AA 4.5:1 for text, 3:1 for the non-text cues that carry state (focus, selection, the keyboard cursor) — on the surface each one is actually drawn on. That rule predates, and survived, snora's own 2026-11-18 correction that its preset-level contrast claims had held for less than they said up to 0.62.
+- **Snora Design tokens** — built on snora's design system, with four themes (Light, Dark, **High Contrast Light, High Contrast Dark**), selectable in Settings → Appearance. High-contrast modes add visible card/panel borders for low-vision users. **Contrast is measured here, not inherited**: this crate's own contract tests assert every pairing it draws in all four presets — AA 4.5:1 for text, 3:1 for the non-text cues that carry state (focus, selection, the keyboard cursor) — on the surface each one is actually drawn on. That rule predates, and survived, snora's own 2026-11-18 correction that its preset-level contrast claims had held for less than they said up to 0.62.
 - **Non-colour status matrix** — every status indicator carries both a glyph and a text label
 - **i18n from day one** — English and Japanese translations compiled into the binary; locale switch in Settings
 - **snora AppLayout shell** — header / left sidebar / screen body / bottom drawer; command palette (all 17 commands wired)
