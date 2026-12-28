@@ -5134,6 +5134,10 @@ mod tests_mk023_slice9;
 mod tests_headless;
 
 #[cfg(test)]
+#[path = "app/rig_premise.rs"]
+mod tests_rig_premise;
+
+#[cfg(test)]
 #[path = "app/filled_control_text_tests.rs"]
 mod filled_control_text_tests;
 
