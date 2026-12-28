@@ -501,6 +501,64 @@ fn the_confirm_dialog_is_not_closed_by_the_screen_it_is_raised_over_changing() {
 
 // ── Task 089 item 1: which overlays can a person have open while leaving? ──
 
+/// The event the keyboard sends for the K key with `modifiers` held.
+fn palette_key(modifiers: Modifiers) -> iced::Event {
+    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+        key: Key::Character("k".into()),
+        modified_key: Key::Character("k".into()),
+        physical_key: iced::keyboard::key::Physical::Unidentified(
+            iced::keyboard::key::NativeCode::Unidentified,
+        ),
+        location: iced::keyboard::Location::Standard,
+        modifiers,
+        text: None,
+        repeat: false,
+    })
+}
+
+/// The modifier a person on `platform` holds for an accelerator.
+fn primary_for(platform: crate::accelerator::Platform) -> Modifiers {
+    match platform {
+        crate::accelerator::Platform::MacOs => Modifiers::LOGO,
+        crate::accelerator::Platform::Other => Modifiers::CTRL,
+    }
+}
+
+#[test]
+fn the_palette_key_is_ctrl_k_off_macos_and_command_k_on_it_and_not_the_other_way_round() {
+    // Task 093 (D-89). Both branches from ONE host, through the same function
+    // a key press travels (`global_key_message_on`), not the table alone:
+    // a test that sends whichever modifier its own platform wants proves the
+    // platform it runs on and nothing else.
+    use crate::accelerator::Platform::{MacOs, Other};
+    let ignored = iced::event::Status::Ignored;
+    let opens = |modifiers, platform| {
+        matches!(
+            global_key_message_on(&palette_key(modifiers), ignored, platform),
+            Some(Message::ToggleCommandPalette)
+        )
+    };
+    assert!(opens(Modifiers::CTRL, Other), "Ctrl+K opens it off macOS");
+    assert!(opens(Modifiers::LOGO, MacOs), "⌘K opens it on macOS");
+    assert!(
+        !opens(Modifiers::LOGO, Other),
+        "⌘K (the Windows/Super key) is not the palette off macOS"
+    );
+    assert!(
+        !opens(Modifiers::CTRL, MacOs),
+        "Ctrl+K is not the palette on macOS: that is what the old test sent"
+    );
+    // And the runtime wrapper is the host's own platform, nothing else.
+    let host = crate::accelerator::Platform::current();
+    assert!(
+        matches!(
+            global_key_message(&palette_key(primary_for(host)), ignored),
+            Some(Message::ToggleCommandPalette)
+        ),
+        "the app's own entry point takes this host's primary modifier"
+    );
+}
+
 #[test]
 fn the_drawer_can_be_open_while_leaving_so_the_fix_is_user_facing_for_it() {
     // YES, by keys only: the drawer ranks BELOW the workspace menu, and the
@@ -510,20 +568,18 @@ fn the_drawer_can_be_open_while_leaving_so_the_fix_is_user_facing_for_it() {
     let mut a = expert_in_a_dirty_workspace();
     a.update(Message::OpenSaveDiffDrawer);
     assert!(a.drawer.is_some());
-    // Ctrl+K, as the keyboard sends it.
-    let ctrl_k = iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
-        key: Key::Character("k".into()),
-        modified_key: Key::Character("k".into()),
-        physical_key: iced::keyboard::key::Physical::Unidentified(
-            iced::keyboard::key::NativeCode::Unidentified,
-        ),
-        location: iced::keyboard::Location::Standard,
-        modifiers: Modifiers::CTRL,
-        text: None,
-        repeat: false,
-    });
-    let m =
-        global_key_message(&ctrl_k, iced::event::Status::Ignored).expect("Ctrl+K is the palette");
+    // The palette key, as THIS host's keyboard sends it. The primary modifier
+    // is Ctrl everywhere but macOS, where it is ⌘ (`accelerator.rs`), so the
+    // test asks the same question the app does instead of hard-coding one
+    // platform's answer (task 093, D-89: a hard-coded Ctrl made the macOS leg
+    // red since `918d18d`).
+    let platform = crate::accelerator::Platform::current();
+    let m = global_key_message_on(
+        &palette_key(primary_for(platform)),
+        iced::event::Status::Ignored,
+        platform,
+    )
+    .expect("the primary modifier + K is the palette");
     a.update(m);
     assert!(a.command_palette.open, "the palette opens over the drawer");
     a.update(Message::PaletteQuery("switch workspace".into()));

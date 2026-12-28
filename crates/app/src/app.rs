@@ -5174,6 +5174,19 @@ fn focus_release_decision(
 /// a running `Subscription` — `listen_with`'s closure itself cannot be called
 /// from a test.
 fn global_key_message(event: &iced::Event, status: iced::event::Status) -> Option<Message> {
+    global_key_message_on(event, status, crate::accelerator::Platform::current())
+}
+
+/// [`global_key_message`] for an explicit [`crate::accelerator::Platform`]:
+/// the accelerator table already takes one so both branches are reachable
+/// from any host (`accelerator::match_key`); this is the same parameter on
+/// the path a key press travels, so a test can press ⌘K and Ctrl+K from one
+/// machine instead of exercising whichever platform runs it (task 093, D-89).
+fn global_key_message_on(
+    event: &iced::Event,
+    status: iced::event::Status,
+    platform: crate::accelerator::Platform,
+) -> Option<Message> {
     use iced::keyboard::key::Named;
 
     let iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
@@ -5237,7 +5250,7 @@ fn global_key_message(event: &iced::Event, status: iced::event::Status) -> Optio
     // Dev-team handoff 002: key/modifier matching lives in the
     // accelerator table, not inline arms, so it cannot drift from
     // the palette's displayed shortcuts.
-    crate::accelerator::match_pressed(key, *modifiers)
+    crate::accelerator::match_key(key, *modifiers, platform)
 }
 
 // ── Mock fallback content (seeded for the mockup) ─────────────────────────────

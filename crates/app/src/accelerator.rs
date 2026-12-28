@@ -130,8 +130,9 @@ const TABLE: &[Entry] = &[
     },
 ];
 
-/// Match a pressed key against the table for an explicit [`Platform`]. Used
-/// directly by tests; [`match_pressed`] is the runtime entry point.
+/// Match a pressed key against the table for an explicit [`Platform`]. The
+/// runtime passes [`Platform::current`] (through `global_key_message`); tests
+/// pass either, so both branches are reachable from any host.
 pub(crate) fn match_key(key: &Key, modifiers: Modifiers, platform: Platform) -> Option<Message> {
     let Key::Character(pressed) = key else {
         return None;
@@ -151,11 +152,6 @@ pub(crate) fn match_key(key: &Key, modifiers: Modifiers, platform: Platform) -> 
         }
         Some((entry.message)())
     })
-}
-
-/// Match a pressed key against the table for the host's actual platform.
-pub(crate) fn match_pressed(key: &Key, modifiers: Modifiers) -> Option<Message> {
-    match_key(key, modifiers, Platform::current())
 }
 
 /// Render an accelerator's display notation for an explicit [`Platform`],
