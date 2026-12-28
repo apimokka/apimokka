@@ -64,6 +64,15 @@
 #        bar as busy as it can be - start the server, add a rule and save it so a
 #        Reload is pending, add another so there are unsaved edits - and keep it as
 #        <name>-19-long-name-busy.png. Run it at the floor, 1040 x 700.)] \
+#     [--test-rule-overflow N (task 094, needs --mode expert --rule 2: add N header
+#        conditions to the rule from the keyboard, open Test Rule, run it, walk the
+#        cursor to Close and press it. The rule has three conditions: N=4 makes
+#        seven, where the dialog at 1040 x 700 clips Close and Run to slivers;
+#        N=5 makes eight, where neither is drawn at all (D-87). Frames
+#        <name>-22 to <name>-24 (the dialog opened is <name>-05, byte-identical
+#        to what a frame here would be; the editor after Close is the same as
+#        before the dialog, so is not kept twice); the rest of the run then goes
+#        on with the larger rule, so run it as its own set, never as a baseline.)] \
 #     --out-dir <dir>
 #
 # Captures, under --out-dir:
@@ -115,6 +124,7 @@ trace_paused=no
 dashboard=no
 long_name=
 busy_bar=no
+test_rule_overflow=0
 out_dir=
 
 while (( $# > 0 )); do
@@ -136,11 +146,17 @@ while (( $# > 0 )); do
         --dashboard) dashboard=yes; shift ;;
         --long-name) long_name=$2; shift 2 ;;
         --busy-bar) busy_bar=yes; shift ;;
+        --test-rule-overflow) test_rule_overflow=$2; shift 2 ;;
         --out-dir) out_dir=$2; shift 2 ;;
         *) ux_die "unknown argument: $1" ;;
     esac
 done
 
+[[ "$test_rule_overflow" =~ ^[0-9]+$ ]] || ux_die "--test-rule-overflow takes a number of header conditions, got: $test_rule_overflow"
+if (( test_rule_overflow > 0 )); then
+    [[ "$mode" == expert && "$rule" == 2 ]] ||
+        ux_die "--test-rule-overflow counts Tabs for the mock's third rule in Expert (one header, one body condition): it needs --mode expert --rule 2"
+fi
 [[ -n "$name" && -n "$width" && -n "$height" && -n "$out_dir" ]] ||
     ux_die "--name, --width, --height, and --out-dir are required"
 
@@ -276,6 +292,30 @@ editor_tabs=5
 ux_app_select_first_rule "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$editor_tabs" "$rule"
 ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-04-editor.png" prev_hash
 extra_frames=()
+
+# Task 094 (D-87): the Test Rule dialog under a rule with many conditions. From
+# the sidebar, 13 Tabs reach "Add header" (TestRule, Duplicate, MoveUp, MoveDown,
+# Delete, UrlPath, UrlPathOp, Method, then the one header's Name, Op, Value,
+# Remove, then Add header); Return adds a condition each time. The dialog is then
+# opened, run, and the cursor walked to Close with the keyboard alone: each frame
+# is kept, so what a person would see is what the evidence shows.
+if (( test_rule_overflow > 0 )); then
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 13 "to-add-header"
+    for (( i = 1; i <= test_rule_overflow; i++ )); do
+        ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "add-header-$i"
+    done
+    ux_app_open_test_rule "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "run-pressed"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-22-overflow-ran.png" prev_hash
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 6 "to-close"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-23-overflow-on-close.png" prev_hash
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "close-pressed"
+    # After Close the editor is what it was before the dialog opened; that no
+    # frame of it is kept separately is by design, not an omission (the manifest
+    # fails a frame byte-identical to another, which this one would be). The
+    # keypress is proved by the wait: the frame left the dialog.
+    extra_frames+=("$out_dir/${name}-22-overflow-ran.png@overlay" "$out_dir/${name}-23-overflow-on-close.png@overlay")
+fi
 
 # Combination 2's own question — focus indication against high-contrast
 # borders — needs the cursor, the selected state and an unselected row in ONE
