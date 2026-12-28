@@ -69,7 +69,7 @@
 #        cursor to Close and press it. The rule has three conditions: N=4 makes
 #        seven, where the dialog at 1040 x 700 clips Close and Run to slivers;
 #        N=5 makes eight, where neither is drawn at all (D-87). Frames
-#        <name>-22 to <name>-24 (the dialog opened is <name>-05, byte-identical
+#        <name>-22 to <name>-25 (ran; the cursor on the result, task 098; paged up with Page Up; on Close; the dialog opened is <name>-05, byte-identical
 #        to what a frame here would be; the editor after Close is the same as
 #        before the dialog, so is not kept twice); the rest of the run then goes
 #        on with the larger rule, so run it as its own set, never as a baseline.)] \
@@ -307,14 +307,23 @@ if (( test_rule_overflow > 0 )); then
     ux_app_open_test_rule "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash "$locale"
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "run-pressed"
     ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-22-overflow-ran.png" prev_hash
-    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 6 "to-close"
-    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-23-overflow-on-close.png" prev_hash
+    # Task 098 (D-92): once the test has run, the result is a stop of its own,
+    # between Body and Close. Six Tabs from Run reach it (Dismiss, Method, Path,
+    # Headers, Body, Results): the ring on the result is frame 23; Page Down
+    # there scrolls the body back up (frame 24; Page Down would do nothing, entering the stop already left the body at its end); one more
+    # Tab is Close (frame 25).
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 6 "to-results"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-23-overflow-on-results.png" prev_hash
+    ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Prior "page-up"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-24-overflow-paged-up.png" prev_hash
+    ux_app_tab_times "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash 1 "to-close"
+    ux_evidence_capture "$nested_sock" "$app_win_id" "$out_dir/${name}-25-overflow-on-close.png" prev_hash
     ux_app_key "$nested_display" "$nested_sock" "$app_win_id" "$out_dir" prev_hash Return "close-pressed"
     # After Close the editor is what it was before the dialog opened; that no
     # frame of it is kept separately is by design, not an omission (the manifest
     # fails a frame byte-identical to another, which this one would be). The
     # keypress is proved by the wait: the frame left the dialog.
-    extra_frames+=("$out_dir/${name}-22-overflow-ran.png@overlay" "$out_dir/${name}-23-overflow-on-close.png@overlay")
+    extra_frames+=("$out_dir/${name}-22-overflow-ran.png@overlay" "$out_dir/${name}-23-overflow-on-results.png@overlay" "$out_dir/${name}-24-overflow-paged-up.png@overlay" "$out_dir/${name}-25-overflow-on-close.png@overlay")
 fi
 
 # Combination 2's own question — focus indication against high-contrast
