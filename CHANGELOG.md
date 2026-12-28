@@ -74,6 +74,15 @@ for four days of it.
   accelerator at all and the test failed there — red on macOS for four
   commits. `global_key_message` is now parameterized the way `accelerator.rs`
   already was, and one test asserts all four cells (D-89).
+- **Fifty packages left the dependency tree, and a vulnerability with them.**
+  iced's defaults include `linux-theme-detection`, which pulls `mundy` and the
+  whole `zbus` stack on Linux — for a system colour preference this
+  application never reads, having four themes of its own. It was on only
+  because our manifest left iced's defaults alone. Turning it off removes
+  `RUSTSEC-2026-0724` and the `zvariant` and `zbus_names` warnings, changes no
+  pixel of the six reference frames, and builds clean on all three platforms
+  (D-94).
+
 - **Our layout numbers were measured on one platform's fonts.** Two tests that
   recorded Linux measurements were replaced by a floor with headroom that all
   six CI legs agree on (D-76).
