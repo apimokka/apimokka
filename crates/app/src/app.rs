@@ -1048,6 +1048,9 @@ impl App {
                     self.sidebar_arrow_left();
                 }
             }
+            // Task 098 (D-92): the scroll is a `Task` (`update_and_dispatch`);
+            // there is no state for the reducer to change.
+            Message::PageUp | Message::PageDown => {}
             Message::TabPressed => {
                 // Task 027: the dialog region (task 026) and the palette
                 // keep their own existing mechanisms; `Tab` only moves
@@ -2061,6 +2064,9 @@ impl App {
         let could_move_cursor =
             is_navigation_key || matches!(msg, Message::TabPressed | Message::ShiftTabPressed);
         let before_region = self.focused_region;
+        // Task 098: decided from the model before the message is consumed; none
+        // of the keys it reads changes the focused region.
+        let body_scroll = self.body_scroll_request(&msg);
         self.update(msg);
         let after_region = self.focused_region;
 
@@ -2150,11 +2156,50 @@ impl App {
             ));
         }
 
+        if let Some((id, dy)) = body_scroll {
+            tasks.push(iced::widget::operation::scroll_by(
+                id,
+                iced::widget::scrollable::AbsoluteOffset { x: 0.0, y: dy },
+            ));
+        }
+
         if tasks.is_empty() {
             iced::Task::none()
         } else {
             iced::Task::batch(tasks)
         }
+    }
+
+    /// Task 098 (D-92): the scrollable id and the distance (logical px, down
+    /// positive) `update_and_dispatch` should `scroll_by` for this key, or
+    /// `None`. Only the Test Rule dialog's result stop scrolls on keys: with
+    /// the cursor there, `ArrowUp`/`ArrowDown` move by a line and `PageUp`/
+    /// `PageDown` by a page of the bounded body. **Fixed distances, no
+    /// measurement**: the scrollable clamps at both ends, so this needs no
+    /// state and `Region::order_for` stays a pure function of the model.
+    /// Pure, because `iced::Task` cannot be inspected and a decision that only
+    /// lives inside one cannot be tested (the reason `scroll_snap_target` is
+    /// a method).
+    pub(crate) fn body_scroll_request(&self, msg: &Message) -> Option<(&'static str, f32)> {
+        use crate::screens::test_rule::{BODY_SCROLLABLE_ID, LINE_SCROLL, PAGE_SCROLL};
+        if self.topmost_overlay() != Some(Overlay::TestRule) {
+            return None;
+        }
+        if self.valid_focused_region()
+            != Some(crate::regions::Region::TestRule(
+                crate::regions::TestRuleField::Results,
+            ))
+        {
+            return None;
+        }
+        let dy = match msg {
+            Message::ArrowUp => -LINE_SCROLL,
+            Message::ArrowDown => LINE_SCROLL,
+            Message::PageUp => -PAGE_SCROLL,
+            Message::PageDown => PAGE_SCROLL,
+            _ => return None,
+        };
+        Some((BODY_SCROLLABLE_ID, dy))
     }
 
     /// Task 032 (D-20): the scrollable id and relative y offset
@@ -2402,6 +2447,45 @@ impl App {
                 Some((
                     crate::shell::bottom_drawer::SCROLLABLE_ID,
                     offset(pos, drawer_regions.len()),
+                ))
+            }
+            // Task 094/098: the Test Rule dialog's one scrollable body. The
+            // header (`Dismiss`) and the footer (`Close`, `Run`) sit outside it
+            // (`screens::test_rule::view`), so they are excluded from the
+            // position list, as the drawer's are. `Results` is the last stop,
+            // so entering it lands at the end of the body: the result's own
+            // ring and its last lines are in view, and `PageUp`/`ArrowUp`
+            // read upward from there. The same D-5 approximation (linear
+            // position, never a measured one) the cases above use.
+            Some(crate::regions::Region::TestRule(field))
+                if !matches!(
+                    field,
+                    crate::regions::TestRuleField::Dismiss
+                        | crate::regions::TestRuleField::Close
+                        | crate::regions::TestRuleField::Run
+                ) =>
+            {
+                let body_regions: Vec<_> = crate::regions::Region::order_for(self)
+                    .into_iter()
+                    .filter(|r| {
+                        matches!(
+                            r,
+                            crate::regions::Region::TestRule(f)
+                                if !matches!(
+                                    f,
+                                    crate::regions::TestRuleField::Dismiss
+                                        | crate::regions::TestRuleField::Close
+                                        | crate::regions::TestRuleField::Run
+                                )
+                        )
+                    })
+                    .collect();
+                let pos = body_regions
+                    .iter()
+                    .position(|&r| r == crate::regions::Region::TestRule(field))?;
+                Some((
+                    screens::test_rule::BODY_SCROLLABLE_ID,
+                    offset(pos, body_regions.len()),
                 ))
             }
             // Task 034: the dotted-path assistant's one leaf-tree
@@ -5212,6 +5296,14 @@ fn global_key_message_on(
     }
     if *key == iced::keyboard::Key::Named(Named::ArrowDown) {
         return Some(Message::ArrowDown);
+    }
+    // Task 098 (D-92): not captured by a `text_input`, and only the Test Rule
+    // result stop gives them a meaning (`App::body_scroll_request`).
+    if *key == iced::keyboard::Key::Named(Named::PageUp) {
+        return Some(Message::PageUp);
+    }
+    if *key == iced::keyboard::Key::Named(Named::PageDown) {
+        return Some(Message::PageDown);
     }
     // Task 029 §5: `ArrowLeft`/`ArrowRight` ARE captured by a focused
     // `text_input` (unlike `ArrowUp`/`ArrowDown`/`Tab` above) — the

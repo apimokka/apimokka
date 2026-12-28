@@ -70,6 +70,18 @@ fn click_focus<'a>(
 /// the model; nothing here asks how tall anything turned out to be.
 const BODY_MAX_HEIGHT: f32 = 400.0;
 
+/// The scrollable body's id, for `snap_to` and `scroll_by` (task 098).
+pub const BODY_SCROLLABLE_ID: &str = "mk098-test-rule-body";
+
+/// How far `ArrowUp`/`ArrowDown` scroll the body with the cursor on the result:
+/// about one result line (`size::CAPTION` with its line height, plus the
+/// column's spacing). A fixed distance, never a measurement.
+pub const LINE_SCROLL: f32 = 24.0;
+
+/// How far `PageUp`/`PageDown` scroll it: a page of the bounded body, less an
+/// overlap so the last line read is still in view.
+pub const PAGE_SCROLL: f32 = BODY_MAX_HEIGHT - 80.0;
+
 pub fn view(app: &App) -> Element<'_, Message> {
     let tr = &app.test_rule;
     let limitations =
@@ -95,11 +107,19 @@ pub fn view(app: &App) -> Element<'_, Message> {
             for line in result_lines(app, result) {
                 details.push(text(line).size(size::CAPTION).into());
             }
-            container(column(details).spacing(space::S1))
-                .padding(Padding::from([space::S3, space::S4]))
-                .style(style)
-                .width(Length::Fill)
-                .into()
+            // Task 098: the result is a keyboard stop (`TestRuleField::Results`),
+            // so it takes the same ring as every other stop. Wrapped only when
+            // there is a result, as the stop itself exists only then — the
+            // empty state's hint below is drawn exactly as before.
+            cursor_wrap(
+                app,
+                TestRuleField::Results,
+                container(column(details).spacing(space::S1))
+                    .padding(Padding::from([space::S3, space::S4]))
+                    .style(style)
+                    .width(Length::Fill)
+                    .into(),
+            )
         }
     };
 
@@ -240,7 +260,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
     container(
         column![
             header,
-            container(scrollable(body)).max_height(BODY_MAX_HEIGHT),
+            // Task 098 (D-93): `.spacing` embeds the scrollbar in a gutter that
+            // exists only while the body overflows, instead of drawing it over
+            // the fields' right borders. Unlike padding it costs the fields
+            // nothing when there is no scrollbar, so the three-condition dialog
+            // (`05-testrule`) is laid out exactly as before.
+            container(scrollable(body).id(BODY_SCROLLABLE_ID).spacing(space::S1))
+                .max_height(BODY_MAX_HEIGHT),
             widgets::divider(),
             footer,
         ]

@@ -2531,22 +2531,38 @@ fn drawer_discard_opens_the_confirm_dialog_instead_of_discarding_immediately() {
 // to.
 
 #[test]
-fn scroll_snap_target_is_none_for_every_test_rule_field() {
-    // `screens::test_rule::view` has no scrollable — a plain `column`,
-    // fixed width.
+fn scroll_snap_target_is_none_only_for_the_test_rule_header_and_footer() {
+    // Task 094 put the dialog's fields in a bounded scrollable; task 098 made the
+    // cursor's stops snap it (this test said "no scrollable, nothing snaps"
+    // before, which stopped being true with 094). The header's dismiss button and
+    // the footer's Close and Run are outside it and snap nothing; the fields
+    // inside do, and each says which scrollable.
     let mut a = expert_in_workspace();
     a.update(Message::TestRuleOpen);
     for field in [
         TestRuleField::Dismiss,
-        TestRuleField::Method,
-        TestRuleField::Path,
-        TestRuleField::Headers,
-        TestRuleField::Body,
         TestRuleField::Close,
         TestRuleField::Run,
     ] {
         tab_until(&mut a, Region::TestRule(field));
-        assert_eq!(a.scroll_snap_target(true), None);
+        assert_eq!(
+            a.scroll_snap_target(true),
+            None,
+            "{field:?} is outside the scrollable"
+        );
+    }
+    for field in [
+        TestRuleField::Method,
+        TestRuleField::Path,
+        TestRuleField::Headers,
+        TestRuleField::Body,
+    ] {
+        tab_until(&mut a, Region::TestRule(field));
+        let (id, y) = a
+            .scroll_snap_target(true)
+            .unwrap_or_else(|| panic!("{field:?} is inside the scrollable and must snap it"));
+        assert_eq!(id, screens::test_rule::BODY_SCROLLABLE_ID);
+        assert!((0.0..=1.0).contains(&y), "{field:?}: {y}");
     }
 }
 

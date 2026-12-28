@@ -51,7 +51,7 @@ use std::fmt::Write as _;
 // ── The declarative table ─────────────────────────────────────────────────
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Surface {
+pub(super) enum Surface {
     ModePicker,
     Welcome,
     Dashboard,
@@ -77,7 +77,7 @@ const GUIDED: &[Option<AudienceMode>] = &[Some(AudienceMode::Guided)];
 const NONE: &[Option<AudienceMode>] = &[None];
 
 /// (surface, audience modes it is built in). A new surface is one row.
-const SURFACES: &[(Surface, &[Option<AudienceMode>])] = &[
+pub(super) const SURFACES: &[(Surface, &[Option<AudienceMode>])] = &[
     (ModePicker, NONE),
     (Welcome, GUIDED),
     (Dashboard, GUIDED),
@@ -105,7 +105,12 @@ const THEMES: &[ThemeChoice] = &[
 ];
 const LOCALES: &[Locale] = &[Locale::En, Locale::Ja];
 
-fn setup(surface: Surface, mode: Option<AudienceMode>, locale: Locale, theme: ThemeChoice) -> App {
+pub(super) fn setup(
+    surface: Surface,
+    mode: Option<AudienceMode>,
+    locale: Locale,
+    theme: ThemeChoice,
+) -> App {
     let mut a = App::new().0;
     a.update(Message::ChangeLocale(locale));
     a.update(Message::SetTheme(theme));
@@ -207,6 +212,45 @@ pub(super) fn inspect(app: &App, size: Size) -> Tree {
         None
     });
     tree
+}
+
+/// One scrollable as laid out: its id (if it has one), its viewport and its
+/// content. A scrollable whose content is taller than its viewport overflows:
+/// something in it is reachable only by scrolling (task 098's sweep).
+#[derive(Clone, Debug)]
+pub(super) struct Viewport {
+    pub(super) id: Option<String>,
+    pub(super) viewport: Rectangle,
+    pub(super) content: Rectangle,
+}
+
+impl Viewport {
+    /// By how much the content is taller than the viewport (0 when it fits).
+    pub(super) fn overflow(&self) -> f32 {
+        (self.content.height - self.viewport.height).max(0.0)
+    }
+}
+
+pub(super) fn viewports(app: &App, size: Size) -> Vec<Viewport> {
+    let mut ui = Simulator::with_size(iced::Settings::default(), size, app.view());
+    let mut out = Vec::new();
+    let _ = ui.find(|c: Candidate<'_>| -> Option<()> {
+        if let Candidate::Scrollable {
+            id,
+            bounds,
+            content_bounds,
+            ..
+        } = c
+        {
+            out.push(Viewport {
+                id: id.map(|i| format!("{i:?}")),
+                viewport: bounds,
+                content: content_bounds,
+            });
+        }
+        None
+    });
+    out
 }
 
 // ── The rule engine (pure: data in, violations out) ───────────────────────

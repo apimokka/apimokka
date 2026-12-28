@@ -56,6 +56,12 @@ pub enum Message {
     /// A no-op where neither applies.
     ArrowUp,
     ArrowDown,
+    /// Task 098 (D-92): a page up/down, which scrolls the Test Rule dialog's
+    /// body while the cursor is on its result and does nothing elsewhere. The
+    /// scroll itself is a `Task` (`App::update_and_dispatch`), so the reducer
+    /// is a no-op, like every other scroll.
+    PageUp,
+    PageDown,
     /// Task 029 (MK-023 slice 4): on the sidebar, expands the cursor's row,
     /// or moves to its first child when already expanded; on every other
     /// region, a no-op (no region has Left/Right semantics of its own yet).

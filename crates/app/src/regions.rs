@@ -404,6 +404,15 @@ pub enum TestRuleField {
     Headers,
     /// Same exception as `Path`.
     Body,
+    /// The result of the last run, as one stop — present **only while there is
+    /// a result** (`test_rule_fields`), so `Region::order_for` stays a pure
+    /// function of the model: it never asks how tall the result turned out to
+    /// be or whether it fits. Task 094 bounded the dialog's body in a
+    /// `scrollable`, which left a long result below the fold reachable by a
+    /// mouse wheel only; with the cursor here, `ArrowUp`/`ArrowDown` and
+    /// `PageUp`/`PageDown` scroll that body (`App::body_scroll_request`). It
+    /// takes the same focus ring as every other stop (task 098, D-92).
+    Results,
     /// The footer's ghost `Close` button.
     Close,
     /// The forced entry position (`Message::TestRuleOpen`/
@@ -956,15 +965,20 @@ pub fn test_rule_fields(app: &App) -> Vec<TestRuleField> {
     if !app.test_rule.open {
         return Vec::new();
     }
-    vec![
+    let mut fields = vec![
         TestRuleField::Dismiss,
         TestRuleField::Method,
         TestRuleField::Path,
         TestRuleField::Headers,
         TestRuleField::Body,
-        TestRuleField::Close,
-        TestRuleField::Run,
-    ]
+    ];
+    // A function of the model alone (task 098): there is a result or there is
+    // not. Nothing here reads a size, a bound or the viewport.
+    if app.test_rule.result.is_some() {
+        fields.push(TestRuleField::Results);
+    }
+    fields.extend([TestRuleField::Close, TestRuleField::Run]);
+    fields
 }
 
 /// The `Id` string `fallback_field_id`'s own pattern generalises to Test
@@ -1885,6 +1899,9 @@ impl Region {
                 ),
                 _,
             ) => Some(Message::TestRuleRun),
+            // Task 098: the result is something to read, not something to press;
+            // its keys are scrolling keys (`App::body_scroll_request`).
+            (Region::TestRule(TestRuleField::Results), _) => None,
             (Region::TestRule(TestRuleField::Close), _) => Some(Message::TestRuleClose),
             (Region::TestRule(TestRuleField::Run), _) => Some(Message::TestRuleRun),
             // Task 034: the workspace menu.
