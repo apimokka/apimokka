@@ -316,8 +316,19 @@ ux_nested_disable_key_repeat() {
 }
 
 # ux_nested_config_disables_key_repeat <config-file>: exit 0 if it does.
+# Task 104: the line must come after an `input {` line and a `keyboard {` line, so a
+# bare `repeat-rate 0` pasted anywhere does not pass. This is an ORDER check, not a
+# KDL parser (it does not check nesting or that the blocks are still open), and is
+# not meant to become one: the only writer is ux_nested_disable_key_repeat, which
+# writes the whole block, and `niri validate` accepts it.
 ux_nested_config_disables_key_repeat() {
-    grep -Eq '^[[:space:]]*repeat-rate[[:space:]]+0[[:space:]]*$' "$1" 2>/dev/null
+    [[ -r "$1" ]] || return 1
+    awk '
+        /^[[:space:]]*input[[:space:]]*\{/ { in_input = 1 }
+        in_input && /^[[:space:]]*keyboard[[:space:]]*\{/ { in_keyboard = 1 }
+        in_keyboard && /^[[:space:]]*repeat-rate[[:space:]]+0[[:space:]]*$/ { found = 1 }
+        END { exit !found }
+    ' "$1"
 }
 
 # ux_key_repeat_provenance <config-file>: what the manifest says about key repeat,

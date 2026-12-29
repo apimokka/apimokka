@@ -7,14 +7,31 @@
       TOLERANCE (a focused text field's caret blinks, so "identical" cannot mean
       byte-identical: the states differ by thousands of pixels, a caret by tens).
 
-  key-stress.py void <wayland-debug-log> <start-byte> <end-byte>
-      Task 103 (D-96). Was any key in that stretch of the log held for as long as
-      the repeat delay the compositor advertised (`repeat_info(rate, delay)`)? Such
-      a keystroke is VOID: winit synthesises the repeats client-side (they never
-      appear on the wire) and the application treats each as a fresh press, so one
-      Tab can move the cursor several stops. Prints `ok <max-hold-ms>` or
-      `void <hold-ms> <repeats>`; with repeat disabled (`rate 0`) nothing can be
-      synthesised and it is never void.
+  key-stress.py repeat-info <wayland-debug-log>
+      Task 104. What the compositor advertised, as `<rate> <delay-ms>`: the LAST
+      `repeat_info(rate, delay)` in the log (the one in force), or `unknown`. Read
+      once before the loop and passed to `void`, not re-read on every Tab.
+
+  key-stress.py void <wayland-debug-log> <start-byte> <end-byte> <rate> <delay-ms> <now>
+      Task 103/104 (D-96). Was any key in that stretch of the log held for as long
+      as the repeat delay the compositor advertised? Such a keystroke is VOID:
+      winit synthesises the repeats client-side (they never appear on the wire) and
+      the application treats each as a fresh press, so one Tab can move the cursor
+      several stops. `<now>` is `HH:MM:SS.uuuuuu` on the log's own clock (UTC wall
+      time: `date -u +%T.%6N`).
+
+      A key whose release is in the window has an EXACT hold. A key still DOWN at
+      the end of the window has only a lower bound: elapsed since its press. If that
+      floor already reaches the delay the keystroke is already void and no release
+      need be waited for; below it, it is `pending`, undecided. Prints
+        void <ms> <repeats> exact|floor     (a floor's ms and repeats are floors)
+        ok <ms> exact|floor                 (rate 0: nothing can be synthesised)
+        pending <ms> floor                  (down, not yet at the delay)
+
+  key-stress.py wait <settle-s> <rate> <delay-ms>
+      Task 104. How long to wait after sending a Tab before looking: the settle,
+      or, when repeat is on (rate > 0), at least the delay plus 100 ms, so that a key
+      that never releases has a floor that reaches the delay when it is looked at.
 
   key-stress.py repeats <hold-ms> <rate> <delay-ms>
       How many repeated presses a hold of that length produces (see repeat_count).
@@ -91,14 +108,22 @@ REPEAT_INFO = re.compile(r"wl_keyboard#\d+\.repeat_info\((\d+), (\d+)\)")
 STAMPED_KEY = re.compile(r"\[([\d:.]+)\]\s+wl_keyboard#(\d+)\.key\((\d+), (\d+), (\d+), (\d+)\)")
 
 
-def void(log: str, start: int, end: int) -> None:
+def wait_seconds(settle: float, rate: int, delay_ms: float) -> float:
+    return max(settle, delay_ms / 1000.0 + 0.1) if rate > 0 else settle
+
+
+def repeat_info(log: str) -> None:
+    """The LAST repeat_info in the log is the one in force."""
     with open(log, "rb") as f:
-        whole = f.read().decode("utf-8", "replace")
-    info = REPEAT_INFO.search(whole)
-    rate, delay = (int(info.group(1)), int(info.group(2))) if info else (None, None)
+        found = REPEAT_INFO.findall(f.read().decode("utf-8", "replace"))
+    print(f"{found[-1][0]} {found[-1][1]}" if found else "unknown")
+
+
+def void(log: str, start: int, end: int, rate: int, delay: float, now: str) -> None:
     with open(log, "rb") as f:
         f.seek(start)
         text = f.read(max(end - start, 0)).decode("utf-8", "replace")
+    now_us = _micros(now)
     down, longest = {}, 0.0
     for line in text.splitlines():
         m = STAMPED_KEY.search(line)
@@ -109,13 +134,19 @@ def void(log: str, start: int, end: int) -> None:
             down[(kb, key)] = t
         elif (kb, key) in down:
             longest = max(longest, (t - down.pop((kb, key))) / 1000.0)
-    if rate is None:
-        # No repeat_info in the log: it cannot be said that nothing repeats.
-        print(f"unknown {longest:.1f} 0")
-    elif rate > 0 and longest >= delay:
-        print(f"void {longest:.1f} {repeat_count(longest, rate, delay)}")
+    # Still down at the end of the window: the hold so far, a lower bound. (The
+    # press may be in an earlier window only if it was never released in this one;
+    # a window starts before the key is sent, so a Tab's press is always in it.)
+    floor = max(((now_us - t) % 86_400_000_000 / 1000.0 for t in down.values()), default=None)
+    exact = floor is None or longest >= floor
+    hold = longest if exact else floor
+    kind = "exact" if exact else "floor"
+    if rate > 0 and hold >= delay:
+        print(f"void {hold:.1f} {repeat_count(hold, rate, delay)} {kind}")
+    elif rate > 0 and not exact:
+        print(f"pending {hold:.1f} floor")
     else:
-        print(f"ok {longest:.1f}")
+        print(f"ok {hold:.1f} {kind}")
 
 
 def wire(log: str, start: int, end: int) -> None:
@@ -153,8 +184,12 @@ def wire(log: str, start: int, end: int) -> None:
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "classify":
         classify(sys.argv[2], sys.argv[3])
-    elif len(sys.argv) == 5 and sys.argv[1] == "void":
-        void(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+    elif len(sys.argv) == 5 and sys.argv[1] == "wait":
+        print(f"{wait_seconds(float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])):g}")
+    elif len(sys.argv) == 3 and sys.argv[1] == "repeat-info":
+        repeat_info(sys.argv[2])
+    elif len(sys.argv) == 8 and sys.argv[1] == "void":
+        void(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), float(sys.argv[6]), sys.argv[7])
     elif len(sys.argv) == 5 and sys.argv[1] == "repeats":
         print(repeat_count(float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])))
     elif len(sys.argv) == 5 and sys.argv[1] == "wire":

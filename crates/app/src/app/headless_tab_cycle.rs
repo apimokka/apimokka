@@ -702,9 +702,17 @@ fn the_holds_recorded_in_task_097s_run_cross_the_repeat_delay_exactly_when_the_t
     // 10 repeats. winit reschedules each repeat from when its callback ran, so the
     // eleventh lands later than ideal and, at this boundary, past the release.
     // The ideal count is an upper bound.
-    assert_eq!(repeated_presses(1000.1, RATE, DELAY), 11);
-    assert_eq!((1 + 11) % 4, 0, "ideal says no visible move");
-    assert_eq!((1 + 10) % 4, 3, "observed: one repeat fewer than ideal");
+    let ideal = repeated_presses(1000.1, RATE, DELAY);
+    assert_eq!(ideal, 11);
+    // These two are computed from the implementation's own answer, so a wrong helper
+    // fails them: the ideal count predicts no visible move (12 moves = 0 mod 4), and
+    // the anomaly that was recorded (+3) is one repeat fewer than ideal.
+    assert_eq!((1 + ideal) % 4, 0, "ideal says no visible move");
+    assert_eq!(
+        (1 + ideal - 1) % 4,
+        3,
+        "observed: one repeat fewer than ideal"
+    );
     // Boundary convention (unmeasurable: a release at exactly the delay is a
     // race): a hold of exactly the delay has had its first repeat.
     assert_eq!(repeated_presses(600.0, RATE, DELAY), 1);

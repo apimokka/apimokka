@@ -168,6 +168,8 @@ expect fail "…and the nested compositor is not started with it" bash -c 'sourc
 says "does not disable key repeat" "…and the refusal says why"
 bash -c 'source "$1/lib.sh"; ux_nested_disable_key_repeat "$2"' _ "$script_dir" "$kdl"
 expect ok "after ux_nested_disable_key_repeat the config disables it" bash -c 'source "$1/lib.sh"; ux_nested_config_disables_key_repeat "$2"' _ "$script_dir" "$kdl"
+printf 'output "winit" {\n    scale 1.2\n}\nrepeat-rate 0\n' > "$work/repeat-bare.kdl"
+expect fail "a bare 'repeat-rate 0' outside input { keyboard { } } is not 'disabled' (task 104)" bash -c 'source "$1/lib.sh"; ux_nested_config_disables_key_repeat "$2"' _ "$script_dir" "$work/repeat-bare.kdl"
 printf '// repeat-rate 0\ninput { keyboard { repeat-rate 25 } }\n' > "$work/repeat-comment.kdl"
 expect fail "a commented-out or non-zero repeat-rate is not 'disabled'" bash -c 'source "$1/lib.sh"; ux_nested_config_disables_key_repeat "$2"' _ "$script_dir" "$work/repeat-comment.kdl"
 expect ok "the manifest's key repeat line is read from the config: disabled" bash -c 'source "$1/lib.sh"; ux_key_repeat_provenance "$2" | grep -q "^key repeat: disabled"' _ "$script_dir" "$kdl"
@@ -182,27 +184,51 @@ expect ok "a 997.3 ms hold is 10 repeats" bash -c '[[ $(python3 "$1/key-stress.p
 expect ok "the longest clean hold, 582.9 ms, is 0 repeats" bash -c '[[ $(python3 "$1/key-stress.py" repeats 582.9 25 600) == 0 ]]' _ "$script_dir"
 expect ok "a hold of exactly the delay has had its first repeat (convention)" bash -c '[[ $(python3 "$1/key-stress.py" repeats 600 25 600) == 1 ]]' _ "$script_dir"
 expect ok "with repeat disabled (rate 0) no hold repeats" bash -c '[[ $(python3 "$1/key-stress.py" repeats 5000 0 600) == 0 ]]' _ "$script_dir"
+# Task 104 (D-99): the detector is judged on the window it is really given: a press
+# whose release has NOT arrived yet. (Task 103's rows all carried both ends, which the
+# in-situ call cannot supply, and passed for a reason it could not.) `now` is the log's
+# own clock, passed explicitly so the rows are exact.
+kv() { python3 "$script_dir/key-stress.py" void "$1" 0 "$(stat -c %s "$1")" "$2" "$3" "$4"; }
 fake="$work/wl.log"
-{
-    printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n'
-    printf '[10:00:01.000000] wl_keyboard#19.key(5, 1000, 15, 1)\n'
-    printf '[10:00:01.100000] wl_keyboard#19.key(6, 1100, 15, 0)\n'
-} > "$fake"
-size=$(stat -c %s "$fake")
-expect ok "a 100 ms Tab is ok" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "ok 100.0" ]]' _ "$script_dir" "$fake" "$size"
-printf '[10:00:02.000000] wl_keyboard#19.key(7, 2000, 15, 1)\n[10:00:02.653000] wl_keyboard#19.key(8, 2653, 15, 0)\n' >> "$fake"
-size=$(stat -c %s "$fake")
-expect ok "a 653 ms Tab is VOID, with its repeats counted" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "void 653.0 2" ]]' _ "$script_dir" "$fake" "$size"
+printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n[10:00:03.000000] wl_keyboard#19.key(9, 3000, 15, 1)\n' > "$fake"
+expect ok "a press with NO release, 700 ms ago, past the delay, is VOID as a floor (3 repeats)" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:03.700000) == "void 700.0 3 floor" ]]' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
+expect ok "…the same press 500 ms ago, under the delay, is pending (undecided)" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:03.500000) == "pending 500.0 floor" ]]' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
+expect ok "…with repeat disabled (rate 0) it is not void however long it is down" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 0 600 10:00:09.000000) == "ok 6000.0 floor" ]]' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
+printf '[10:00:03.653000] wl_keyboard#19.key(10, 3653, 15, 0)\n' >> "$fake"
+expect ok "a 653 ms Tab WITH its release is VOID, exact, with its repeats counted" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:04.000000) == "void 653.0 2 exact" ]]' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
+printf '[10:00:05.000000] wl_keyboard#19.key(11, 5000, 15, 1)\n[10:00:05.100000] wl_keyboard#19.key(12, 5100, 15, 0)\n' > "$work/wl-short.log"
+expect ok "a 100 ms Tab with its release is ok, exact" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:05.500000) == "ok 100.0 exact" ]]' _ "$script_dir" "$work/wl-short.log" "$(stat -c %s "$work/wl-short.log")"
 # Boundary convention (a release at exactly the delay is a race, so this is not a
-# measurement): a Tab held for exactly the delay is void, as `repeats` says it has
-# had its first repeat. Without this row `>=` and `>` in the detector are the same.
+# measurement): held for exactly the delay is void, as `repeats` says it has had its
+# first repeat. Without this row `>=` and `>` in the detector are the same.
 printf '[10:00:03.000000] wl_keyboard#19.key(9, 3000, 15, 1)\n[10:00:03.600000] wl_keyboard#19.key(10, 3600, 15, 0)\n' > "$work/wl-edge.log"
-sed -i '1i [10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)' "$work/wl-edge.log"
-expect ok "a Tab held for exactly the delay is void (convention)" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "void 600.0 1" ]]' _ "$script_dir" "$work/wl-edge.log" "$(stat -c %s "$work/wl-edge.log")"
-sed -i 's/repeat_info(25, 600)/repeat_info(0, 600)/' "$fake"
-expect ok "the same 653 ms Tab with repeat disabled (rate 0) is not void" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "ok 653.0" ]]' _ "$script_dir" "$fake" "$size"
-sed -i '/repeat_info/d' "$fake"
-expect ok "a log that never says what repeat is cannot be called safe (unknown)" bash -c 'python3 "$1/key-stress.py" void "$2" 0 "$3" | grep -q "^unknown"' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
+expect ok "a Tab held for exactly the delay is void (convention)" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:04.000000) == "void 600.0 1 exact" ]]' _ "$script_dir" "$work/wl-edge.log" "$(stat -c %s "$work/wl-edge.log")"
+# The repeat_info in force is the LAST one in the log, not the first.
+printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n[10:00:01.000000] wl_keyboard#19.repeat_info(0, 600)\n' > "$work/wl-two.log"
+expect ok "repeat-info reports the last repeat_info in the log (the one in force)" bash -c '[[ $(python3 "$1/key-stress.py" repeat-info "$2") == "0 600" ]]' _ "$script_dir" "$work/wl-two.log"
+printf '[10:00:00.000000] wl_display#1.get_registry()\n' > "$work/wl-none.log"
+expect ok "…and says unknown for a log that never advertised one" bash -c '[[ $(python3 "$1/key-stress.py" repeat-info "$2") == unknown ]]' _ "$script_dir" "$work/wl-none.log"
+# The call site: rate and delay read once, before the loop; the wait covers the delay;
+# the run dies on an unknown; the stop happens before the capture.
+expect ok "key-stress.sh reads repeat_info once, before its loop" bash -c '[[ $(grep -c "key-stress.py\" repeat-info" "$1/key-stress.sh") == 1 ]]' _ "$script_dir"
+expect ok "…and passes the rate and delay to every void check" grep -q 'void "\$wl_log" "\$before" "\$(stat -c %s "\$wl_log")" "\$krate" "\$kdelay"' "$script_dir/key-stress.sh"
+expect ok "…and takes its wait from key-stress.py wait" grep -q 'key-stress.py" wait "\$settle" "\$krate" "\$kdelay"' "$script_dir/key-stress.sh"
+# The in-situ sequence, end to end in the arithmetic: a Tab is sent, the probe waits as
+# long as `wait` says, and looks at a log that holds the press and NO release (a key
+# held for good). With repeat on, that must already be void; with repeat off, the
+# ordinary settle stands and it is ok.
+expect ok "the wait with repeat on (settle 0.5, 25, 600) is 0.7 s" bash -c '[[ $(python3 "$1/key-stress.py" wait 0.5 25 600) == 0.7 ]]' _ "$script_dir"
+expect ok "…and with repeat off is the settle, 0.5 s" bash -c '[[ $(python3 "$1/key-stress.py" wait 0.5 0 600) == 0.5 ]]' _ "$script_dir"
+printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n[10:00:03.000000] wl_keyboard#19.key(9, 3000, 15, 1)\n' > "$work/wl-insitu.log"
+expect ok "press, wait as told, look: a Tab that never releases is already VOID" bash -c '
+    w=$(python3 "$1/key-stress.py" wait 0.5 25 600)
+    now=$(python3 -c "print(\"10:00:%09.6f\" % (3.0 + $w))")
+    [[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 "$now") == void* ]]' _ "$script_dir" "$work/wl-insitu.log" "$(stat -c %s "$work/wl-insitu.log")"
+expect fail "…and with only the 0.5 s settle (the task 103 call site) it is NOT yet void" bash -c '
+    now=$(python3 -c "print(\"10:00:%09.6f\" % (3.0 + 0.5))")
+    [[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 "$now") == void* ]]' _ "$script_dir" "$work/wl-insitu.log" "$(stat -c %s "$work/wl-insitu.log")"
+expect ok "…and dies on a log that never advertised repeat_info" grep -q 'carries no repeat_info' "$script_dir/key-stress.sh"
+expect ok "key-stress.sh checks for a void keystroke BEFORE it captures" bash -c 'v=$(grep -n "key-stress.py\" void" "$1/key-stress.sh" | head -1 | cut -d: -f1); c=$(grep -n "ux_capture \"\$nested_sock\" \"\$app_win_id\" \"\$cur\"" "$1/key-stress.sh" | head -1 | cut -d: -f1); (( v < c ))' _ "$script_dir"
 expect ok "key-stress.sh stops on a void keystroke before it captures" grep -q 'VOID KEYSTROKE' "$script_dir/key-stress.sh"
 # A resize that lands late (it did, on a busy machine) is waited for, not refused.
 printf 0 > "$work/polls"

@@ -7,8 +7,11 @@
 #
 # SOLVED (task 103): D-96 was a Tab held past the compositor's repeat delay, which
 # winit repeats client-side (never on the wire). The nested compositor now disables
-# key repeat; this probe also stops, before capturing, on a keystroke whose
-# press->release gap reaches the advertised delay.
+# key repeat. Belt (task 104, D-99): if the application is ever told that repeat is
+# on, this probe waits the advertised delay plus 100 ms after each Tab, and stops
+# before capturing any frame if the key was released after at least the delay OR is
+# still down at that point (a lower bound: time since the press, no release needed).
+# With repeat off it cannot fire.
 #
 # The rig's own failures were of two shapes (task 096, task 098's tiled run):
 #   S1  a Tab landed on the WRONG stop (the Dashboard's third Tab, from the search
@@ -160,21 +163,48 @@ printf 'k\texpected\tgot\tdiff_px\tt_send_ms\thost_focused\twire\n' >"$tsv"
 updates="$out_dir/updates.txt"; : >"$updates"
 cur="$out_dir/_cur.png"
 expected=0 anomalies=0 done_tabs=0
+# Task 104 (D-99): what the compositor advertised is read ONCE, here, from the log
+# (the last repeat_info in it; the nested compositor's config does not change during
+# a run), and passed to every check. A log that never advertised one cannot be called
+# safe, so that is a death, not a pass.
+read -r krate kdelay < <(python3 "$script_dir/key-stress.py" repeat-info "$wl_log")
+[[ "$krate" =~ ^[0-9]+$ ]] || ux_die "the application's wire log carries no repeat_info: the probe cannot say whether a key can repeat, so it will not run"
+# With repeat on, a keystroke can only be certified once the delay has passed, so the
+# wait before looking is at least the delay plus 100 ms (a fixed wait, on purpose:
+# this measures, it does not drive). With repeat off (rate 0, the default) nothing
+# can be synthesised and the ordinary settle stands.
+wait_s=$(python3 "$script_dir/key-stress.py" wait "$settle" "$krate" "$kdelay")
+ux_log "key repeat as the application was told: rate $krate, delay $kdelay ms; waiting $wait_s s after each Tab"
 for (( k = 5; k < 5 + tabs; k++ )); do
     before=$(stat -c %s "$wl_log")
     t0=$(date +%s%3N)
     ux_wtype_key "$nested_display" Tab
-    sleep "$settle"
-    # Task 103 (D-96): a keystroke held for as long as the compositor's advertised
-    # repeat delay is VOID (winit repeats it client-side, off the wire, and the
-    # application treats each repeat as a fresh Tab). Said and stopped before any
-    # frame is captured. With repeat disabled (the default now) this cannot fire;
-    # it is the belt for a config that someone changes.
-    read -r vstate vhold vrepeats < <(python3 "$script_dir/key-stress.py" void "$wl_log" "$before" "$(stat -c %s "$wl_log")")
-    if [[ "$vstate" == void || "$vstate" == unknown ]]; then
+    sleep "$wait_s"
+    # Tasks 103/104 (D-96, D-99): a keystroke held for as long as the compositor's
+    # advertised repeat delay is VOID (winit repeats it client-side, off the wire, and
+    # the application treats each repeat as a fresh Tab). A key whose release is in the
+    # window has an exact hold; a key still DOWN has only a floor (elapsed since its
+    # press), and if the floor already reaches the delay it is void without waiting for
+    # a release. Said and stopped before any frame is captured. With repeat disabled
+    # (the default) it cannot fire; it is the belt for a config that someone changes.
+    # `pending` is a key still down below the delay (the press was read late): re-asked
+    # for up to two seconds, then treated as undecided, which also stops the run.
+    vtry=0
+    while :; do
+        read -r vstate vhold vrest < <(python3 "$script_dir/key-stress.py" void "$wl_log" "$before" "$(stat -c %s "$wl_log")" "$krate" "$kdelay" "$(date -u +%T.%6N)")
+        [[ "$vstate" == pending ]] && (( vtry < 10 )) || break
+        vtry=$(( vtry + 1 ))
+        sleep 0.2
+    done
+    if [[ "$vstate" != ok ]]; then
         {
-            printf '\nVOID KEYSTROKE at Tab %s: state=%s, held %s ms, ~%s repeats the application would have received.\n' "$k" "$vstate" "$vhold" "$vrepeats"
-            printf 'Stopped before any frame was captured: a held key is not a keystroke (task 103, D-96).\n'
+            if [[ "$vstate" == void ]]; then
+                printf '\nVOID KEYSTROKE at Tab %s: held %s ms (%s); the application would have received ~%s repeated Tab(s).\n' "$k" "$vhold" "${vrest#* }" "${vrest%% *}"
+            else
+                printf '\nUNDECIDED KEYSTROKE at Tab %s: still down after %s ms (a floor) and below the %s ms delay after 2 s of asking; the press was read very late.\n' "$k" "$vhold" "$kdelay"
+            fi
+            printf 'A "floor" is the time since the press with no release yet, a lower bound, not a measurement.\n'
+            printf 'Stopped before any frame was captured: a held key is not a keystroke (tasks 103/104, D-96).\n'
         } | tee -a "$out_dir/summary.txt" >&2
         exit 5
     fi

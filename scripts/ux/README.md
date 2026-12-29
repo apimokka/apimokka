@@ -386,10 +386,14 @@ writes a config): niri then advertises `repeat_info(0, …)`, winit reads
 config without it, so a new script cannot forget. The manifest's "Key repeat at
 capture" section is read back from the config actually used
 (`ux_key_repeat_provenance`) and says `not recorded by this entry point` where an
-entry point passes nothing. The second layer is `key-stress.sh` only: it reads the
-advertised `repeat_info` from the application's wire log and **stops before any
-frame is captured** on a keystroke whose press→release gap reaches the delay (a
-void keystroke); the general path (`ux_app_step`) has no wire log and relies on the
+entry point passes nothing. The second layer is `key-stress.sh` only (task 104): it reads the
+advertised `repeat_info` once, from the application's wire log, and, if repeat is
+ever on, waits the delay plus 100 ms after each Tab and **stops before any frame is
+captured** on a key that was released after at least the delay **or is still down
+at it** (a floor: time since the press, a lower bound, reported as one; a key down but
+below the delay is asked about again for 2 s and then stops the run as undecided). A
+key still down has to count because at the moment a probe looks, the release of a hold
+that matters has not arrived yet. The general path (`ux_app_step`) has no wire log and relies on the
 config. Whether Tab should filter `repeat` in the product is a design question and
 is not the rig's.
 
