@@ -356,6 +356,8 @@ the application then *looks like*:
    path, because its stale-damage ghosts are not distinguishable from a state
    by hash.
 
+## The window the rig runs in (tasks 092, 101)
+
 **The window's state (task 092, default since task 101).** The container window
 is *tiled* by default (D-97): the owner asked for a static window, and tiled now
 reproduces all six baseline frames byte-for-byte with the pointer controlled
@@ -368,6 +370,8 @@ an opt-in: it needs the floating window, so it needs `UX_HOST_WINDOW=floating`
 as well) and so the 086 guard stays exercised. An unknown value is refused. The
 `02-settings` difference that once kept tiled from being the default was the
 host pointer over the nested window (task 099), not the window's state.
+
+## Key repeat, and what the manifest's line is worth (task 103, D-96; task 106)
 
 **One keystroke is one keystroke (task 103, D-96).** All five anomalies of task
 097's probe run were a Tab that stayed down past the compositor's repeat
@@ -394,10 +398,10 @@ at it** (a floor: time since the press, a lower bound, reported as one) **or has
 the log at all** (an unaccounted keystroke: the application had not yet read it, which
 happened 1.6 s after the send in two of task 097's five anomalies). A key down but
 below the delay, or not yet seen, is asked about again for 2 s and then stops the
-run as undecided. A
-key still down has to count because at the moment a probe looks, the release of a hold
-that matters has not arrived yet. The general path (`ux_app_step`) has no wire log and relies on the
-config.
+run as undecided. A key still down has to count because at the moment a probe looks,
+the release of a hold that matters has not arrived yet. The general path
+(`ux_app_step`) has no wire log and relies on the config. Whether Tab should filter
+`repeat` in the product is a design question and is not the rig's.
 
 **What the manifest's key-repeat line is evidence of (task 106).** It states what the
 *config* does, like the pointer section states what the shield's own log shows, but the
@@ -409,8 +413,9 @@ disables key repeat*, not *the application was told repeat is off*. **Carried to
 evidence run, whatever it is for:** set `UX_APP_WAYLAND_DEBUG=1`, keep the log, and
 report the wall-time delta against `d103a`; if the cost is negligible, the manifest gains
 the last `repeat_info` the application actually received and the derivation becomes an
-observation. No run is spent on it. Whether Tab should filter `repeat` in the product is a design question and
-is not the rig's.
+observation. No run is spent on it.
+
+## key-stress.sh is a diagnostic, not an entry point (task 097)
 
 **A diagnostic, not an entry point (task 097, D-96).** `key-stress.sh` presses Tab
 around the Dashboard's four-stop cycle and, after each press, classifies the frame
@@ -419,6 +424,8 @@ own `WAYLAND_DEBUG=client` log (`UX_APP_STDERR` keeps the application's stderr),
 captures again 3 s later with no input. It makes no frame of record, uses fixed waits on
 purpose (it measures; it does not drive), and defaults to the shield off, tiled. Its
 output is never a reference.
+
+## The pointer, and the shield that holds it (tasks 099, 100; D-90, D-91)
 
 **The pointer (task 099, D-90 / D-91).** The host's pointer reaches the nested
 compositor, and so the application, wherever the owner's mouse rests; a frame
