@@ -13,10 +13,15 @@
 #
 # Usage: bash scripts/ux/manifest.sh --theme <light|dark|hclight|hcdark> \
 #          --renderer <wgpu|software> [--machine <machine.env>] [--pointer <file>] \
+#          [--key-repeat <file>] \
 #          --out <manifest.md> frame.png[@overlay]...
 #
 # --pointer (task 100): a text file of what the pointer was (the shield's
 # provenance, or `pointer: uncontrolled`), copied into the manifest the same way.
+#
+# --key-repeat (task 103): a text file saying what key repeat was
+# (`ux_key_repeat_provenance`, read back from the nested compositor's config).
+# Not passed, the manifest says it is not recorded, never that it was disabled.
 #
 # --machine (task 072): the record `ux_machine_guard` wrote at launch (load
 # average, GPU busy, render-node holders). It is copied into the manifest so
@@ -39,7 +44,7 @@
 set -uo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || exit 2
-theme= renderer= out= machine= pointer=
+theme= renderer= out= machine= pointer= key_repeat=
 frames=()
 while (( $# > 0 )); do
     case "$1" in
@@ -48,6 +53,7 @@ while (( $# > 0 )); do
         --out) out=$2; shift 2 ;;
         --machine) machine=$2; shift 2 ;;
         --pointer) pointer=$2; shift 2 ;;
+        --key-repeat) key_repeat=$2; shift 2 ;;
         *) frames+=("$1"); shift ;;
     esac
 done
@@ -87,6 +93,11 @@ declare -A seen
     # is, never as "controlled".
     printf 'Pointer at capture (task 100):\n\n'
     if [[ -n "$pointer" && -s "$pointer" ]]; then sed 's/^/- /' "$pointer"; else printf -- '- pointer: not recorded by this entry point (uncontrolled)\n'; fi
+    printf '\n'
+    # Task 103 (D-96): one keystroke must be one keystroke. The same rule: said
+    # only where the entry point's own config says it.
+    printf 'Key repeat at capture (task 103):\n\n'
+    if [[ -n "$key_repeat" && -s "$key_repeat" ]]; then sed 's/^/- /' "$key_repeat"; else printf -- '- key repeat: not recorded by this entry point (not controlled)\n'; fi
     printf '\n'
     printf '| Frame | MD5 | Ground pixel | Check |\n|---|---|---|---|\n'
 } > "$out"

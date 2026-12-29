@@ -60,7 +60,7 @@ expect 0 "hcdark frame passes as hcdark"       --theme hcdark "${common[@]}" "$w
 has() { # has <label> <substring> <manifest>
     if grep -qF -- "$2" "$3"; then printf 'ok    %s\n' "$1"; else printf 'WRONG %s: manifest lacked %q\n' "$1" "$2"; fail=1; fi
 }
-printf 'pointer: controlled (a transparent overlay took the pointer before the application started)\npointer-enter 521 572\nsummary enters=1 leaves=0 motions=0 buttons=0 axes=0\n' > "$work/pointer.txt"
+printf 'pointer: controlled (the host pointer did not reach the application: a transparent overlay took it before the application started)\npointer-enter 521 572\nsummary enters=1 leaves=0 motions=0 buttons=0 axes=0\n' > "$work/pointer.txt"
 bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --pointer "$work/pointer.txt" "$work/a.png" >/dev/null 2>&1
 has "--pointer: the controlled line is in the manifest" "- pointer: controlled" "$work/m.md"
 has "--pointer: the enter is in the manifest" "- pointer-enter 521 572" "$work/m.md"
@@ -70,7 +70,17 @@ bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --pointer "$work/p
 has "--pointer: the escape is recorded as uncontrolled" "- pointer: uncontrolled (UX_POINTER_SHIELD=0)" "$work/m.md"
 bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" "$work/a.png" >/dev/null 2>&1
 has "no --pointer: recorded as not recorded and uncontrolled" "not recorded by this entry point (uncontrolled)" "$work/m.md"
-if grep -qF "controlled (a transparent" "$work/m.md"; then printf 'WRONG no --pointer must never read as controlled\n'; fail=1; else printf 'ok    …and never as controlled\n'; fi
+if grep -qF "controlled (the host pointer" "$work/m.md"; then printf 'WRONG no --pointer must never read as controlled\n'; fail=1; else printf 'ok    …and never as controlled\n'; fi
+
+# Task 103 (D-96): the manifest says what key repeat was, in the same way: what the
+# caller passes is copied in; a caller that passes nothing is "not recorded (not
+# controlled)", and never "disabled".
+printf 'key repeat: disabled (repeat-rate 0 in the nested compositor'"'"'s config)\n' > "$work/keys.txt"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --key-repeat "$work/keys.txt" "$work/a.png" >/dev/null 2>&1
+has "--key-repeat: the disabled line is in the manifest" "- key repeat: disabled (repeat-rate 0" "$work/m.md"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" "$work/a.png" >/dev/null 2>&1
+has "no --key-repeat: recorded as not recorded and not controlled" "- key repeat: not recorded by this entry point (not controlled)" "$work/m.md"
+if grep -qF "key repeat: disabled" "$work/m.md"; then printf 'WRONG no --key-repeat must never read as disabled\n'; fail=1; else printf 'ok    …and never as disabled\n'; fi
 
 if (( fail )); then
     printf 'manifest self-test FAILED\n'; exit 1

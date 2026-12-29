@@ -83,6 +83,8 @@ animations {
 prefer-no-csd
 spawn-at-startup "true"
 EOF
+# Task 103 (D-96): no key repeat in the nested compositor.
+ux_nested_disable_key_repeat "$cfg"
 
 cleanup() {
     ux_kill_app "${app_pid:-}" 2>/dev/null || true

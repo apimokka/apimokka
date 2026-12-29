@@ -64,6 +64,8 @@ animations {
 prefer-no-csd
 spawn-at-startup "true"
 KDL
+# Task 103 (D-96): no key repeat in the nested compositor.
+ux_nested_disable_key_repeat "$cfg"
 
 export UX_HOST_HIDE=${UX_HOST_HIDE:-1}   # this script is the hidden one; UX_HOST_HIDE=0 is its visible control
 cleanup() {

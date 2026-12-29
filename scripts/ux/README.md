@@ -369,6 +369,30 @@ as well) and so the 086 guard stays exercised. An unknown value is refused. The
 `02-settings` difference that once kept tiled from being the default was the
 host pointer over the nested window (task 099), not the window's state.
 
+**One keystroke is one keystroke (task 103, D-96).** All five anomalies of task
+097's probe run were a Tab that stayed down past the compositor's repeat
+delay (`wl_keyboard#N.repeat_info(25, 600)`; the rig's own deaths of tasks 096 and 101
+left the same frames but were never timed, so the same mechanism explains them and is
+not yet shown for them). winit then synthesises repeats on a
+**client-side timer, so they never appear on the wire**, iced carries `repeat: true`
+through, and the application treats each repeated Tab as a fresh `TabPressed`
+(`Enter` filters `repeat`; Tab deliberately does not, task 089). One rig keystroke
+moved the cursor `1 + repeats` stops; those five holds were 653–1000 ms, and the
+longest clean hold in the run was 583 ms. The rig sends discrete
+keystrokes and never intends a hold, so **every nested compositor is configured
+with `repeat-rate 0`** (`ux_nested_disable_key_repeat`, appended by each script that
+writes a config): niri then advertises `repeat_info(0, …)`, winit reads
+`RepeatInfo::Disable` and arms no timer. `ux_start_nested_compositor` refuses a
+config without it, so a new script cannot forget. The manifest's "Key repeat at
+capture" section is read back from the config actually used
+(`ux_key_repeat_provenance`) and says `not recorded by this entry point` where an
+entry point passes nothing. The second layer is `key-stress.sh` only: it reads the
+advertised `repeat_info` from the application's wire log and **stops before any
+frame is captured** on a keystroke whose press→release gap reaches the delay (a
+void keystroke); the general path (`ux_app_step`) has no wire log and relies on the
+config. Whether Tab should filter `repeat` in the product is a design question and
+is not the rig's.
+
 **A diagnostic, not an entry point (task 097, D-96).** `key-stress.sh` presses Tab
 around the Dashboard's four-stop cycle and, after each press, classifies the frame
 against the four known states (`key-stress.py`), brackets the press in the application's
@@ -411,9 +435,16 @@ unshielded run must not be mistakable for a shielded one.
 
 **The shield swallows pointer buttons as well as motion.** No rig step clicks
 (keyboard only, through `wtype`, which the shield does not touch because it asks
-for no keyboard focus). **A future rig step that clicks must stop the shield
-first** (`ux_stop_pointer_shield`), or the click lands on the overlay and not on
-the application.
+for no keyboard focus). **For a Wayland-path rig step that clicks** (a
+virtual-pointer click goes through the nested compositor's focus, so it would hit the
+overlay), **stop the shield first** (`ux_stop_pointer_shield`). **The X11
+`walkthrough.sh` is a different path:** its clicks are `xdotool` events on the
+nested X server (XWayland), never a Wayland pointer, so they never pass through the
+layer surface and the shield neither can nor should stop them — it clicks today
+with the shield up (task 101 evidence: the frame changed). The manifest's pointer
+line means *the host pointer did not reach the application*; the rig's own
+synthetic input is deliberate and is recorded in `steps.tsv`, not what that line
+is about.
 
 ## Known limitations, stated rather than hidden
 

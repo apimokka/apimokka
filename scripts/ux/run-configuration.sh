@@ -216,6 +216,8 @@ animations {
 prefer-no-csd
 spawn-at-startup "true"
 EOF
+# Task 103 (D-96): no key repeat in the nested compositor.
+ux_nested_disable_key_repeat "$nested_cfg"
 
 nested_log="$out_dir/_nested-niri.log"
 read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$nested_cfg" "$nested_log")
@@ -474,12 +476,15 @@ if [[ -n "${shield_pid:-}" ]]; then
     shield_summary_log=$shield_log
 fi
 ux_pointer_provenance "$shield_summary_log" >"$out_dir/${name}-POINTER.txt"
+# Task 103: and what the keyboard could do — read back from the config used.
+ux_key_repeat_provenance "$nested_cfg" >"$out_dir/${name}-KEYS.txt"
 
 # Frame integrity: names, MD5s and measured ground, failing the run on a
 # duplicated frame or a theme contradicted by its own pixels.
 bash "$script_dir/manifest.sh" --theme "$theme" --renderer "$renderer" \
     --machine "$out_dir/${name}-MACHINE.env" \
     --pointer "$out_dir/${name}-POINTER.txt" \
+    --key-repeat "$out_dir/${name}-KEYS.txt" \
     --out "$out_dir/${name}-MANIFEST.md" \
     "$out_dir/${name}-00-launch.png@overlay" \
     "$out_dir/${name}-01-routes.png" \

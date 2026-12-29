@@ -203,22 +203,56 @@ impl Runtime {
         }
     }
 
+    /// One keystroke as the rig intends it: a press, a release.
     fn tap(&mut self, key: Named) {
-        // NOTE (task 102 review §4): this builds the keystroke the rig
-        // *intended* — one press, one release, no modifier, `repeat` unset. The
-        // application in the window received neither: D-96 is a Tab held past
-        // the 600 ms repeat delay, arriving as several `TabPressed` in a row.
-        // Task 103 gives the harness `repeat` (and a modifier) as variables.
+        self.tap_held(key, 0, false);
+    }
+
+    /// One keystroke as the APPLICATION may receive it (task 103, D-96). A key held
+    /// past the compositor's repeat delay is, to `update`, a press followed by
+    /// `repeats` MORE presses with `repeat: true` (winit synthesises them on a
+    /// client-side timer, so they never appear on the wire), then one release.
+    /// `shift` is a real Shift: `ModifiersChanged`, and the modifier on every press.
+    /// `tap` above is the rig's intent; this is what arrived when the machine was slow.
+    fn tap_held(&mut self, key: Named, repeats: usize, shift: bool) {
         let text = (key == Named::Tab).then_some(self.tab_text).flatten();
-        let mut press = press_key(KbKey::Named(key), text.map(Into::into));
-        if let Event::Keyboard(iced::keyboard::Event::KeyPressed { modifiers, .. }) = &mut press {
-            *modifiers = Modifiers::empty();
-        }
-        if self.order == Order::Batched {
-            self.send_all(&[press, release_key(KbKey::Named(key))]);
+        let mods = if shift {
+            Modifiers::SHIFT
         } else {
-            self.send(press);
-            self.send(release_key(KbKey::Named(key)));
+            Modifiers::empty()
+        };
+        let press = |repeat: bool| {
+            let mut event = press_key(KbKey::Named(key), text.map(Into::into));
+            if let Event::Keyboard(iced::keyboard::Event::KeyPressed {
+                modifiers,
+                repeat: flag,
+                ..
+            }) = &mut event
+            {
+                *modifiers = mods;
+                *flag = repeat;
+            }
+            event
+        };
+        if shift {
+            self.send(Event::Keyboard(iced::keyboard::Event::ModifiersChanged(
+                mods,
+            )));
+        }
+        let mut events = vec![press(false)];
+        events.extend((0..repeats).map(|_| press(true)));
+        events.push(release_key(KbKey::Named(key)));
+        if self.order == Order::Batched {
+            self.send_all(&events);
+        } else {
+            for event in events {
+                self.send(event);
+            }
+        }
+        if shift {
+            self.send(Event::Keyboard(iced::keyboard::Event::ModifiersChanged(
+                Modifiers::empty(),
+            )));
         }
     }
 
@@ -433,7 +467,7 @@ fn a_tabs_press_and_release_in_one_batch_never_leave_the_four_stops() {
 }
 
 #[test]
-fn messages_straight_to_update_and_dispatch_never_leave_the_four_stops() {
+fn entry_by_messages_then_keys_never_leave_the_four_stops() {
     drive(Entry::Messages, true, None, 250);
     drive(Entry::Messages, false, None, 250);
 }
@@ -525,4 +559,155 @@ fn the_search_frame_cannot_tell_the_region_cursor_from_none() {
              Invert this test (the frames must DIFFER), do not delete it."
         );
     }
+}
+
+// ── Task 103 (D-96): the keystroke the application RECEIVED ───────────────
+//
+// D-96 was never a model that wanders. Under load a Tab stayed down past the
+// compositor's repeat delay (`repeat_info(25, 600)`), winit synthesised repeats on
+// a client-side timer (they never appear on the wire), iced carried `repeat`
+// through, and `global_key_message_on` passes a repeated Tab straight to
+// `TabPressed` (Enter filters `repeat`; Tab deliberately does not, task 089).
+// So ONE keystroke moved the cursor 1 + r stops. These tests are the signature of
+// that, NOT a defect in `update`, which does exactly what it is told, r + 1 times.
+// Whether Tab should filter `repeat` is a product question and is not asked here.
+// If the design authority decides it should, the first two tests below are the ones
+// that then go red, and they are to be INVERTED (a held Tab moves one stop), not
+// deleted: they are the record of what the application did on the day.
+
+/// Stops from `from` after `moves` forward moves.
+fn stop_after(from: usize, moves: usize) -> Region {
+    STOPS[(from + moves) % 4]
+}
+
+/// A Dashboard with the region cursor on `STOPS[at]`.
+fn on_stop(at: usize) -> Runtime {
+    let mut rt = at_dashboard(Entry::RigKeys, true, Some("\t"));
+    for _ in 0..=at {
+        rt.tap(Named::Tab);
+    }
+    assert_eq!(rt.app.focused_region, Some(STOPS[at]), "setup");
+    rt
+}
+
+#[test]
+fn a_tab_held_past_the_repeat_delay_from_search_lands_on_create_and_from_pins_on_workspaces() {
+    // The two recorded signatures, the ones that started this: 653 ms is two
+    // repeats (three moves). Search (1) + 3 = Create; Pins (3) + 3 = Workspaces.
+    for (from, to) in [
+        (1, Region::DashboardCreate),
+        (3, Region::DashboardWorkspaces),
+    ] {
+        let mut rt = on_stop(from);
+        rt.tap_held(Named::Tab, 2, false);
+        assert_eq!(
+            rt.app.focused_region,
+            Some(to),
+            "one Tab with two repeats from {:?} (three moves)",
+            STOPS[from]
+        );
+    }
+}
+
+#[test]
+fn a_tab_that_repeats_r_times_moves_the_cursor_r_plus_one_stops_from_every_stop() {
+    // 0..=12 repeats: 2 and 10 are the recorded ones (+3 mod 4); 3 and 11 would not
+    // have been visible as a move of 3, which is why the fit is not a free parameter.
+    for (from, stop) in STOPS.iter().enumerate() {
+        for repeats in 0..=12 {
+            let mut rt = on_stop(from);
+            rt.tap_held(Named::Tab, repeats, false);
+            assert_eq!(
+                rt.app.focused_region,
+                Some(stop_after(from, repeats + 1)),
+                "from {:?}, {repeats} repeats",
+                stop
+            );
+        }
+    }
+}
+
+#[test]
+fn shift_tab_from_each_stop_lands_one_step_back() {
+    // Correct behaviour, pinned so that "-1 mod 4" is never again read as a
+    // phantom Shift+Tab: a real Shift+Tab is one step back, and its repeats go
+    // further back (r + 1 moves backwards).
+    for from in 0..4 {
+        let mut rt = on_stop(from);
+        rt.tap_held(Named::Tab, 0, true);
+        assert_eq!(
+            rt.app.focused_region,
+            Some(STOPS[(from + 3) % 4]),
+            "Shift+Tab from {:?}",
+            STOPS[from]
+        );
+        let mut rt = on_stop(from);
+        rt.tap_held(Named::Tab, 2, true);
+        assert_eq!(
+            rt.app.focused_region,
+            Some(STOPS[(from + 4 - 3) % 4]),
+            "Shift+Tab held to two repeats from {:?}",
+            STOPS[from]
+        );
+    }
+}
+
+/// How many repeated presses winit synthesises for a key held `hold_ms` when the
+/// compositor advertised `repeat_info(rate, delay_ms)` (the same arithmetic as
+/// `key-stress.py repeats`, which the rig gates on). winit arms a timer for the
+/// delay on the press, then reschedules it `1_000_000 / rate` microseconds after
+/// each firing; `rate == 0` is `RepeatInfo::Disable` and arms nothing. This is the
+/// IDEAL count: each repeat is rescheduled from when its callback ran, so drift
+/// only ever costs repeats.
+fn repeated_presses(hold_ms: f64, rate: u32, delay_ms: f64) -> usize {
+    if rate == 0 || hold_ms < delay_ms {
+        return 0;
+    }
+    let gap_ms = f64::from(1_000_000 / rate) / 1000.0;
+    ((hold_ms - delay_ms) / gap_ms).floor() as usize + 1
+}
+
+#[test]
+fn the_holds_recorded_in_task_097s_run_cross_the_repeat_delay_exactly_when_the_tab_misbehaved() {
+    // Every Tab hold in the task 097 run, measured from the wire log
+    // (`wl_keyboard#19.key` press -> release; `repeat_info(25, 600)`). The two
+    // longest CLEAN holds bracket the threshold from below; the five anomalies
+    // are the five holds above it. (hold ms, ideal repeats, the cursor moved by
+    // 1 + repeats; the anomaly rows all moved -1 = +3 mod 4.)
+    const RATE: u32 = 25;
+    const DELAY: f64 = 600.0;
+    let clean = [297.96, 557.89, 582.87];
+    let anomalous = [652.6, 997.3, 998.0, 999.5, 1000.1];
+    for hold in clean {
+        assert_eq!(
+            repeated_presses(hold, RATE, DELAY),
+            0,
+            "a {hold} ms hold is under the delay and was clean"
+        );
+    }
+    for hold in anomalous {
+        assert!(
+            repeated_presses(hold, RATE, DELAY) > 0,
+            "a {hold} ms hold crosses the delay and was an anomaly"
+        );
+    }
+    // The fit: 1 + repeats == 3 (mod 4), i.e. repeats == 2 (mod 4).
+    for (hold, ideal) in [(652.6, 2), (997.3, 10), (998.0, 10), (999.5, 10)] {
+        let repeats = repeated_presses(hold, RATE, DELAY);
+        assert_eq!(repeats, ideal, "{hold} ms");
+        assert_eq!((1 + repeats) % 4, 3, "{hold} ms moved the cursor +3 mod 4");
+    }
+    // The one loose row, said as what it is: 1000.1 ms is 11 IDEAL repeats (12
+    // moves, which would show no change at all), but the anomaly moved +3, i.e.
+    // 10 repeats. winit reschedules each repeat from when its callback ran, so the
+    // eleventh lands later than ideal and, at this boundary, past the release.
+    // The ideal count is an upper bound.
+    assert_eq!(repeated_presses(1000.1, RATE, DELAY), 11);
+    assert_eq!((1 + 11) % 4, 0, "ideal says no visible move");
+    assert_eq!((1 + 10) % 4, 3, "observed: one repeat fewer than ideal");
+    // Boundary convention (unmeasurable: a release at exactly the delay is a
+    // race): a hold of exactly the delay has had its first repeat.
+    assert_eq!(repeated_presses(600.0, RATE, DELAY), 1);
+    // Disabled repeat arms nothing, however long the hold.
+    assert_eq!(repeated_presses(5_000.0, 0, DELAY), 0);
 }

@@ -5,7 +5,12 @@
 # on purpose (it is measuring, not driving), and is not an entry point for the
 # baselines.
 #
-# The rig's own failures are of two shapes (task 096, task 098's tiled run):
+# SOLVED (task 103): D-96 was a Tab held past the compositor's repeat delay, which
+# winit repeats client-side (never on the wire). The nested compositor now disables
+# key repeat; this probe also stops, before capturing, on a keystroke whose
+# press->release gap reaches the advertised delay.
+#
+# The rig's own failures were of two shapes (task 096, task 098's tiled run):
 #   S1  a Tab landed on the WRONG stop (the Dashboard's third Tab, from the search
 #       field, showed "Create new workspace" focused, and Return then opened the
 #       Create wizard: the application's cursor really was there, not a stale
@@ -83,6 +88,8 @@ animations {
 prefer-no-csd
 spawn-at-startup "true"
 EOF
+# Task 103 (D-96): no key repeat in the nested compositor.
+ux_nested_disable_key_repeat "$cfg"
 
 wl_log="$out_dir/_app-wayland.log"
 : >"$wl_log"
@@ -158,6 +165,19 @@ for (( k = 5; k < 5 + tabs; k++ )); do
     t0=$(date +%s%3N)
     ux_wtype_key "$nested_display" Tab
     sleep "$settle"
+    # Task 103 (D-96): a keystroke held for as long as the compositor's advertised
+    # repeat delay is VOID (winit repeats it client-side, off the wire, and the
+    # application treats each repeat as a fresh Tab). Said and stopped before any
+    # frame is captured. With repeat disabled (the default now) this cannot fire;
+    # it is the belt for a config that someone changes.
+    read -r vstate vhold vrepeats < <(python3 "$script_dir/key-stress.py" void "$wl_log" "$before" "$(stat -c %s "$wl_log")")
+    if [[ "$vstate" == void || "$vstate" == unknown ]]; then
+        {
+            printf '\nVOID KEYSTROKE at Tab %s: state=%s, held %s ms, ~%s repeats the application would have received.\n' "$k" "$vstate" "$vhold" "$vrepeats"
+            printf 'Stopped before any frame was captured: a held key is not a keystroke (task 103, D-96).\n'
+        } | tee -a "$out_dir/summary.txt" >&2
+        exit 5
+    fi
     ux_capture "$nested_sock" "$app_win_id" "$cur" >/dev/null
     after=$(stat -c %s "$wl_log")
     read -r got diff < <(python3 "$script_dir/key-stress.py" classify "$out_dir/refs" "$cur")

@@ -160,6 +160,8 @@ animations { off; }
 prefer-no-csd
 hotkey-overlay { skip-at-startup; }
 EOF
+    # Task 103 (D-96): no key repeat in the nested compositor.
+    ux_nested_disable_key_repeat "$session/nested-niri.kdl"
     nested_pid= app_pid= shield_pid= shield_log=
     local nested_display nested_sock
     read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$session/nested-niri.kdl" "$session/nested-niri.log")
@@ -308,6 +310,7 @@ manifests() {
         bash "$script_dir/manifest.sh" --theme "$theme" --renderer wgpu \
             --machine "$EVIDENCE/machine.env" \
             --pointer "$EVIDENCE/POINTER.txt" \
+            --key-repeat "$EVIDENCE/KEYS.txt" \
             --out "$EVIDENCE/MANIFEST-$theme.md" "${args[@]}" || status=1
     done
     return "$status"
@@ -380,6 +383,7 @@ case "$command" in
             shield_summary_log=$SHIELD_LOG
         fi
         ux_pointer_provenance "$shield_summary_log" > "$EVIDENCE/POINTER.txt"
+        ux_key_repeat_provenance "$session/nested-niri.kdl" > "$EVIDENCE/KEYS.txt"
         manifests || status=1
         touch "$session/stop"
         for _ in $(seq 1 30); do [[ -f "$session/state.env" ]] || break; sleep 0.5; done

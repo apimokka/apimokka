@@ -154,6 +154,56 @@ expect ok "…stops it before its manifest and passes --pointer" grep -q -e '--p
 for f in probe.sh discover-tab-order.sh; do
     expect fail "$f writes no manifest and does NOT start the shield (no C toolchain to explore)" grep -q 'ux_start_pointer_shield\|ux_pointer_shield_wanted' "$script_dir/$f"
 done
+# Task 103 (D-96): one keystroke must be one keystroke. Every nested compositor is
+# configured with repeat-rate 0, so nothing can synthesise a held key; the belt in
+# ux_start_nested_compositor refuses a config without it; the manifest says so only
+# where the config says so.
+for f in run-configuration.sh probe.sh discover-tab-order.sh hidden-paint-proof.sh pointer-shield-proof.sh key-stress.sh walkthrough.sh; do
+    expect ok "$f disables key repeat in the config it writes" grep -q '^ *ux_nested_disable_key_repeat ' "$script_dir/$f"
+done
+kdl="$work/repeat.kdl"
+printf 'output "winit" {\n    scale 1.2\n}\n' > "$kdl"
+expect fail "a config that says nothing about key repeat is not 'disabled'" bash -c 'source "$1/lib.sh"; ux_nested_config_disables_key_repeat "$2"' _ "$script_dir" "$kdl"
+expect fail "…and the nested compositor is not started with it" bash -c 'source "$1/lib.sh"; ux_start_nested_compositor "$2" "$3"' _ "$script_dir" "$kdl" "$work/n.log"
+says "does not disable key repeat" "…and the refusal says why"
+bash -c 'source "$1/lib.sh"; ux_nested_disable_key_repeat "$2"' _ "$script_dir" "$kdl"
+expect ok "after ux_nested_disable_key_repeat the config disables it" bash -c 'source "$1/lib.sh"; ux_nested_config_disables_key_repeat "$2"' _ "$script_dir" "$kdl"
+printf '// repeat-rate 0\ninput { keyboard { repeat-rate 25 } }\n' > "$work/repeat-comment.kdl"
+expect fail "a commented-out or non-zero repeat-rate is not 'disabled'" bash -c 'source "$1/lib.sh"; ux_nested_config_disables_key_repeat "$2"' _ "$script_dir" "$work/repeat-comment.kdl"
+expect ok "the manifest's key repeat line is read from the config: disabled" bash -c 'source "$1/lib.sh"; ux_key_repeat_provenance "$2" | grep -q "^key repeat: disabled"' _ "$script_dir" "$kdl"
+expect ok "…and says 'not controlled' for a config that does not" bash -c 'source "$1/lib.sh"; ux_key_repeat_provenance "$2" | grep -q "^key repeat: not controlled"' _ "$script_dir" "$work/repeat-comment.kdl"
+for f in run-configuration.sh walkthrough.sh; do
+    expect ok "$f passes --key-repeat to its manifest" grep -q -e '--key-repeat ' "$script_dir/$f"
+done
+# The detector: the arithmetic the rig gates on, with the holds recorded in task 097's run.
+kp() { python3 "$script_dir/key-stress.py" "$@"; }
+expect ok "a 652.6 ms hold at repeat_info(25, 600) is 2 repeats" bash -c '[[ $(python3 "$1/key-stress.py" repeats 652.6 25 600) == 2 ]]' _ "$script_dir"
+expect ok "a 997.3 ms hold is 10 repeats" bash -c '[[ $(python3 "$1/key-stress.py" repeats 997.3 25 600) == 10 ]]' _ "$script_dir"
+expect ok "the longest clean hold, 582.9 ms, is 0 repeats" bash -c '[[ $(python3 "$1/key-stress.py" repeats 582.9 25 600) == 0 ]]' _ "$script_dir"
+expect ok "a hold of exactly the delay has had its first repeat (convention)" bash -c '[[ $(python3 "$1/key-stress.py" repeats 600 25 600) == 1 ]]' _ "$script_dir"
+expect ok "with repeat disabled (rate 0) no hold repeats" bash -c '[[ $(python3 "$1/key-stress.py" repeats 5000 0 600) == 0 ]]' _ "$script_dir"
+fake="$work/wl.log"
+{
+    printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n'
+    printf '[10:00:01.000000] wl_keyboard#19.key(5, 1000, 15, 1)\n'
+    printf '[10:00:01.100000] wl_keyboard#19.key(6, 1100, 15, 0)\n'
+} > "$fake"
+size=$(stat -c %s "$fake")
+expect ok "a 100 ms Tab is ok" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "ok 100.0" ]]' _ "$script_dir" "$fake" "$size"
+printf '[10:00:02.000000] wl_keyboard#19.key(7, 2000, 15, 1)\n[10:00:02.653000] wl_keyboard#19.key(8, 2653, 15, 0)\n' >> "$fake"
+size=$(stat -c %s "$fake")
+expect ok "a 653 ms Tab is VOID, with its repeats counted" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "void 653.0 2" ]]' _ "$script_dir" "$fake" "$size"
+# Boundary convention (a release at exactly the delay is a race, so this is not a
+# measurement): a Tab held for exactly the delay is void, as `repeats` says it has
+# had its first repeat. Without this row `>=` and `>` in the detector are the same.
+printf '[10:00:03.000000] wl_keyboard#19.key(9, 3000, 15, 1)\n[10:00:03.600000] wl_keyboard#19.key(10, 3600, 15, 0)\n' > "$work/wl-edge.log"
+sed -i '1i [10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)' "$work/wl-edge.log"
+expect ok "a Tab held for exactly the delay is void (convention)" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "void 600.0 1" ]]' _ "$script_dir" "$work/wl-edge.log" "$(stat -c %s "$work/wl-edge.log")"
+sed -i 's/repeat_info(25, 600)/repeat_info(0, 600)/' "$fake"
+expect ok "the same 653 ms Tab with repeat disabled (rate 0) is not void" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3") == "ok 653.0" ]]' _ "$script_dir" "$fake" "$size"
+sed -i '/repeat_info/d' "$fake"
+expect ok "a log that never says what repeat is cannot be called safe (unknown)" bash -c 'python3 "$1/key-stress.py" void "$2" 0 "$3" | grep -q "^unknown"' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
+expect ok "key-stress.sh stops on a void keystroke before it captures" grep -q 'VOID KEYSTROKE' "$script_dir/key-stress.sh"
 # A resize that lands late (it did, on a busy machine) is waited for, not refused.
 printf 0 > "$work/polls"
 expect ok "a resize that lands on the third read is waited for" bash -c '

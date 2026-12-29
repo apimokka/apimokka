@@ -209,7 +209,12 @@ ux_launch_app() {
     # Task 097: UX_APP_STDERR=<file> keeps the application's stderr (for
     # WAYLAND_DEBUG=client, which logs every event the app receives). Unset, it is
     # discarded, as before.
-    env "$@" "$binary" >/dev/null 2>>"${UX_APP_STDERR:-/dev/null}" &
+    # Task 103: UX_APP_WAYLAND_DEBUG=1 gives THE APPLICATION ALONE WAYLAND_DEBUG=client
+    # (not the nested compositor, the shield or wtype, which inherit a shell's), so a
+    # run can show what the compositor advertised to it (e.g. repeat_info).
+    local debug_env=()
+    [[ "${UX_APP_WAYLAND_DEBUG:-}" == 1 ]] && debug_env=(WAYLAND_DEBUG=client)
+    env "$@" "${debug_env[@]}" "$binary" >/dev/null 2>>"${UX_APP_STDERR:-/dev/null}" &
     local pid=$!
     ux_log "launched $binary (pid $pid) env: $*"
     printf '%s\n' "$pid"
@@ -253,6 +258,12 @@ ux_kill_app() {
 ux_start_nested_compositor() {
     local cfg=$1
     local log=$2
+    # Task 103 (D-96): the belt. A config that leaves key repeat on can turn one
+    # keystroke into several (a Tab held past the compositor's 600 ms delay, which
+    # winit then repeats client-side, never touching the wire), so a nested
+    # compositor is not started without it, whatever wrote the config.
+    ux_nested_config_disables_key_repeat "$cfg" ||
+        ux_die "the nested compositor's config $cfg does not disable key repeat (repeat-rate 0): a rig that can send a held key can photograph something nobody asked for (task 103, D-96); call ux_nested_disable_key_repeat on it"
     rm -f "$log"
     mkdir -p -- "$(dirname -- "$log")"
     niri -c "$cfg" >"$log" 2>&1 &
@@ -279,6 +290,44 @@ ux_start_nested_compositor() {
 # ux_stop_nested_compositor <pid>
 ux_stop_nested_compositor() {
     ux_kill_app "$1"
+}
+
+# ── Key repeat (task 103, D-96) ─────────────────────────────────────────────
+#
+# D-96 was one rig keystroke arriving as several. Under load a Tab stayed down
+# past the compositor's repeat delay (`repeat_info(25, 600)`); winit then
+# synthesises repeats on a client-side timer, so they never appear on the wire,
+# and the application treats each as a fresh Tab (`repeat: true` is passed
+# straight through for Tab by design). The rig sends discrete keystrokes and
+# never intends a hold, so every nested compositor is configured with
+# `repeat-rate 0`: niri then advertises `repeat_info(0, ..)`, winit reads
+# `RepeatInfo::Disable` and never arms the timer. The manifest says so for
+# every entry point whose config carries it, read back from the config itself.
+
+UX_NESTED_KEY_REPEAT_KDL='input {
+    keyboard {
+        repeat-rate 0
+    }
+}'
+
+# ux_nested_disable_key_repeat <config-file>: append the block.
+ux_nested_disable_key_repeat() {
+    printf '\n%s\n' "$UX_NESTED_KEY_REPEAT_KDL" >>"$1"
+}
+
+# ux_nested_config_disables_key_repeat <config-file>: exit 0 if it does.
+ux_nested_config_disables_key_repeat() {
+    grep -Eq '^[[:space:]]*repeat-rate[[:space:]]+0[[:space:]]*$' "$1" 2>/dev/null
+}
+
+# ux_key_repeat_provenance <config-file>: what the manifest says about key repeat,
+# from the config the compositor was started with, never from a promise.
+ux_key_repeat_provenance() {
+    if ux_nested_config_disables_key_repeat "$1"; then
+        printf 'key repeat: disabled (repeat-rate 0 in the nested compositor'"'"'s config: no repeat is advertised, so a held key cannot be synthesised)\n'
+    else
+        printf 'key repeat: not controlled (the nested compositor'"'"'s config does not set repeat-rate 0)\n'
+    fi
 }
 
 # ── Host-level sizing of the nested compositor's own container window ──────
@@ -1125,7 +1174,7 @@ ux_pointer_provenance() {
         printf 'pointer: uncontrolled (UX_POINTER_SHIELD=0)\n'
         return 0
     fi
-    printf 'pointer: controlled (a transparent overlay took the pointer before the application started)\n'
+    printf 'pointer: controlled (the host pointer did not reach the application: a transparent overlay took it before the application started)\n'
     grep -m1 '^READY' "$log" 2>/dev/null | sed 's/^/shield: /'
     if grep -q '^pointer-enter' "$log" 2>/dev/null; then
         grep '^pointer-enter' "$log"

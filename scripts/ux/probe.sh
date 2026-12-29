@@ -61,6 +61,8 @@ animations {
 prefer-no-csd
 spawn-at-startup "true"
 EOF
+# Task 103 (D-96): no key repeat in the nested compositor.
+ux_nested_disable_key_repeat "$cfg"
 
 ux_log "compositor: $(niri --version 2>&1 | head -1)"
 read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$cfg" "$work_dir/niri.log")
