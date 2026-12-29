@@ -11,4 +11,4 @@ under its own permission notice, retained in the file:
     Copyright (c) 2017 Drew DeVault (MIT-style permission notice).
   scripts/ux/pointer-shield/xdg-shell.xml
     from wayland-protocols (https://gitlab.freedesktop.org/wayland/wayland-protocols),
-    Copyright (c) 2008-2017 Kristian Hogsberg, Intel, Samsung, Red Hat and others (MIT).
+    Copyright (c) 2008-2017 Kristian Høgsberg, Intel, Samsung, Red Hat and others (MIT).

@@ -128,16 +128,31 @@ expect ok "tiled at exactly the size asked for passes" geom 'tiled 1280 720' ux_
 expect fail "tile-and-resize with actions that do nothing dies" geom 'tiled 1042 1144' ux_host_tile_and_resize 7 1280 720
 expect ok "tile-and-resize passes when the read-back agrees, and logs it" geom 'tiled 1280 720' ux_host_tile_and_resize 7 1280 720
 says "is tiled at 1280x720" "…the read-back is logged"
-expect ok "place_window defaults to the floating (086) path" geom 'floating 1280 720' ux_host_place_window 7 1280 720
-says "is floating at 1280x720" "…reading back floating"
+# Task 101 (D-97): the default is TILED. The first case is the old "defaults to
+# floating" case inverted (not deleted): with nothing set, the host answers
+# 'tiled' and the read-back says so; a host that answers 'floating' now fails.
+expect ok "place_window defaults to the tiled (static) window" env -u UX_HOST_WINDOW bash -c 'source "$1/lib.sh"; ux_host_window_geometry() { echo "tiled 1280 720"; }; niri() { return 0; }; UX_HOST_SETTLE_TICKS=2; ux_host_place_window 7 1280 720' _ "$script_dir"
+says "is tiled at 1280x720" "…reading back tiled"
+expect fail "…and a window that came back floating is refused on the default path" env -u UX_HOST_WINDOW bash -c 'source "$1/lib.sh"; ux_host_window_geometry() { echo "floating 1280 720"; }; niri() { return 0; }; UX_HOST_SETTLE_TICKS=2; ux_host_place_window 7 1280 720' _ "$script_dir"
 expect ok "UX_HOST_WINDOW=tiled takes the tiled path" env UX_HOST_WINDOW=tiled bash -c 'source "$1/lib.sh"; ux_host_window_geometry() { echo "tiled 1280 720"; }; niri() { return 0; }; UX_HOST_SETTLE_TICKS=2; ux_host_place_window 7 1280 720' _ "$script_dir"
 says "is tiled at 1280x720" "…reading back tiled"
 expect ok "UX_HOST_WINDOW=floating names the 086 path explicitly" env UX_HOST_WINDOW=floating bash -c 'source "$1/lib.sh"; ux_host_window_geometry() { echo "floating 1280 720"; }; niri() { return 0; }; UX_HOST_SETTLE_TICKS=2; ux_host_place_window 7 1280 720' _ "$script_dir"
 says "is floating at 1280x720" "…and reads back floating"
 expect fail "an unknown UX_HOST_WINDOW is refused" env UX_HOST_WINDOW=sideways bash -c 'source "$1/lib.sh"; ux_host_place_window 7 1280 720' _ "$script_dir"
 expect fail "hidden mode is refused with the tiled window" env UX_HOST_HIDE=1 bash -c 'source "$1/lib.sh"; niri() { return 0; }; ux_host_tile_and_resize 7 1280 720' _ "$script_dir"
+says "opt-in on top of an opt-in" "…and says what it is: an opt-in on top of an opt-in"
+expect fail "hidden mode with nothing else set (the default is tiled) is refused" env -u UX_HOST_WINDOW UX_HOST_HIDE=1 bash -c 'source "$1/lib.sh"; niri() { return 0; }; ux_host_place_window 7 1280 720' _ "$script_dir"
 for f in run-configuration.sh probe.sh discover-tab-order.sh; do
     expect ok "$f places its window through ux_host_place_window" grep -q 'ux_host_place_window "\$host_win_id"' "$script_dir/$f"
+done
+# Task 101: the walkthrough is an evidence entry point (it writes a manifest) and had
+# been the one that floated the host window by calling the 086 helper directly.
+expect ok "walkthrough.sh places its window through ux_host_place_window" grep -q 'ux_host_place_window "\$host_win"' "$script_dir/walkthrough.sh"
+expect fail "…and never calls ux_host_float_and_resize itself" grep -v '^ *#' "$script_dir/walkthrough.sh" | grep -q 'ux_host_float_and_resize'
+expect ok "walkthrough.sh asks ux_pointer_shield_wanted before it starts the shield" grep -q 'if ux_pointer_shield_wanted; then' "$script_dir/walkthrough.sh"
+expect ok "…stops it before its manifest and passes --pointer" grep -q -e '--pointer "\$EVIDENCE/POINTER.txt"' "$script_dir/walkthrough.sh"
+for f in probe.sh discover-tab-order.sh; do
+    expect fail "$f writes no manifest and does NOT start the shield (no C toolchain to explore)" grep -q 'ux_start_pointer_shield\|ux_pointer_shield_wanted' "$script_dir/$f"
 done
 # A resize that lands late (it did, on a busy machine) is waited for, not refused.
 printf 0 > "$work/polls"

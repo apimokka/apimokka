@@ -160,19 +160,34 @@ animations { off; }
 prefer-no-csd
 hotkey-overlay { skip-at-startup; }
 EOF
-    nested_pid= app_pid=
+    nested_pid= app_pid= shield_pid= shield_log=
     local nested_display nested_sock
     read -r nested_pid nested_display nested_sock < <(ux_start_nested_compositor "$session/nested-niri.kdl" "$session/nested-niri.log")
     [[ -n "$nested_pid" ]] || ux_die "no nested compositor"
     # state.env goes last: its absence is how `stop` knows both are gone.
-    trap '[[ -n "$app_pid" ]] && ux_kill_app "$app_pid"; ux_stop_nested_compositor "$nested_pid"; rm -f -- "$session/state.env"' EXIT
+    trap '[[ -n "$app_pid" ]] && ux_kill_app "$app_pid"; ux_stop_pointer_shield "$shield_pid" "$shield_log" 2>/dev/null || true; ux_stop_nested_compositor "$nested_pid"; rm -f -- "$session/state.env"' EXIT
     trap 'exit 130' INT TERM
 
     local host_win
     host_win=$(ux_host_window_id_for_pid "$nested_pid" 10) || ux_die "host niri reported no window for the nested compositor"
-    ux_host_float_and_resize "$host_win" "$width" "$height"
+    # Task 101: through the one placement function (tiled unless
+    # UX_HOST_WINDOW=floating), not ux_host_float_and_resize directly: the owner's
+    # standing instruction is that the host window is never floated, and this
+    # entry point had been the one that always did.
+    ux_host_place_window "$host_win" "$width" "$height"
     sleep 0.5
     ux_expect_requested_geometry "$host_win" "$nested_sock" "$width" "$height"
+
+    # Task 101 (the same shield run-configuration.sh has; D-91): this entry point
+    # writes a manifest, so its frames are evidence, so the pointer is controlled
+    # and the manifest says what it was. Mapped BEFORE the application, so the
+    # application is never under the pointer. UX_POINTER_SHIELD=0 is the escape.
+    # The stranger's clicks are xdotool events on the nested X server, not
+    # Wayland pointer events, so the shield does not stand between them and the
+    # application (the evidence run clicks, to show it).
+    if ux_pointer_shield_wanted; then
+        read -r shield_pid shield_log < <(ux_start_pointer_shield "$nested_display" "$evidence")
+    fi
 
     local x_display
     x_display=$(grep -oE 'listening on X11 socket: [^ ]+' "$session/nested-niri.log" | awk '{print $NF}')
@@ -245,6 +260,8 @@ APP_PID=$app_pid
 FRAME_W=${png%x*}
 FRAME_H=${png#*x}
 EVIDENCE=$evidence
+SHIELD_PID=$shield_pid
+SHIELD_LOG=$shield_log
 EOF
     load_session "$session"
     focus_check
@@ -290,6 +307,7 @@ manifests() {
         (( ${#args[@]} > 0 )) || continue
         bash "$script_dir/manifest.sh" --theme "$theme" --renderer wgpu \
             --machine "$EVIDENCE/machine.env" \
+            --pointer "$EVIDENCE/POINTER.txt" \
             --out "$EVIDENCE/MANIFEST-$theme.md" "${args[@]}" || status=1
     done
     return "$status"
@@ -353,6 +371,15 @@ case "$command" in
     stop)
         load_session "$1"
         status=0
+        # Task 101: every frame is captured, so the shield stops here (which hands
+        # the pointer back to the application, harmlessly) and its summary says
+        # what the pointer did. With the shield off, the file says "uncontrolled".
+        shield_summary_log=
+        if [[ -n "${SHIELD_PID:-}" ]]; then
+            ux_stop_pointer_shield "$SHIELD_PID" "$SHIELD_LOG"
+            shield_summary_log=$SHIELD_LOG
+        fi
+        ux_pointer_provenance "$shield_summary_log" > "$EVIDENCE/POINTER.txt"
         manifests || status=1
         touch "$session/stop"
         for _ in $(seq 1 30); do [[ -f "$session/state.env" ]] || break; sleep 0.5; done

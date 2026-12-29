@@ -206,7 +206,10 @@ ux_launch_app() {
     local binary=$1
     shift
     [[ -x "$binary" ]] || ux_die "binary not found or not executable: $binary"
-    env "$@" "$binary" >/dev/null 2>&1 &
+    # Task 097: UX_APP_STDERR=<file> keeps the application's stderr (for
+    # WAYLAND_DEBUG=client, which logs every event the app receives). Unset, it is
+    # discarded, as before.
+    env "$@" "$binary" >/dev/null 2>>"${UX_APP_STDERR:-/dev/null}" &
     local pid=$!
     ux_log "launched $binary (pid $pid) env: $*"
     printf '%s\n' "$pid"
@@ -369,23 +372,31 @@ ux_host_float_and_resize() {
     fi
 }
 
-# ── A static window (task 092) ──────────────────────────────────────────────
+# ── A static window (task 092, default since task 101) ──────────────────────
 #
 # The owner recommended twice that the rig use a static window, not a floating
-# one. Task 090's report said "height cannot be set to 720: the tile is the
+# one; their standing instruction is to keep the host window static and never
+# float it. Task 090's report said "height cannot be set to 720: the tile is the
 # workspace's height". Measured (window-state-experiment.log, task 092): FALSE.
 # `set-window-height --id` takes effect on a lone tiled window: the host read
 # the window back as tiled 1280x720 (and 1280x700, 1280x600) with the tile size
-# equal to the window size. So a TILED window can be held at the size the run
-# asked for (`UX_HOST_WINDOW=tiled`). It is NOT the default: with it five of
-# the six baseline frames are byte-identical and `02-settings` is not (a 120x44
-# px outline on the Language pill, twice in a row; see the task 092 report), and
-# re-baselining is not ours to do. The default stays `floating`, the 086 path,
-# untouched; the architect/owner decide.
+# equal to the window size.
 #
-# The 086 guard is not weakened: the same "read the host's answer back, retry
-# for a late resize, die naming both sizes, capture nothing" - only the state
-# word in the answer is "tiled". `ux_assert_host_window_size` (floating) and
+# TILED IS THE DEFAULT (task 101, D-97). It was not at first: in task 092 the
+# `02-settings` frame differed (a 120x44 px outline on the Language pill), and
+# re-baselining is not ours to do. Task 099 found that outline was the host
+# pointer sitting over the nested window, not the window state; with the pointer
+# controlled (the shield, tasks 099/100) tiled reproduces all six baseline
+# frames byte-for-byte: four runs, `d99a`, `d99b`, `d100a`, `d100b`. So the
+# window the owner asked for is now the one a run gets without asking.
+#
+# FLOATING remains, for two reasons: `UX_HOST_HIDE=1` (hidden mode, an opt-in
+# for work that must stay out of the owner's sight) needs it, and the 086 guard
+# (the host's answer read back, retried for a late resize, a death naming both
+# sizes) is exercised on it and must stay exercised. Ask for it with
+# `UX_HOST_WINDOW=floating`. An unknown value is still refused.
+#
+# The 086 guard is not weakened by any of this: `ux_assert_host_window_size` and
 # `ux_host_float_and_resize` are not edited; the floating path still uses them.
 
 # ux_assert_host_tiled_size <host-window-id> <logical-width> <logical-height>
@@ -400,7 +411,7 @@ ux_assert_host_tiled_size() {
 ux_host_tile_and_resize() {
     local id=$1 width=$2 height=$3
     [[ "${UX_HOST_HIDE:-}" != 1 ]] ||
-        ux_die "UX_HOST_HIDE=1 needs the floating window (UX_HOST_WINDOW=floating): hidden mode is opt-in and not for evidence (D-88)"
+        ux_die "UX_HOST_HIDE=1 needs the floating window, so it also needs UX_HOST_WINDOW=floating: hidden mode is an opt-in on top of an opt-in, and not for evidence (D-88)"
     ux_log "host: holding tiled window $id at ${width}x${height} (logical, host scale)"
     niri msg action set-window-width --id "$id" "$width" ||
         ux_die "set-window-width failed for host window $id"
@@ -418,9 +429,10 @@ ux_host_tile_and_resize() {
 }
 
 # ux_host_place_window <host-window-id> <logical-width> <logical-height>
-# The entry points call this: floating by default (the baselines), tiled on request.
+# The entry points call this: tiled by default (task 101), floating on request
+# (UX_HOST_WINDOW=floating).
 ux_host_place_window() {
-    case "${UX_HOST_WINDOW:-floating}" in
+    case "${UX_HOST_WINDOW:-tiled}" in
         tiled) ux_host_tile_and_resize "$@" ;;
         floating) ux_host_float_and_resize "$@" ;;
         *) ux_die "UX_HOST_WINDOW='${UX_HOST_WINDOW}': expected tiled or floating" ;;

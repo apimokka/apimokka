@@ -356,18 +356,18 @@ the application then *looks like*:
    path, because its stale-damage ghosts are not distinguishable from a state
    by hash.
 
-**The window's state (task 092).** The container window is *floating* by
-default (task 086's read-back, untouched). `UX_HOST_WINDOW=tiled` holds it
-*tiled* at the same size instead: niri's `set-window-height --id` does take
-effect on a lone tiled window (measured: tiled 1280x720, and 1280x700, 1280x600;
-the earlier "the tile is the workspace's height" was wrong). It has the same
-read-back (`ux_assert_host_tiled_size`: dies naming both sizes, captures
-nothing). It is **not the default** because it moves a baseline: five of the six
-frames are byte-identical and `02-settings` is not (a 120 x 44 px blue outline on
-the Language pill, twice in a row, 0343b72d instead of bc761195). The cause is
-most likely the host pointer resting over the nested window where the tile sits
-— hover, which the rig cannot control and cannot read — but that is inferred,
-not proved. Re-baselining is not the rig's decision.
+**The window's state (task 092, default since task 101).** The container window
+is *tiled* by default (D-97): the owner asked for a static window, and tiled now
+reproduces all six baseline frames byte-for-byte with the pointer controlled
+(runs `d99a`, `d99b`, `d100a`, `d100b`). niri's `set-window-height --id` does
+take effect on a lone tiled window (measured: tiled 1280x720, and 1280x700,
+1280x600), and the same read-back guards it (`ux_assert_host_tiled_size`: dies
+naming both sizes, captures nothing). `UX_HOST_WINDOW=floating` is the escape:
+task 086's read-back, untouched, kept for `UX_HOST_HIDE=1` (an opt-in on top of
+an opt-in: it needs the floating window, so it needs `UX_HOST_WINDOW=floating`
+as well) and so the 086 guard stays exercised. An unknown value is refused. The
+`02-settings` difference that once kept tiled from being the default was the
+host pointer over the nested window (task 099), not the window's state.
 
 **The pointer (task 099, D-90 / D-91).** The host's pointer reaches the nested
 compositor, and so the application, wherever the owner's mouse rests; a frame
