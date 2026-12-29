@@ -27,6 +27,8 @@
         void <ms> <repeats> exact|floor     (a floor's ms and repeats are floors)
         ok <ms> exact|floor                 (rate 0: nothing can be synthesised)
         pending <ms> floor                  (down, not yet at the delay)
+        pending 0.0 none                    (repeat on and NO press in the window: the
+                                             keystroke is unaccounted for, not clean)
 
   key-stress.py wait <settle-s> <rate> <delay-ms>
       Task 104. How long to wait after sending a Tab before looking: the settle,
@@ -124,19 +126,29 @@ def void(log: str, start: int, end: int, rate: int, delay: float, now: str) -> N
         f.seek(start)
         text = f.read(max(end - start, 0)).decode("utf-8", "replace")
     now_us = _micros(now)
-    down, longest = {}, 0.0
+    down, longest, presses = {}, 0.0, 0
     for line in text.splitlines():
         m = STAMPED_KEY.search(line)
         if not m:
             continue
         t, kb, key, state = _micros(m.group(1)), m.group(2), m.group(5), m.group(6)
         if state == "1":
+            presses += 1
             down[(kb, key)] = t
         elif (kb, key) in down:
             longest = max(longest, (t - down.pop((kb, key))) / 1000.0)
-    # Still down at the end of the window: the hold so far, a lower bound. (The
-    # press may be in an earlier window only if it was never released in this one;
-    # a window starts before the key is sent, so a Tab's press is always in it.)
+    # Still down at the end of the window: the hold so far, a lower bound.
+    #
+    # What is relied on, and what is NOT: the window's byte offset starts before the
+    # key is sent, but that says nothing about whether the application has READ the
+    # press by the time `now` is taken. It had not, in two of task 097's five
+    # anomalies (the press was read 1.6 s after the send). So a window with no press
+    # in it is not "nothing happened", it is "cannot see": with repeat on it is
+    # `pending`, never `ok` (task 105). A release with no press in the window is the
+    # same: the press is not accounted for.
+    if rate > 0 and presses == 0:
+        print("pending 0.0 none")
+        return
     floor = max(((now_us - t) % 86_400_000_000 / 1000.0 for t in down.values()), default=None)
     exact = floor is None or longest >= floor
     hold = longest if exact else floor

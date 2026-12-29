@@ -10,8 +10,9 @@
 # key repeat. Belt (task 104, D-99): if the application is ever told that repeat is
 # on, this probe waits the advertised delay plus 100 ms after each Tab, and stops
 # before capturing any frame if the key was released after at least the delay OR is
-# still down at that point (a lower bound: time since the press, no release needed).
-# With repeat off it cannot fire.
+# still down at that point (a lower bound: time since the press, no release needed),
+# or if no press has reached the application's log at all (an unaccounted keystroke:
+# it is asked about again for 2 s, then stops the run). With repeat off it cannot fire.
 #
 # The rig's own failures were of two shapes (task 096, task 098's tiled run):
 #   S1  a Tab landed on the WRONG stop (the Dashboard's third Tab, from the search
@@ -200,6 +201,8 @@ for (( k = 5; k < 5 + tabs; k++ )); do
         {
             if [[ "$vstate" == void ]]; then
                 printf '\nVOID KEYSTROKE at Tab %s: held %s ms (%s); the application would have received ~%s repeated Tab(s).\n' "$k" "$vhold" "${vrest#* }" "${vrest%% *}"
+            elif [[ "${vrest:-}" == none ]]; then
+                printf '\nUNACCOUNTED KEYSTROKE at Tab %s: no key press had reached the application'"'"'s log after the wait and 2 s of asking, so what the key did cannot be certified.\n' "$k"
             else
                 printf '\nUNDECIDED KEYSTROKE at Tab %s: still down after %s ms (a floor) and below the %s ms delay after 2 s of asking; the press was read very late.\n' "$k" "$vhold" "$kdelay"
             fi

@@ -390,8 +390,11 @@ entry point passes nothing. The second layer is `key-stress.sh` only (task 104):
 advertised `repeat_info` once, from the application's wire log, and, if repeat is
 ever on, waits the delay plus 100 ms after each Tab and **stops before any frame is
 captured** on a key that was released after at least the delay **or is still down
-at it** (a floor: time since the press, a lower bound, reported as one; a key down but
-below the delay is asked about again for 2 s and then stops the run as undecided). A
+at it** (a floor: time since the press, a lower bound, reported as one) **or has no press in
+the log at all** (an unaccounted keystroke: the application had not yet read it, which
+happened 1.6 s after the send in two of task 097's five anomalies). A key down but
+below the delay, or not yet seen, is asked about again for 2 s and then stops the
+run as undecided. A
 key still down has to count because at the moment a probe looks, the release of a hold
 that matters has not arrived yet. The general path (`ux_app_step`) has no wire log and relies on the
 config. Whether Tab should filter `repeat` in the product is a design question and

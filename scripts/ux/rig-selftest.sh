@@ -198,6 +198,16 @@ printf '[10:00:03.653000] wl_keyboard#19.key(10, 3653, 15, 0)\n' >> "$fake"
 expect ok "a 653 ms Tab WITH its release is VOID, exact, with its repeats counted" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:04.000000) == "void 653.0 2 exact" ]]' _ "$script_dir" "$fake" "$(stat -c %s "$fake")"
 printf '[10:00:05.000000] wl_keyboard#19.key(11, 5000, 15, 1)\n[10:00:05.100000] wl_keyboard#19.key(12, 5100, 15, 0)\n' > "$work/wl-short.log"
 expect ok "a 100 ms Tab with its release is ok, exact" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:05.500000) == "ok 100.0 exact" ]]' _ "$script_dir" "$work/wl-short.log" "$(stat -c %s "$work/wl-short.log")"
+# Task 105 (D-99): a window with NOTHING in it. The press can be read by the
+# application well after the send (1.6 s in two of task 097's five anomalies), so an
+# empty window is "cannot see", never "ok": pending with repeat on; ok with repeat off,
+# so the evidence path can never false-stop.
+printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n' > "$work/wl-empty.log"
+expect ok "an EMPTY window with repeat on is pending (unaccounted), not ok" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:00.700000) == "pending 0.0 none" ]]' _ "$script_dir" "$work/wl-empty.log" "$(stat -c %s "$work/wl-empty.log")"
+expect ok "…with repeat off (rate 0) it is ok however long nothing was seen" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 0 600 10:00:09.000000) == "ok 0.0 exact" ]]' _ "$script_dir" "$work/wl-empty.log" "$(stat -c %s "$work/wl-empty.log")"
+printf '[10:00:00.000000] wl_keyboard#19.repeat_info(25, 600)\n[10:00:03.000000] wl_keyboard#19.key(9, 3000, 15, 0)\n' > "$work/wl-relonly.log"
+expect ok "a release with no press in the window is unaccounted too (pending)" bash -c '[[ $(python3 "$1/key-stress.py" void "$2" 0 "$3" 25 600 10:00:04.000000) == "pending 0.0 none" ]]' _ "$script_dir" "$work/wl-relonly.log" "$(stat -c %s "$work/wl-relonly.log")"
+expect ok "key-stress.sh words the unaccounted stop as what it is" grep -q 'UNACCOUNTED KEYSTROKE' "$script_dir/key-stress.sh"
 # Boundary convention (a release at exactly the delay is a race, so this is not a
 # measurement): held for exactly the delay is void, as `repeats` says it has had its
 # first repeat. Without this row `>=` and `>` in the detector are the same.
