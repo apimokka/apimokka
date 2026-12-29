@@ -397,7 +397,19 @@ below the delay, or not yet seen, is asked about again for 2 s and then stops th
 run as undecided. A
 key still down has to count because at the moment a probe looks, the release of a hold
 that matters has not arrived yet. The general path (`ux_app_step`) has no wire log and relies on the
-config. Whether Tab should filter `repeat` in the product is a design question and
+config.
+
+**What the manifest's key-repeat line is evidence of (task 106).** It states what the
+*config* does, like the pointer section states what the shield's own log shows, but the
+two are not the same standard. `repeat-rate 0` being in the config is **checked** (the
+order check, and the refusal in `ux_start_nested_compositor`). That niri turns it into
+`repeat_info(0, …)` and winit into `RepeatInfo::Disable` is **derived**: shown once, in
+task 103's `d103a` run, and not re-observed per run. So the line means *the config
+disables key repeat*, not *the application was told repeat is off*. **Carried to the next
+evidence run, whatever it is for:** set `UX_APP_WAYLAND_DEBUG=1`, keep the log, and
+report the wall-time delta against `d103a`; if the cost is negligible, the manifest gains
+the last `repeat_info` the application actually received and the derivation becomes an
+observation. No run is spent on it. Whether Tab should filter `repeat` in the product is a design question and
 is not the rig's.
 
 **A diagnostic, not an entry point (task 097, D-96).** `key-stress.sh` presses Tab
