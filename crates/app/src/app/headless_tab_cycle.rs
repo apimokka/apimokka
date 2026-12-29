@@ -2,9 +2,7 @@
 //! with no compositor in the room?
 //!
 //! The rig has seen, in four runs of five, a Tab from the Dashboard's search
-//! stop land on "Create" instead of the workspace list. `focus_adjacent_region`
-//! does that if and only if `valid_focused_region()` is `None`, i.e. when
-//! `focused_region` is not one of the four stops. Every writer of
+//! stop land on "Create" instead of the workspace list. Every writer of
 //! `focused_region` is reached from `update`, and the only subscription is keys,
 //! so the model *should* be deterministic. These tests ask whether it is, over
 //! thousands of Tabs, under the path that is closest to the runtime that a test
@@ -25,6 +23,26 @@
 //! What it does not have: a window, a compositor, winit's event loop and its
 //! timing, redraw requests, the clock (the caret blink), and a pointer. Those
 //! are the next task's list if this comes back clean.
+//!
+//! CORRECTED 2026-12-29 (task 102 review §4). This module was written on the
+//! premise that `focus_adjacent_region` reaches an earlier stop *if and only
+//! if* `valid_focused_region()` is `None`. **That is false**, and the rig's own
+//! anomaly table disproves it: the `None` branch lands on `order.first()`, one
+//! fixed region, and the five recorded anomalies land on two different ones
+//! (four Search -> Create, one **Pins -> Workspaces**). All five are a move of
+//! **-1 mod 4** -- which is also **+3 mod 4**, and the timing in the same log
+//! picks the second reading. Every anomaly, and only an anomaly, is a Tab whose
+//! press->release gap crosses the compositor's `repeat_info(25, 600)` delay
+//! (653, 997, 998, 999, 1000 ms; the longest clean Tab in the run is 583 ms).
+//! winit synthesises key repeat client-side on a timer, so **the repeats never
+//! appear on the wire**, iced carries `repeat` through, and
+//! `global_key_message_on` passes a repeated Tab straight to `TabPressed` --
+//! `Enter` filters `repeat`, Tab deliberately does not (task 089/D-84). A hold
+//! of 653 ms is 2 repeats (3 moves, +3) and ~997 ms is 10 (11 moves, +3).
+//! So D-96 is **one keystroke arriving as several**, not a model that wanders,
+//! and these tests are right to be green: `update` does exactly what it is told.
+//! They cannot reach it, because `Runtime::tap` models the keystroke the rig
+//! *intended* -- see the note on `tap`.
 //!
 //! Boundary decision: single-responsibility — one harness and the cycle it
 //! drives; it does not belong with the layout matrix or the typing cases, which
@@ -186,6 +204,11 @@ impl Runtime {
     }
 
     fn tap(&mut self, key: Named) {
+        // NOTE (task 102 review §4): this builds the keystroke the rig
+        // *intended* — one press, one release, no modifier, `repeat` unset. The
+        // application in the window received neither: D-96 is a Tab held past
+        // the 600 ms repeat delay, arriving as several `TabPressed` in a row.
+        // Task 103 gives the harness `repeat` (and a modifier) as variables.
         let text = (key == Named::Tab).then_some(self.tab_text).flatten();
         let mut press = press_key(KbKey::Named(key), text.map(Into::into));
         if let Event::Keyboard(iced::keyboard::Event::KeyPressed { modifiers, .. }) = &mut press {
