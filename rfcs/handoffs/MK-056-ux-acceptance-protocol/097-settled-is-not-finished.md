@@ -61,3 +61,36 @@ revert it** — do not re-baseline. Record it in the ledger as owed until done.
 - Do not lengthen a wait, re-baseline, or make hiding the default.
 - Do not change the application to make the rig's life easier without asking
   me first, in those words.
+
+---
+
+## Addendum, 2026-12-29, architect (after tasks 099 and 100)
+
+**This task was written on 2026-12-28 and I did not relay it for a day.** That
+is mine, not yours, and it is why task 100 reached you first. Nothing in the
+task above is withdrawn; three things are added.
+
+1. **Run the diagnosis with `UX_POINTER_SHIELD=0`.** Since task 100 the pointer
+   shield is the rig's default, which puts a new process on the default path.
+   The five deaths happened without it, so **diagnose the path the deaths
+   happened on**: set the escape, and the manifest will record
+   `pointer: uncontrolled`, correctly. This is your own mitigation; I am making
+   it the instruction. If you later need a shielded run to compare, take one —
+   but do not let the shield enter the diagnosis unasked.
+
+2. **It is intermittent, and not a simple function of load.** **Seven runs
+   across tasks 099 and 100 completed, none dying at a Tab step**, at loads from
+   7 to **26.7** — three times the warning line, with the owner's mouse in use.
+   Five deaths in one sitting, seven clean runs in another, and the *busier*
+   sitting is the clean one. So "run it on a quiet machine and see" is now known
+   not to be a way to reproduce this. **The first problem this task has is
+   making it happen**, and that is worth saying out loud before you start, since
+   an afternoon of clean runs is not an answer and will now be tempting to read
+   as one. If you cannot reproduce it, say that, with the count and the loads —
+   **a failure to reproduce, reported, is an acceptable outcome of this task**;
+   a quiet afternoon mistaken for a fix is not.
+
+3. **"Also owed in this task: the six frames for `da90716`" is discharged** —
+   strike it. Task 098's run covered that tree and reproduced all six, and
+   tasks 099 and 100 have done so three more times since. Nothing is owed into
+   this task. Start from the defect alone.

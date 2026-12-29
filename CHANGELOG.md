@@ -58,14 +58,15 @@ for four days of it.
 
 ### Internal
 
-- **The capture rig can keep the mouse out of its own photographs.** The host's
-  pointer reached the application wherever it happened to rest, so a reference
-  frame could carry a hovered control nobody chose — once, a Settings frame came
-  back with a dropdown's border painted by iced's hover style. An opt-in
-  transparent overlay now takes the pointer before the application starts, and
-  **logs whether the pointer was over the window at all**, which a frame that
-  matches its baseline cannot say. The six reference frames are byte-identical
-  with it and without it (D-91).
+- **The capture rig keeps the mouse out of its own photographs, and says so.**
+  The host's pointer reached the application wherever it happened to rest, so a
+  reference frame could carry a hovered control nobody chose — once, a Settings
+  frame came back with a dropdown's border painted by iced's hover style. A
+  transparent overlay now takes the pointer before the application starts, by
+  default, and **logs whether the pointer was over the window at all** — which a
+  frame that matches its baseline cannot say. The frame manifest records what it
+  saw, so a reference set states one more of the inputs it depended on. The six
+  reference frames are byte-identical with it and without it (D-91).
 - **The capture rig waits for a state, not a duration.** Every fixed pause is
   gone from the drive path: one primitive polls until the frame has changed
   and held still, and on its deadline it **deletes the checkpoint and dies
