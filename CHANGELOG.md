@@ -58,6 +58,12 @@ for four days of it.
 
 ### Internal
 
+- **The capture rig uses the window the owner asked for, without being asked.**
+  The host window defaulted to floating, so a static window had to be requested
+  by hand every run and a run that forgot put a floating window on the owner's
+  screen. The default is now the static, tiled window; floating remains for
+  hidden mode. The six reference frames come back byte-identical from a run that
+  sets nothing at all (D-97).
 - **The capture rig keeps the mouse out of its own photographs, and says so.**
   The host's pointer reached the application wherever it happened to rest, so a
   reference frame could carry a hovered control nobody chose — once, a Settings
