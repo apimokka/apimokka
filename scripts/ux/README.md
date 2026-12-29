@@ -369,6 +369,14 @@ as well) and so the 086 guard stays exercised. An unknown value is refused. The
 `02-settings` difference that once kept tiled from being the default was the
 host pointer over the nested window (task 099), not the window's state.
 
+**A diagnostic, not an entry point (task 097, D-96).** `key-stress.sh` presses Tab
+around the Dashboard's four-stop cycle and, after each press, classifies the frame
+against the four known states (`key-stress.py`), brackets the press in the application's
+own `WAYLAND_DEBUG=client` log (`UX_APP_STDERR` keeps the application's stderr), and
+captures again 3 s later with no input. It makes no frame of record, uses fixed waits on
+purpose (it measures; it does not drive), and defaults to the shield off, tiled. Its
+output is never a reference.
+
 **The pointer (task 099, D-90 / D-91).** The host's pointer reaches the nested
 compositor, and so the application, wherever the owner's mouse rests; a frame
 could therefore depend on a control hovered by it (tiled, `02-settings` once
