@@ -513,15 +513,30 @@ expect fail "an unknown UX_POINTER_SHIELD value is refused, not guessed" shield_
 says "must be 1 (the default) or 0" "…naming the two values"
 expect ok "run-configuration.sh asks ux_pointer_shield_wanted (not a bare variable test)" grep -q 'if ux_pointer_shield_wanted' "$script_dir/run-configuration.sh"
 # A refusal names how to stand it down, and says what that costs.
-no_tool() {
+#
+# The fake must say every OTHER tool is present, not only that this one is
+# absent: `ux_build_pointer_shield` checks wayland-scanner, gcc and pkg-config
+# in that order and dies on the first missing one, so a fake that only hides
+# gcc names gcc here (where all three are installed) and names wayland-scanner
+# on a CI runner (where none of them is). That made the case pass for the wrong
+# reason on this machine and fail on CI; the `says` check is what caught it.
+no_tool() { # no_tool <tool-to-hide>
     bash -c 'source "$1/lib.sh"
-        command() { if [[ "$1" == -v && "$2" == gcc ]]; then return 1; fi; builtin command "$@"; }
+        command() {
+            if [[ "$1" == -v ]]; then [[ "$2" == "$MISSING_TOOL" ]] && return 1; return 0; fi
+            builtin command "$@"
+        }
         ux_build_pointer_shield "$2"' _ "$script_dir" "$work"
 }
-expect fail "a missing build tool kills the run" no_tool
-says "needs gcc to build" "…naming the tool"
-says "UX_POINTER_SHIELD=0" "…and the escape"
-says "not evidence-grade" "…and what the escape costs"
+for _tool in wayland-scanner gcc pkg-config; do
+    MISSING_TOOL=$_tool
+    export MISSING_TOOL
+    expect fail "a missing $_tool kills the run" no_tool
+    says "needs $_tool to build" "…naming the tool that is missing, on any host"
+    says "UX_POINTER_SHIELD=0" "…and the escape"
+    says "not evidence-grade" "…and what the escape costs"
+done
+unset MISSING_TOOL
 expect fail "a shield that never maps still kills the run" shield_run shield-silent
 says "UX_POINTER_SHIELD=0" "…and names the escape too"
 # What the manifest is told about the pointer.
