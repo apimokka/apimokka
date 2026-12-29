@@ -989,7 +989,7 @@ ux_await_frame() {
     if [[ -z "$cand" ]]; then
         ux_die "waiting for: $state — the frame never left ${_aw_prev:0:12} in ${elapsed}s ($polls polls). Captured nothing (checkpoint removed). Either the key was lost or the application did not respond; the rig does not tell the two apart and does not replay."
     fi
-    ux_die "waiting for: $state — the frame changed but never held still for $need polls in ${elapsed}s ($polls polls, ${#distinct[@]} distinct frames). Something keeps redrawing, or a key is repeating. Captured nothing (checkpoint removed)."
+    ux_die "waiting for: $state — the frame changed but never held still for $need polls in ${elapsed}s ($polls polls, ${#distinct[@]} distinct frames). Something keeps redrawing. Captured nothing (checkpoint removed)."
 }
 
 # ux_evidence_capture <niri-socket> <window-id> <target-path> <prev-hash-var>

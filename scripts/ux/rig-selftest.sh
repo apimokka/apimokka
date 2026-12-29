@@ -499,7 +499,7 @@ says "Captured nothing" "…and that nothing was captured"
 says "does not tell the two apart and does not replay" "…and that it did not replay"
 expect ok "…the checkpoint is gone" test ! -e "$work/ckpt.png"
 expect fail "a frame that keeps changing never counts as held still" env CYCLE=1 UX_WAIT_DEADLINE=1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames B C D; await change A"
-says "never held still" "…and says it kept changing (a repeating key, a redraw)"
+says "never held still" "…and says the frame changed but did not settle"
 expect fail "a change that goes back to the previous frame is not a new state" env UX_WAIT_DEADLINE=1 bash -c "$(declare -f await frames); work='$work'; script_dir='$script_dir'; frames B A; await change A"
 says "never left" "…it did not settle on the old frame"
 expect fail "the deliverable capture must reproduce the settled frame" bash -c '

@@ -325,16 +325,16 @@ the application then *looks like*:
    *nested compositor* has the requests; its exit status says nothing about
    whether the *application* saw either. Task 087 saw a lost release under
    load: the application then received 25 Hz repeats with nobody holding the
-   key. **The general path has no key-up signal, and that is the claim worth
-   keeping.** Everything that writes a frame of record (`ux_app_step` and what
-   sits on it) keeps no wire log and reads no key state. The diagnostic does
-   read it, narrowly: `key-stress.sh` only, from the application's own wire
-   log, after the fact, and only under `UX_APP_WAYLAND_DEBUG=1` (see the
-   key-repeat section below for what it does with it). A lost release of an
-   *ordinary* key now has no visible consequence, and needs none: since task
-   103 every nested compositor runs `repeat-rate 0`, so winit arms no timer, a
-   key it believes is still down does nothing, and Tab, Return and the arrows
-   act on the press. The hazard was removed, not detected, and a lost release
+   key. **The general path has no key-up signal.** Everything that writes a
+   frame of record (`ux_app_step` and what    sits on it) keeps no wire log
+   and reads no key state. The diagnostic does    read it, narrowly:
+   `key-stress.sh` only, from the application's own wire    log, after the
+   fact, and only under `UX_APP_WAYLAND_DEBUG=1` (see the    key-repeat
+   section below for what it does with it). A lost release of an    *ordinary*
+   key now has no visible consequence, and needs none: since task    103 every
+   nested compositor runs `repeat-rate 0`, so winit arms no timer, a    key it
+   believes is still down does nothing, and Tab, Return and the arrows    act
+   on the press. The hazard was removed, not detected, and a lost release
    can still happen (D-82 is open). **A lost release of a modifier is not
    harmless:** the compositor computes modifier state itself and keeps sending
    `mods_depressed` with the bit set, so every later key is the shifted one,
