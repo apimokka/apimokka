@@ -73,6 +73,14 @@ for four days of it.
   frame that matches its baseline cannot say. The frame manifest records what it
   saw, so a reference set states one more of the inputs it depended on. The six
   reference frames are byte-identical with it and without it (D-91).
+- **One keystroke is one keystroke.** Under load a Tab could stay down past the
+  compositor's repeat delay; winit then synthesises the repeats on a client-side
+  timer, where no wire log can see them, and the application counts each as a
+  fresh press — so one rig keystroke moved the keyboard cursor several stops and
+  a capture run died on a screen nobody had chosen. Every nested compositor the
+  rig starts now disables key repeat, and one that does not is refused rather
+  than started. The frame manifest says which it was. The application's own key
+  handling is unchanged: it did what it was told (D-96).
 - **The capture rig waits for a state, not a duration.** Every fixed pause is
   gone from the drive path: one primitive polls until the frame has changed
   and held still, and on its deadline it **deletes the checkpoint and dies
