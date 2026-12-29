@@ -1027,7 +1027,23 @@ ux_renderer_evidence() {
 # also an instrument: its log says whether the host's pointer was over the
 # window at all, which a frame that matches its baseline cannot.
 #
-# OPT-IN (`UX_POINTER_SHIELD=1`) until the owner and architect accept it.
+# DEFAULT ON (task 100); `UX_POINTER_SHIELD=0` is the documented escape and the
+# frames are then not evidence-grade. The manifest says which it was and what the
+# shield saw (`ux_pointer_provenance`), so a reviewer need not know a side log
+# exists. A shield that cannot be built or does not map still kills the run: an
+# unshielded run must never be mistaken for a shielded one.
+
+_ux_shield_escape="set UX_POINTER_SHIELD=0 to run without it (the frames are then not evidence-grade)"
+
+# ux_pointer_shield_wanted: status 0 = start the shield (unset or 1), 1 = do not
+# (0). Anything else is refused, not guessed at.
+ux_pointer_shield_wanted() {
+    case "${UX_POINTER_SHIELD:-1}" in
+        1) return 0 ;;
+        0) return 1 ;;
+        *) ux_die "UX_POINTER_SHIELD must be 1 (the default) or 0, not '${UX_POINTER_SHIELD}'" ;;
+    esac
+}
 
 # ux_build_pointer_shield <out-dir> -> prints the built binary's path.
 ux_build_pointer_shield() {
@@ -1035,19 +1051,19 @@ ux_build_pointer_shield() {
     src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/pointer-shield"
     local tool
     for tool in wayland-scanner gcc pkg-config; do
-        command -v "$tool" >/dev/null 2>&1 || ux_die "UX_POINTER_SHIELD=1 needs $tool to build the shield (not found)"
+        command -v "$tool" >/dev/null 2>&1 || ux_die "the pointer shield needs $tool to build (not found); $_ux_shield_escape"
     done
-    pkg-config --exists wayland-client || ux_die "UX_POINTER_SHIELD=1 needs the wayland-client development files (pkg-config wayland-client)"
+    pkg-config --exists wayland-client || ux_die "the pointer shield needs the wayland-client development files (pkg-config wayland-client); $_ux_shield_escape"
     local work="$out_dir/_pointer-shield"
     mkdir -p -- "$work"
     wayland-scanner client-header "$src/wlr-layer-shell-unstable-v1.xml" "$work/wlr-layer-shell-client-protocol.h" &&
         wayland-scanner private-code "$src/wlr-layer-shell-unstable-v1.xml" "$work/layer-protocol.c" &&
         wayland-scanner private-code "$src/xdg-shell.xml" "$work/xdg-protocol.c" ||
-        ux_die "wayland-scanner failed on the vendored protocol XML"
+        ux_die "wayland-scanner failed on the vendored protocol XML; $_ux_shield_escape"
     # shellcheck disable=SC2046 # pkg-config prints several words on purpose
     gcc -O1 -Wall -Wextra -I"$work" -o "$work/pointer-shield" "$src/pointer-shield.c" \
         "$work/layer-protocol.c" "$work/xdg-protocol.c" $(pkg-config --cflags --libs wayland-client) ||
-        ux_die "the pointer shield did not compile"
+        ux_die "the pointer shield did not compile; $_ux_shield_escape"
     printf '%s\n' "$work/pointer-shield"
 }
 
@@ -1066,12 +1082,12 @@ ux_start_pointer_shield() {
     local tick=0 max=${UX_SHIELD_SETTLE_TICKS:-40}
     while (( tick < max )); do
         grep -q '^READY' "$log" 2>/dev/null && break
-        grep -q '^error' "$log" 2>/dev/null && ux_die "the pointer shield failed: $(grep '^error' "$log" | head -1)"
-        ux_process_alive "$pid" || ux_die "the pointer shield exited before it mapped (see $log)"
+        grep -q '^error' "$log" 2>/dev/null && ux_die "the pointer shield failed: $(grep '^error' "$log" | head -1); $_ux_shield_escape"
+        ux_process_alive "$pid" || ux_die "the pointer shield exited before it mapped (see $log); $_ux_shield_escape"
         sleep 0.25
         tick=$(( tick + 1 ))
     done
-    grep -q '^READY' "$log" 2>/dev/null || ux_die "the pointer shield did not map within $(( max / 4 )) s (see $log)"
+    grep -q '^READY' "$log" 2>/dev/null || ux_die "the pointer shield did not map within $(( max / 4 )) s (see $log); $_ux_shield_escape"
     ux_log "pointer shield pid $pid mapped: $(grep '^READY' "$log")"
     printf '%s %s\n' "$pid" "$log"
 }
@@ -1082,4 +1098,27 @@ ux_stop_pointer_shield() {
     [[ -n "$pid" ]] || return 0
     ux_kill_app "$pid"
     ux_log "pointer shield saw: $(grep -E '^(pointer-enter|summary)' "$log" 2>/dev/null | tr '\n' ';')"
+}
+
+# ux_pointer_provenance [<shield-log>]: what the manifest must say about the
+# pointer. Without a log (the shield is off) it is a plain
+# "uncontrolled"; with one, what the shield saw, as it logged it.
+#
+# A shield that mapped and saw NO enter is not a failure and must not read like
+# one: the owner's mouse was elsewhere, so nothing in the frames could have
+# depended on it either way. It is said as what it is.
+ux_pointer_provenance() {
+    local log=${1:-}
+    if [[ -z "$log" ]]; then
+        printf 'pointer: uncontrolled (UX_POINTER_SHIELD=0)\n'
+        return 0
+    fi
+    printf 'pointer: controlled (a transparent overlay took the pointer before the application started)\n'
+    grep -m1 '^READY' "$log" 2>/dev/null | sed 's/^/shield: /'
+    if grep -q '^pointer-enter' "$log" 2>/dev/null; then
+        grep '^pointer-enter' "$log"
+    else
+        printf 'no pointer-enter: the host pointer was not over the window, so nothing here could have depended on it\n'
+    fi
+    grep -m1 '^summary' "$log" 2>/dev/null || printf 'summary: not written (the shield did not exit cleanly)\n'
 }

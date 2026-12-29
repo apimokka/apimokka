@@ -503,7 +503,44 @@ says "the pointer shield failed" "…for that reason"
 expect fail "a shield that never maps is refused" shield_run shield-silent
 says "did not map within" "…for that reason"
 expect ok "the proof script never floats the host window" grep -q '^export UX_HOST_WINDOW=tiled' "$script_dir/pointer-shield-proof.sh"
-expect ok "the shield is opt-in, not a default" bash -c '! grep -nE "UX_POINTER_SHIELD:-1|UX_POINTER_SHIELD=\\$\{" "$1"' _ "$script_dir/run-configuration.sh"
+# Task 100: the shield is the DEFAULT, and the escape is pinned in both directions
+# (the guard's job is unchanged: the setting must be what we think it is).
+shield_wanted() { env "$@" bash -c 'source "$1/lib.sh"; ux_pointer_shield_wanted' _ "$script_dir"; }
+expect ok "the shield is the default (UX_POINTER_SHIELD unset)" shield_wanted -u UX_POINTER_SHIELD
+expect ok "UX_POINTER_SHIELD=1 starts it" shield_wanted UX_POINTER_SHIELD=1
+expect fail "UX_POINTER_SHIELD=0 turns it off" shield_wanted UX_POINTER_SHIELD=0
+expect fail "an unknown UX_POINTER_SHIELD value is refused, not guessed" shield_wanted UX_POINTER_SHIELD=maybe
+says "must be 1 (the default) or 0" "…naming the two values"
+expect ok "run-configuration.sh asks ux_pointer_shield_wanted (not a bare variable test)" grep -q 'if ux_pointer_shield_wanted' "$script_dir/run-configuration.sh"
+# A refusal names how to stand it down, and says what that costs.
+no_tool() {
+    bash -c 'source "$1/lib.sh"
+        command() { if [[ "$1" == -v && "$2" == gcc ]]; then return 1; fi; builtin command "$@"; }
+        ux_build_pointer_shield "$2"' _ "$script_dir" "$work"
+}
+expect fail "a missing build tool kills the run" no_tool
+says "needs gcc to build" "…naming the tool"
+says "UX_POINTER_SHIELD=0" "…and the escape"
+says "not evidence-grade" "…and what the escape costs"
+expect fail "a shield that never maps still kills the run" shield_run shield-silent
+says "UX_POINTER_SHIELD=0" "…and names the escape too"
+# What the manifest is told about the pointer.
+printf 'READY 1280x720\npointer-enter 521 572\nsummary enters=1 leaves=0 motions=0 buttons=0 axes=0\n' > "$work/ptr-enter"
+printf 'READY 1280x720\nsummary enters=0 leaves=0 motions=0 buttons=0 axes=0\n' > "$work/ptr-none"
+prov() { bash -c 'source "$1/lib.sh"; ux_pointer_provenance "${@:2}"' _ "$script_dir" "$@"; }
+expect ok "provenance with the shield off says uncontrolled" prov
+says "pointer: uncontrolled (UX_POINTER_SHIELD=0)" "…exactly"
+expect ok "provenance carries the shield's own enter and summary" prov "$work/ptr-enter"
+says "pointer: controlled" "…controlled"
+says "pointer-enter 521 572" "…the enter"
+says "summary enters=1" "…the summary"
+expect ok "a shield that saw no enter says so as a fact" prov "$work/ptr-none"
+says "no pointer-enter: the host pointer was not over the window" "…not as a failure"
+cp "$work/out" "$work/ptr-none-out" # `expect` truncates $work/out before it runs anything
+expect fail "…and it does not read like a failure (no fail/error/warn in it)" grep -qiE "fail|error|warn" "$work/ptr-none-out"
+printf 'READY 1280x720\n' > "$work/ptr-nosummary"
+expect ok "a shield that wrote no summary says that" prov "$work/ptr-nosummary"
+says "summary: not written" "…rather than leaving it out"
 
 # The guard and its refusals never reached a display tool either.
 if [[ -e "$work/stub-calls" ]]; then

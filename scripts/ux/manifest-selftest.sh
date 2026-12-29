@@ -54,6 +54,24 @@ expect 0 "a darkened light frame is light"     --theme light "${common[@]}" "$wo
 expect 1 "missing frame fails"                 --theme hclight "${common[@]}" "$work/a.png" "$work/nope.png"
 expect 0 "hcdark frame passes as hcdark"       --theme hcdark "${common[@]}" "$work/dark.png"
 
+# Task 100: the manifest says what the pointer was. Whatever the caller passes is
+# copied in; a caller that passes nothing is recorded as UNCONTROLLED, never left
+# silent and never as controlled.
+has() { # has <label> <substring> <manifest>
+    if grep -qF -- "$2" "$3"; then printf 'ok    %s\n' "$1"; else printf 'WRONG %s: manifest lacked %q\n' "$1" "$2"; fail=1; fi
+}
+printf 'pointer: controlled (a transparent overlay took the pointer before the application started)\npointer-enter 521 572\nsummary enters=1 leaves=0 motions=0 buttons=0 axes=0\n' > "$work/pointer.txt"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --pointer "$work/pointer.txt" "$work/a.png" >/dev/null 2>&1
+has "--pointer: the controlled line is in the manifest" "- pointer: controlled" "$work/m.md"
+has "--pointer: the enter is in the manifest" "- pointer-enter 521 572" "$work/m.md"
+has "--pointer: the summary is in the manifest" "- summary enters=1" "$work/m.md"
+printf 'pointer: uncontrolled (UX_POINTER_SHIELD=0)\n' > "$work/pointer-off.txt"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --pointer "$work/pointer-off.txt" "$work/a.png" >/dev/null 2>&1
+has "--pointer: the escape is recorded as uncontrolled" "- pointer: uncontrolled (UX_POINTER_SHIELD=0)" "$work/m.md"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" "$work/a.png" >/dev/null 2>&1
+has "no --pointer: recorded as not recorded and uncontrolled" "not recorded by this entry point (uncontrolled)" "$work/m.md"
+if grep -qF "controlled (a transparent" "$work/m.md"; then printf 'WRONG no --pointer must never read as controlled\n'; fail=1; else printf 'ok    …and never as controlled\n'; fi
+
 if (( fail )); then
     printf 'manifest self-test FAILED\n'; exit 1
 fi

@@ -373,7 +373,8 @@ not proved. Re-baselining is not the rig's decision.
 compositor, and so the application, wherever the owner's mouse rests; a frame
 could therefore depend on a control hovered by it (tiled, `02-settings` once
 came back with the Language pick_list's border painted by iced's hover style).
-`UX_POINTER_SHIELD=1` (OPT-IN, until the owner and architect accept it) maps a
+The pointer shield (**the default since task 100**; `UX_POINTER_SHIELD=0` is the
+escape, and the frames are then not evidence-grade) maps a
 fully transparent overlay-layer surface over the whole nested output *before*
 the application starts (`pointer-shield/pointer-shield.c`, built per run with
 `wayland-scanner` and `gcc`; the layer-shell and xdg-shell XML are vendored
@@ -389,6 +390,22 @@ the region under the pointer is still with the shield up *and* changes with it
 down, and 3 (not discriminating) if the pointer was never over the window. Its
 fixed waits (1 s, 1.5 s) are not in the drive path and cannot produce a false
 pass: a wait too short gives a FAIL, never a PASS.
+
+**The manifest says what the pointer was** (task 100): `<name>-MANIFEST.md` has a
+"Pointer at capture" section, from `<name>-POINTER.txt`: with the shield, its own
+`pointer-enter X Y` and `summary` lines (or, if it saw none, *no pointer-enter:
+the host pointer was not over the window*, which is a fact and not a failure: the
+owner's mouse was elsewhere); with `UX_POINTER_SHIELD=0`, `pointer: uncontrolled
+(UX_POINTER_SHIELD=0)`; from an entry point that does not pass it,
+`not recorded by this entry point (uncontrolled)`, never a silent gap. A shield
+that cannot be built or does not map **kills the run**, naming the escape: an
+unshielded run must not be mistakable for a shielded one.
+
+**The shield swallows pointer buttons as well as motion.** No rig step clicks
+(keyboard only, through `wtype`, which the shield does not touch because it asks
+for no keyboard focus). **A future rig step that clicks must stop the shield
+first** (`ux_stop_pointer_shield`), or the click lands on the overlay and not on
+the application.
 
 ## Known limitations, stated rather than hidden
 

@@ -3,3 +3,12 @@ Copyright 2026 nabbisen
 
 This product is licensed under the Apache License, Version 2.0.
 See LICENSE for the full license text.
+
+This repository's GUI test rig vendors two Wayland protocol descriptions, each
+under its own permission notice, retained in the file:
+  scripts/ux/pointer-shield/wlr-layer-shell-unstable-v1.xml
+    from wlr-protocols (https://gitlab.freedesktop.org/wlroots/wlr-protocols),
+    Copyright (c) 2017 Drew DeVault (MIT-style permission notice).
+  scripts/ux/pointer-shield/xdg-shell.xml
+    from wayland-protocols (https://gitlab.freedesktop.org/wayland/wayland-protocols),
+    Copyright (c) 2008-2017 Kristian Hogsberg, Intel, Samsung, Red Hat and others (MIT).

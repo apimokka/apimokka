@@ -12,8 +12,11 @@
 #     (a name asserting a theme its pixels contradict).
 #
 # Usage: bash scripts/ux/manifest.sh --theme <light|dark|hclight|hcdark> \
-#          --renderer <wgpu|software> [--machine <machine.env>] \
+#          --renderer <wgpu|software> [--machine <machine.env>] [--pointer <file>] \
 #          --out <manifest.md> frame.png[@overlay]...
+#
+# --pointer (task 100): a text file of what the pointer was (the shield's
+# provenance, or `pointer: uncontrolled`), copied into the manifest the same way.
 #
 # --machine (task 072): the record `ux_machine_guard` wrote at launch (load
 # average, GPU busy, render-node holders). It is copied into the manifest so
@@ -36,7 +39,7 @@
 set -uo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || exit 2
-theme= renderer= out= machine=
+theme= renderer= out= machine= pointer=
 frames=()
 while (( $# > 0 )); do
     case "$1" in
@@ -44,6 +47,7 @@ while (( $# > 0 )); do
         --renderer) renderer=$2; shift 2 ;;
         --out) out=$2; shift 2 ;;
         --machine) machine=$2; shift 2 ;;
+        --pointer) pointer=$2; shift 2 ;;
         *) frames+=("$1"); shift ;;
     esac
 done
@@ -77,6 +81,13 @@ declare -A seen
         if [[ -s "$machine" ]]; then sed 's/^/- `/; s/=/` = /' "$machine"; else printf -- '- not recorded\n'; fi
         printf '\n'
     fi
+    # Task 100: the pointer is an input to every frame (a hovered control paints
+    # differently), so a frame set says what it depended on. A caller that does
+    # not pass --pointer is saying nothing about it; that is recorded as what it
+    # is, never as "controlled".
+    printf 'Pointer at capture (task 100):\n\n'
+    if [[ -n "$pointer" && -s "$pointer" ]]; then sed 's/^/- /' "$pointer"; else printf -- '- pointer: not recorded by this entry point (uncontrolled)\n'; fi
+    printf '\n'
     printf '| Frame | MD5 | Ground pixel | Check |\n|---|---|---|---|\n'
 } > "$out"
 

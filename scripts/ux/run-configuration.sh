@@ -234,10 +234,11 @@ host_win_id=$(ux_host_window_id_for_pid "$nested_pid" 10) ||
 ux_host_place_window "$host_win_id" "$width" "$height"
 ux_expect_requested_geometry "$host_win_id" "$nested_sock" "$width" "$height"
 
-# Task 099 (opt-in): a transparent overlay that takes the pointer, so the frame
-# does not depend on where the owner's mouse rests. Mapped BEFORE the app, so the
+# Tasks 099/100 (default on; UX_POINTER_SHIELD=0 is the escape): a transparent
+# overlay that takes the pointer, so the frame does not depend on where the
+# owner's mouse rests. Mapped BEFORE the app, so the
 # app is never under the pointer, not even for an instant.
-if [[ "${UX_POINTER_SHIELD:-}" == 1 ]]; then
+if ux_pointer_shield_wanted; then
     read -r shield_pid shield_log < <(ux_start_pointer_shield "$nested_display" "$out_dir")
 fi
 
@@ -463,10 +464,22 @@ if [[ -n "$long_name" ]]; then
     fi
 fi
 
+# Task 100: the pointer's provenance goes where the frames are. Every frame has
+# been captured by now, so the shield is stopped here (which also returns the
+# pointer to the application, harmlessly) to read the summary it writes on exit.
+shield_summary_log=
+if [[ -n "${shield_pid:-}" ]]; then
+    ux_stop_pointer_shield "$shield_pid" "$shield_log"
+    shield_pid=
+    shield_summary_log=$shield_log
+fi
+ux_pointer_provenance "$shield_summary_log" >"$out_dir/${name}-POINTER.txt"
+
 # Frame integrity: names, MD5s and measured ground, failing the run on a
 # duplicated frame or a theme contradicted by its own pixels.
 bash "$script_dir/manifest.sh" --theme "$theme" --renderer "$renderer" \
     --machine "$out_dir/${name}-MACHINE.env" \
+    --pointer "$out_dir/${name}-POINTER.txt" \
     --out "$out_dir/${name}-MANIFEST.md" \
     "$out_dir/${name}-00-launch.png@overlay" \
     "$out_dir/${name}-01-routes.png" \
@@ -495,6 +508,7 @@ cat >"$out_dir/${name}-RESULTS.md" <<EOF
 | Window size (measured, physical) | ${physical_w}x${physical_h} |
 | PNG physical size (cross-check, drawer frame) | $png_physical |
 | Input method | keyboard (wtype on the nested compositor's socket) |
+| Pointer | $(head -1 "$out_dir/${name}-POINTER.txt" | sed 's/^pointer: //') (see the manifest) |
 | Renderer (requested / measured) | $renderer / $renderer_measured |
 | Backend (measured) | $backend_measured |
 | Entry state | Returning (opened the mock's default workspace) |
