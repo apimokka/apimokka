@@ -5138,6 +5138,10 @@ mod tests_headless;
 mod tests_rig_premise;
 
 #[cfg(test)]
+#[path = "app/headless_tab_cycle.rs"]
+mod tests_tab_cycle;
+
+#[cfg(test)]
 #[path = "app/filled_control_text_tests.rs"]
 mod filled_control_text_tests;
 
