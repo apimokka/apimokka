@@ -325,14 +325,25 @@ the application then *looks like*:
    *nested compositor* has the requests; its exit status says nothing about
    whether the *application* saw either. Task 087 saw a lost release under
    load: the application then received 25 Hz repeats with nobody holding the
-   key. The rig has **no signal for a key being up**: no tool in this
-   directory reads key state, and the application exposes none. What it can
-   see is a consequence — a repeating Tab or arrow keeps changing the frame,
-   so the wait dies with "never held still" — and what it cannot is a
-   repeating Return, because the application now ignores repeats of
-   activation (D-84, task 089), which is correct and leaves nothing to see.
-   This changes what can be claimed about every key-driven capture: *the
-   key took effect*, never *the key was released*.
+   key. **The general path has no key-up signal, and that is the claim worth
+   keeping.** Everything that writes a frame of record (`ux_app_step` and what
+   sits on it) keeps no wire log and reads no key state. The diagnostic does
+   read it, narrowly: `key-stress.sh` only, from the application's own wire
+   log, after the fact, and only under `UX_APP_WAYLAND_DEBUG=1` (see the
+   key-repeat section below for what it does with it). A lost release of an
+   *ordinary* key now has no visible consequence, and needs none: since task
+   103 every nested compositor runs `repeat-rate 0`, so winit arms no timer, a
+   key it believes is still down does nothing, and Tab, Return and the arrows
+   act on the press. The hazard was removed, not detected, and a lost release
+   can still happen (D-82 is open). **A lost release of a modifier is not
+   harmless:** the compositor computes modifier state itself and keeps sending
+   `mods_depressed` with the bit set, so every later key is the shifted one,
+   and the rig's only signal for that is item 1's blind spot, a change to the
+   wrong state. Task 102's host log carried keycode 125 (`KEY_LEFTMETA`)
+   pressed twice and released zero times, which is why that run counted 252
+   presses and 250 releases without having lost anything. This changes what
+   can be claimed about every key-driven capture: *the key took effect*, never
+   *the key was released*.
 5. **Stale frames, hidden windows (D-88).** A hidden window's nested compositor
    serves *stale* frames — the screenshot after a key still shows the previous
    state for a while, 0.3 s in one measurement and at least three polls in
@@ -390,30 +401,31 @@ writes a config): niri then advertises `repeat_info(0, …)`, winit reads
 config without it, so a new script cannot forget. The manifest's "Key repeat at
 capture" section is read back from the config actually used
 (`ux_key_repeat_provenance`) and says `not recorded by this entry point` where an
-entry point passes nothing. The second layer is `key-stress.sh` only (task 104): it reads the
-advertised `repeat_info` once, from the application's wire log, and, if repeat is
-ever on, waits the delay plus 100 ms after each Tab and **stops before any frame is
-captured** on a key that was released after at least the delay **or is still down
-at it** (a floor: time since the press, a lower bound, reported as one) **or has no press in
-the log at all** (an unaccounted keystroke: the application had not yet read it, which
-happened 1.6 s after the send in two of task 097's five anomalies). A key down but
-below the delay, or not yet seen, is asked about again for 2 s and then stops the
-run as undecided. A key still down has to count because at the moment a probe looks,
-the release of a hold that matters has not arrived yet. The general path
+entry point passes nothing. The second layer is `key-stress.sh` only (task 104): it
+reads the advertised `repeat_info` once, from the application's wire log, and, if
+repeat is ever on, waits the delay plus 100 ms after each Tab and **stops before any
+frame is captured** on a key that was released after at least the delay **or is still
+down at it** (a floor: time since the press, a lower bound, reported as one) **or has
+no press in the log at all** (an unaccounted keystroke: the application had not yet
+read it, which happened 1.6 s after the send in two of task 097's five anomalies). A
+key down but below the delay, or not yet seen, is asked about again for 2 s and then
+stops the run as undecided. A key still down has to count because at the moment a
+probe looks, the release of a hold that matters has not arrived yet. The general path
 (`ux_app_step`) has no wire log and relies on the config. Whether Tab should filter
 `repeat` in the product is a design question and is not the rig's.
 
 **What the manifest's key-repeat line is evidence of (task 106).** It states what the
-*config* does, like the pointer section states what the shield's own log shows, but the
-two are not the same standard. `repeat-rate 0` being in the config is **checked** (the
-order check, and the refusal in `ux_start_nested_compositor`). That niri turns it into
-`repeat_info(0, …)` and winit into `RepeatInfo::Disable` is **derived**: shown once, in
-task 103's `d103a` run, and not re-observed per run. So the line means *the config
-disables key repeat*, not *the application was told repeat is off*. **Carried to the next
-evidence run, whatever it is for:** set `UX_APP_WAYLAND_DEBUG=1`, keep the log, and
-report the wall-time delta against `d103a`; if the cost is negligible, the manifest gains
-the last `repeat_info` the application actually received and the derivation becomes an
-observation. No run is spent on it.
+*config* does, like the manifest's pointer section states what the shield's own log
+shows, but the two are not the same standard. `repeat-rate 0` being in the config is
+**checked** (the order check, and the refusal in `ux_start_nested_compositor`). That
+niri turns it into `repeat_info(0, …)` and winit into `RepeatInfo::Disable` is
+**derived**: shown once, in task 103's `d103a` run, and not re-observed per run. So
+the line means *the config disables key repeat*, not *the application was told repeat
+is off*. **Carried to the next evidence run, whatever it is for:** set
+`UX_APP_WAYLAND_DEBUG=1`, keep the log, and report the wall-time delta against
+`d103a`; if the cost is negligible, the manifest gains the last `repeat_info` the
+application actually received and the derivation becomes an observation. No run is
+spent on it.
 
 ## key-stress.sh is a diagnostic, not an entry point (task 097)
 
