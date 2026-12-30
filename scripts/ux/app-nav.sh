@@ -51,6 +51,35 @@ ux_app_step() {
 # Japanese search used to drop keys at a different step each run, silently
 # shortening the text). What this cannot see is a character that arrives as the
 # WRONG character: the frame changes either way.
+# Task 110 (D-82): a dropped character is a death that names WHICH one; this adds
+# WHERE it was lost, when the application kept a wire log (UX_APP_WAYLAND_DEBUG=1 and
+# UX_APP_STDERR=<file>, which this file never turns on). The rule, so nobody has to
+# re-derive it:
+#   no key press in the log since the character was sent -> the application never
+#       received it: the loss is upstream (wtype, or the nested compositor);
+#   a key press in that window -> it received it and did not show it: the loss is the
+#       application's own input handling, and the palette is where to look;
+#   no log -> that is all it says. It does not guess from the frame (D-99: a check
+#       that cannot see its subject must not answer).
+# It rides on ux_die (UX_DIE_EXPLAIN) and so cannot soften one: the run still ends there.
+_ux_typing_log= _ux_typing_start=0
+_ux_typing_explain() {
+    local end n
+    if [[ -z "$_ux_typing_log" ]]; then
+        printf '[ux] Where the character was lost is not known: the application kept no wire log (UX_APP_WAYLAND_DEBUG=1 with UX_APP_STDERR=<file> keeps one).\n'
+        return
+    fi
+    end=$(stat -c %s "$_ux_typing_log" 2>/dev/null) &&
+        n=$(python3 "${BASH_SOURCE[0]%/*}/key-stress.py" typed "$_ux_typing_log" "$_ux_typing_start" "$end" 2>/dev/null) ||
+        { printf '[ux] Where the character was lost is not known: the application'"'"'s wire log could not be read.\n'; return; }
+    n=${n#presses }
+    if [[ "$n" == 0 ]]; then
+        printf '[ux] The application'"'"'s wire log holds no key press since this character was sent: the application never received it. The loss is upstream of it (wtype or the nested compositor).\n'
+    else
+        printf '[ux] The application'"'"'s wire log holds %s key press event(s) since this character was sent: the application received it and did not show it. The loss is its own input handling (the palette).\n' "$n"
+    fi
+}
+
 ux_app_type_text() {
     local display=$1 sock=$2 winid=$3 dir=$4 prev_var=$5 text=$6 label=$7
     local LC_ALL=C.UTF-8 i ch n pending=
@@ -63,9 +92,14 @@ ux_app_type_text() {
         # tolerated change): it travels WITH the next visible character, and
         # that character is the state waited for.
         if [[ "$ch" == [[:space:]] ]]; then pending+=$ch; continue; fi
+        _ux_typing_log=$(ux_app_wire_log)
+        _ux_typing_start=0
+        [[ -z "$_ux_typing_log" ]] || _ux_typing_start=$(stat -c %s "$_ux_typing_log")
+        UX_DIE_EXPLAIN=_ux_typing_explain
         ux_wtype_text "$display" "$pending$ch"
         ux_await_frame "$sock" "$winid" "$dir/$label-char-$((i + 1)).png" "$prev_var" \
             "character $((i + 1)) of $n ('$ch') of \"$text\" to appear in the field"
+        UX_DIE_EXPLAIN=
         pending=
     done
 }

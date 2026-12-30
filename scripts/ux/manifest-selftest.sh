@@ -82,6 +82,19 @@ bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" "$work/a.png" >/de
 has "no --key-repeat: recorded as not recorded and not controlled" "- key repeat: not recorded by this entry point (not controlled)" "$work/m.md"
 if grep -qF "key repeat: disabled" "$work/m.md"; then printf 'WRONG no --key-repeat must never read as disabled\n'; fail=1; else printf 'ok    …and never as disabled\n'; fi
 
+# Task 110: the manifest says when it was made and how long it took, from a file the
+# caller passes in (never from the clock here, so this comparison stays byte-exact).
+printf 'timing: started 2026-12-30T10:00:00Z, ended 2026-12-30T10:03:30Z, elapsed 210.000 s\napplication wire log: off (UX_APP_WAYLAND_DEBUG=unset)\n' > "$work/timing.txt"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --timing "$work/timing.txt" "$work/a.png" >/dev/null 2>&1
+has "--timing: the record is in the manifest" "- timing: started 2026-12-30T10:00:00Z, ended 2026-12-30T10:03:30Z, elapsed 210.000 s" "$work/m.md"
+has "--timing: and the wire log's state" "- application wire log: off (UX_APP_WAYLAND_DEBUG=unset)" "$work/m.md"
+cp "$work/m.md" "$work/m-timing-1.md"
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" --timing "$work/timing.txt" "$work/a.png" >/dev/null 2>&1
+if cmp -s "$work/m.md" "$work/m-timing-1.md"; then printf 'ok    the same inputs give a byte-identical manifest\n'; else printf 'WRONG the manifest is not deterministic\n'; fail=1; fi
+bash "$script_dir/manifest.sh" --theme hclight "${common[@]}" "$work/a.png" >/dev/null 2>&1
+has "no --timing: recorded as not recorded by this entry point" "- timing: not recorded by this entry point" "$work/m.md"
+if grep -qE "elapsed [0-9]|started [0-9]" "$work/m.md"; then printf 'WRONG no --timing must never carry a time\n'; fail=1; else printf 'ok    …and never a time or a zero\n'; fi
+
 if (( fail )); then
     printf 'manifest self-test FAILED\n'; exit 1
 fi

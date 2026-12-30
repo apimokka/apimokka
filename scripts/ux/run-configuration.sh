@@ -245,6 +245,7 @@ if ux_pointer_shield_wanted; then
 fi
 
 mapfile -t xdg_env < <(ux_isolation_env "$out_dir/_scratch")
+timing_begin=$(ux_timing_begin)   # task 110: before the application launches
 app_pid=$(ux_launch_app "$binary" -u DISPLAY "WAYLAND_DISPLAY=$nested_display" "${xdg_env[@]}" "${app_env[@]}")
 app_win_id=$(ux_nested_window_id "$nested_sock" 10 "$app_pid") ||
     ux_die "nested compositor never reported a window for application pid $app_pid within 10s"
@@ -478,6 +479,8 @@ fi
 ux_pointer_provenance "$shield_summary_log" >"$out_dir/${name}-POINTER.txt"
 # Task 103: and what the keyboard could do — read back from the config used.
 ux_key_repeat_provenance "$nested_cfg" >"$out_dir/${name}-KEYS.txt"
+# Task 110: the last frame is kept; this is the end of the run. A record, not a budget.
+ux_timing_write "$timing_begin" >"$out_dir/${name}-TIMING.txt"
 
 # Frame integrity: names, MD5s and measured ground, failing the run on a
 # duplicated frame or a theme contradicted by its own pixels.
@@ -485,6 +488,7 @@ bash "$script_dir/manifest.sh" --theme "$theme" --renderer "$renderer" \
     --machine "$out_dir/${name}-MACHINE.env" \
     --pointer "$out_dir/${name}-POINTER.txt" \
     --key-repeat "$out_dir/${name}-KEYS.txt" \
+    --timing "$out_dir/${name}-TIMING.txt" \
     --out "$out_dir/${name}-MANIFEST.md" \
     "$out_dir/${name}-00-launch.png@overlay" \
     "$out_dir/${name}-01-routes.png" \

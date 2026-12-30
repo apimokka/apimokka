@@ -30,6 +30,10 @@
         pending 0.0 none                    (repeat on and NO press in the window: the
                                              keystroke is unaccounted for, not clean)
 
+  key-stress.py typed <log> <start> <end>
+      Task 110. `presses <n>`: the key presses the application's wire log holds in the
+      byte window, for ux_app_type_text's death to say where a character was lost.
+
   key-stress.py wait <settle-s> <rate> <delay-ms>
       Task 104. How long to wait after sending a Tab before looking: the settle,
       or, when repeat is on (rate > 0), at least the delay plus 100 ms, so that a key
@@ -161,6 +165,14 @@ def void(log: str, start: int, end: int, rate: int, delay: float, now: str) -> N
         print(f"ok {hold:.1f} {kind}")
 
 
+def typed(log: str, start: int, end: int) -> None:
+    """Task 110: how many key PRESSES the application's wire log holds in a byte window."""
+    with open(log, "rb") as f:
+        f.seek(start)
+        text = f.read(max(end - start, 0)).decode("utf-8", "replace")
+    print(f"presses {sum(1 for m in map(KEY.search, text.splitlines()) if m and m.group(5) == '1')}")
+
+
 def wire(log: str, start: int, end: int) -> None:
     with open(log, "rb") as f:
         f.seek(start)
@@ -196,6 +208,8 @@ def wire(log: str, start: int, end: int) -> None:
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "classify":
         classify(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 5 and sys.argv[1] == "typed":
+        typed(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
     elif len(sys.argv) == 5 and sys.argv[1] == "wait":
         print(f"{wait_seconds(float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])):g}")
     elif len(sys.argv) == 3 and sys.argv[1] == "repeat-info":

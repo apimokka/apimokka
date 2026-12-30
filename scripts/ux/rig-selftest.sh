@@ -577,6 +577,64 @@ expect ok "a key is sent first and its state waited for after" bash -c '
     ux_await_frame() { echo "wait:$5" >> "$log"; }
     prev=x; ux_app_step d s 1 ckpt prev key Return "the dashboard"
     [[ $(cat "$log") == $(printf "key:Return\nwait:the dashboard") ]]' _ "$script_dir" "$work"
+# Task 110: a typing death says WHERE the character was lost, when there is a wire
+# log to say it from, and says nothing it cannot see otherwise (D-99).
+printf '[10:00:00.000000] wl_keyboard#19.repeat_info(0, 600)\n[10:00:01.000000] wl_keyboard#19.key(7, 1000, 30, 1)\n' > "$work/tw-before.log"
+tw_size=$(stat -c %s "$work/tw-before.log")
+typing_death() { # typing_death <log-or-empty> <append-after-start-or-empty> — runs a typing death, printing its output
+    bash -c '
+        source "$1/lib.sh"; source "$1/app-nav.sh"
+        log=$2; extra=$3
+        if [[ -n "$log" ]]; then export UX_APP_WAYLAND_DEBUG=1 UX_APP_STDERR=$log; fi
+        ux_wtype_text() { [[ -z "$extra" ]] || printf "%s\n" "$extra" >> "$log"; }
+        ux_await_frame() { ux_die "waiting for: character 1 of 1"; }
+        prev=x; ux_app_type_text d s 1 d prev "あ" lbl
+        echo CONTINUED-AFTER-DEATH' _ "$script_dir" "$1" "$2"
+}
+cp "$work/tw-before.log" "$work/tw-none.log"
+expect fail "a typing death with a wire log and NO press since the character: dies" typing_death "$work/tw-none.log" ""
+says "never received it" "…and says the application never received the character (upstream: wtype or the compositor)"
+says "upstream of it" "…naming where to look"
+cp "$work/tw-before.log" "$work/tw-press.log"
+expect fail "a typing death with a wire log and a press since the character: dies" typing_death "$work/tw-press.log" '[10:00:02.000000] wl_keyboard#19.key(8, 2000, 31, 1)'
+says "received it and did not show it" "…and says the application received it and did not show it"
+says "the palette" "…naming where to look"
+expect fail "a typing death with NO wire log: dies" typing_death "" ""
+says "is not known" "…and says only that it does not know"
+says "kept no wire log" "…because there is no wire log (not because one could not be read)"
+if grep -qF -e "never received" -e "did not show" "$work/out"; then printf 'WRONG no log: it must not guess either way\n'; fail=1; else printf 'ok    …and does not guess either way\n'; fi
+if grep -qF CONTINUED-AFTER-DEATH "$work/out"; then printf 'WRONG a death with an explanation must still end the run\n'; fail=1; else printf 'ok    …the explanation does not let the run continue\n'; fi
+expect ok "an old press BEFORE the character does not count (the window starts at the send)" bash -c '
+    [[ $(python3 "$1/key-stress.py" typed "$2" "$3" "$3") == "presses 0" ]]' _ "$script_dir" "$work/tw-before.log" "$tw_size"
+expect ok "…and the whole log holds its one press" bash -c '
+    [[ $(python3 "$1/key-stress.py" typed "$2" 0 "$3") == "presses 1" ]]' _ "$script_dir" "$work/tw-before.log" "$tw_size"
+expect ok "a log that exists but whose flag is off is not used as a wire log" env UX_APP_STDERR="$work/tw-none.log" bash -c '
+    source "$1/lib.sh"; unset UX_APP_WAYLAND_DEBUG; [[ -z $(ux_app_wire_log) ]]' _ "$script_dir"
+expect ok "a log that is on and readable is the wire log" env UX_APP_WAYLAND_DEBUG=1 UX_APP_STDERR="$work/tw-none.log" bash -c '
+    source "$1/lib.sh"; [[ $(ux_app_wire_log) == "$UX_APP_STDERR" ]]' _ "$script_dir"
+expect ok "the explanation is cleared after a typing that succeeds (a later death carries none)" bash -c '
+    source "$1/lib.sh"; source "$1/app-nav.sh"
+    ux_wtype_text() { :; }; ux_await_frame() { :; }
+    prev=x; ux_app_type_text d s 1 d prev "あ" lbl
+    [[ -z "${UX_DIE_EXPLAIN:-}" ]]' _ "$script_dir"
+# Task 110: the timing record is a record. It has the shape the manifest copies in,
+# says the wire log's state, and cannot be written from a begin line that is not one.
+expect ok "ux_timing_begin is an ISO time, an epoch in ms and the wire-log value" env UX_APP_WAYLAND_DEBUG=1 bash -c '
+    source "$1/lib.sh"; [[ $(ux_timing_begin) =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z\ [0-9]{13}\ 1$ ]]' _ "$script_dir"
+expect ok "ux_timing_write: started, ended and elapsed, and the log on" bash -c '
+    source "$1/lib.sh"; out=$(ux_timing_write "2026-01-01T00:00:00Z $(( $(date -u +%s%3N) - 12345 )) 1")
+    [[ $(sed -n 1p <<<"$out") =~ ^timing:\ started\ 2026-01-01T00:00:00Z,\ ended\ [0-9T:Z-]+,\ elapsed\ 1[2-9]\.[0-9]{3}\ s$ ]] &&
+    [[ $(sed -n 2p <<<"$out") == "application wire log: on (UX_APP_WAYLAND_DEBUG=1)" ]]' _ "$script_dir"
+expect ok "…and the log off says the value, unset included" bash -c '
+    source "$1/lib.sh"; unset UX_APP_WAYLAND_DEBUG; b=$(ux_timing_begin)
+    [[ $(ux_timing_write "$b" | sed -n 2p) == "application wire log: off (UX_APP_WAYLAND_DEBUG=unset)" ]]' _ "$script_dir"
+expect fail "ux_timing_write refuses a begin line that is not one" bash -c 'source "$1/lib.sh"; ux_timing_write "not a begin line"' _ "$script_dir"
+says "no valid begin line" "…saying so"
+expect ok "both writers take the begin before launching and pass --timing to the manifest" bash -c '
+    cd "$1"; for f in run-configuration.sh walkthrough.sh; do
+        b=$(grep -n "ux_timing_begin" "$f" | head -1 | cut -d: -f1); l=$(grep -n "ux_launch_app" "$f" | grep -v "^[0-9]*:#" | head -1 | cut -d: -f1)
+        [[ -n "$b" && -n "$l" && $b -lt $l ]] && grep -q -e "--timing" "$f" || exit 1
+    done' _ "$script_dir"
 # The drive path contains no fixed pause and no replay.
 for f in app-nav.sh run-configuration.sh discover-tab-order.sh probe.sh; do
     expect ok "$f has no sleep, ux_pause or ux_capture_step" bash -c '! grep -nE "^[^#]*\b(sleep|ux_pause|ux_capture_step)\b" "$1"' _ "$script_dir/$f"

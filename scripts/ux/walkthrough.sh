@@ -201,6 +201,7 @@ EOF
     # An X11 client is not told the nested output's scale: without this it draws
     # at 1.0 and the "1280x800" window is laid out as the physical 1536x960,
     # while every pixel-size check still passes (the 2026-12-04 run).
+    timing_begin=$(ux_timing_begin)   # task 110: before the application launches
     app_pid=$(ux_launch_app "$repository_root/target/debug/apimokka" -u WAYLAND_DISPLAY "DISPLAY=$x_display" "WINIT_X11_SCALE_FACTOR=$host_scale" "${xdg_env[@]}")
 
     # Chosen by pid on the X side; the compositor must then hold exactly one
@@ -264,6 +265,7 @@ FRAME_H=${png#*x}
 EVIDENCE=$evidence
 SHIELD_PID=$shield_pid
 SHIELD_LOG=$shield_log
+TIMING_BEGIN="$timing_begin"
 EOF
     load_session "$session"
     focus_check
@@ -311,6 +313,7 @@ manifests() {
             --machine "$EVIDENCE/machine.env" \
             --pointer "$EVIDENCE/POINTER.txt" \
             --key-repeat "$EVIDENCE/KEYS.txt" \
+            --timing "$EVIDENCE/TIMING.txt" \
             --out "$EVIDENCE/MANIFEST-$theme.md" "${args[@]}" || status=1
     done
     return "$status"
@@ -384,6 +387,7 @@ case "$command" in
         fi
         ux_pointer_provenance "$shield_summary_log" > "$EVIDENCE/POINTER.txt"
         ux_key_repeat_provenance "$session/nested-niri.kdl" > "$EVIDENCE/KEYS.txt"
+        ux_timing_write "$TIMING_BEGIN" > "$EVIDENCE/TIMING.txt"
         manifests || status=1
         touch "$session/stop"
         for _ in $(seq 1 30); do [[ -f "$session/state.env" ]] || break; sleep 0.5; done

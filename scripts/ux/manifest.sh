@@ -14,11 +14,16 @@
 # Usage: bash scripts/ux/manifest.sh --theme <light|dark|hclight|hcdark> \
 #          --renderer <wgpu|software> [--machine <machine.env>] [--pointer <file>] \
 #          [--key-repeat <file>] \
+#          [--timing <file>] \
 #          --out <manifest.md> frame.png[@overlay]...
 #
 # --pointer (task 100): a text file of what the pointer was (the shield's
 # provenance, or `pointer: uncontrolled`), copied into the manifest the same way.
 #
+# --timing (task 110): a text file of when the run started and ended, how long it took,
+# and whether the application's wire log was on (`ux_timing_write`). A record, not a
+# budget. It is passed in, never read from the clock here, so the manifest stays
+# byte-reproducible; a caller that passes nothing is "not recorded by this entry point".
 # --key-repeat (task 103): a text file saying what key repeat was
 # (`ux_key_repeat_provenance`, read back from the nested compositor's config).
 # Not passed, the manifest says it is not recorded, never that it was disabled.
@@ -44,7 +49,7 @@
 set -uo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || exit 2
-theme= renderer= out= machine= pointer= key_repeat=
+theme= renderer= out= machine= pointer= key_repeat= timing=
 frames=()
 while (( $# > 0 )); do
     case "$1" in
@@ -54,6 +59,7 @@ while (( $# > 0 )); do
         --machine) machine=$2; shift 2 ;;
         --pointer) pointer=$2; shift 2 ;;
         --key-repeat) key_repeat=$2; shift 2 ;;
+        --timing) timing=$2; shift 2 ;;
         *) frames+=("$1"); shift ;;
     esac
 done
@@ -98,6 +104,10 @@ declare -A seen
     # only where the entry point's own config says it.
     printf 'Key repeat at capture (task 103):\n\n'
     if [[ -n "$key_repeat" && -s "$key_repeat" ]]; then sed 's/^/- /' "$key_repeat"; else printf -- '- key repeat: not recorded by this entry point (not controlled)\n'; fi
+    printf '\n'
+    # Task 110: when it was made and how long it took. Never a zero, never invented.
+    printf 'Timing (task 110):\n\n'
+    if [[ -n "$timing" && -s "$timing" ]]; then sed 's/^/- /' "$timing"; else printf -- '- timing: not recorded by this entry point\n'; fi
     printf '\n'
     printf '| Frame | MD5 | Ground pixel | Check |\n|---|---|---|---|\n'
 } > "$out"

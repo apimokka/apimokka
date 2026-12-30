@@ -39,10 +39,56 @@ ux_log() {
 UX_OWNER_PID=$BASHPID
 trap 'exit 1' TERM
 
+# Task 110: a caller may name a function in UX_DIE_EXPLAIN; a death then prints
+# whatever that function writes, AFTER its own message and BEFORE it exits. It is
+# an explanation, not a rescue: it runs once (the variable is cleared first), its
+# failure is ignored, and nothing below it changes: the run still ends here, the
+# owner shell is still told to, and no trap is skipped.
 ux_die() {
     printf '[ux] ERROR: %s\n' "$1" >&2
+    if [[ -n "${UX_DIE_EXPLAIN:-}" ]]; then
+        local explain=$UX_DIE_EXPLAIN
+        UX_DIE_EXPLAIN=
+        if declare -F "$explain" >/dev/null 2>&1; then "$explain" >&2 2>/dev/null || true; fi
+    fi
     [[ "$BASHPID" == "$UX_OWNER_PID" ]] || kill -TERM "$UX_OWNER_PID" 2>/dev/null
     exit 1
+}
+
+# ux_timing_begin
+#   Task 110: one line, taken BEFORE the application launches, for ux_timing_write
+#   to read back: `<ISO-8601 UTC> <epoch ms> <UX_APP_WAYLAND_DEBUG, or unset>`.
+ux_timing_begin() {
+    local wire=${UX_APP_WAYLAND_DEBUG:-unset}
+    printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date -u +%s%3N)" "${wire//[^A-Za-z0-9_.-]/_}"
+}
+
+# ux_timing_write <begin-line>
+#   Prints the run's timing record for `manifest.sh --timing`: when it started and
+#   ended (UTC), how long it took, and whether the application's wire log was on.
+#   A RECORD, not a budget: nothing here compares the number with anything.
+ux_timing_write() {
+    local iso0 ms0 wire iso1 ms1 d
+    read -r iso0 ms0 wire <<<"$1"
+    [[ "$ms0" =~ ^[0-9]+$ ]] || ux_die "ux_timing_write: no valid begin line ('$1')"
+    iso1=$(date -u +%Y-%m-%dT%H:%M:%SZ); ms1=$(date -u +%s%3N)
+    d=$((ms1 - ms0))
+    printf 'timing: started %s, ended %s, elapsed %d.%03d s\n' "$iso0" "$iso1" "$((d / 1000))" "$((d % 1000))"
+    if [[ "$wire" == 1 ]]; then
+        printf 'application wire log: on (UX_APP_WAYLAND_DEBUG=1)\n'
+    else
+        printf 'application wire log: off (UX_APP_WAYLAND_DEBUG=%s)\n' "$wire"
+    fi
+}
+
+# ux_app_wire_log
+#   The application's wire log, if this run has one: UX_APP_WAYLAND_DEBUG=1 AND
+#   UX_APP_STDERR naming a readable file (that is where WAYLAND_DEBUG writes).
+#   Prints the path, or nothing. It never turns the log on.
+ux_app_wire_log() {
+    [[ "${UX_APP_WAYLAND_DEBUG:-}" == 1 && -n "${UX_APP_STDERR:-}" && -r "${UX_APP_STDERR}" ]] &&
+        printf '%s\n' "$UX_APP_STDERR"
+    return 0
 }
 
 for _ux_required in niri jq wtype file sha256sum python3 md5sum; do
