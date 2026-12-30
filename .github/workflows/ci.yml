@@ -16,6 +16,9 @@ on:
 #
 # The two jobs' `steps:` are written out twice and MUST be byte-identical;
 # `scripts/check-ci-job-steps.sh` (in the release gate) fails if they drift apart.
+# `scripts/check-ci-queue-shape.sh` fails if `max-parallel: 1` leaves the macOS job (or lands on
+# the other one), and carries the reason: a job held behind its own concurrency slot is not
+# contending for a runner, and the 901 s ceiling only eats a job that is (run 52751150520).
 # A composite action would remove the copy but would also change the four legs that
 # were not in trouble, and could not be run here before the push.
 

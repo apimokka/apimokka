@@ -263,6 +263,60 @@ expect ok "a frame of the asked-for size passes" bash -c '
     ux_png_physical_size() { echo 1536x864; }
     ux_assert_png_size "$2"' _ "$script_dir" "$work/frame.png"
 
+# 5a'. Layer 2 of task 086 (D-83, task 116): the nested compositor's own output must be
+#      the requested size in PHYSICAL pixels (host-logical × the host output's scale,
+#      within 1 px). Until this section nothing exercised ux_expect_requested_geometry at
+#      all: a version that read its expectation from the very output it was checking could
+#      never fail and the self-test stayed green. Both of its inputs are replaced
+#      (no display here): the host's scale and the nested output's read-back.
+#      UX_HOST_SETTLE_TICKS=2 only shortens the poll (0.5 s instead of 10 s) so that a
+#      case that is supposed to die does not wait out the loop; the loop still runs, and
+#      the "lands on the third read" row below is what shows it does.
+geom() { # geom <host-scale> <nested-physical-w> <nested-physical-h> <req-w> <req-h> -> runs the check, prints the export
+    bash -c 'source "$1/lib.sh"; stub_scale=$2 stub_w=$3 stub_h=$4   # not `scale`/`pw`/`ph`: the function under test has locals of those names
+             ux_host_scale_for_window() { echo "$stub_scale"; }
+             ux_measure_nested_output() { echo "1280 720 $stub_scale $stub_w $stub_h"; }
+             UX_HOST_SETTLE_TICKS=2; unset UX_EXPECT_PNG
+             ux_expect_requested_geometry 7 /nonexistent.sock "$5" "$6" &&
+             echo "UX_EXPECT_PNG=${UX_EXPECT_PNG:-unset}"' _ "$script_dir" "$@"
+}
+# the control, both directions: an agreeing output passes AND exports; a disagreeing one dies
+expect ok "geometry: a nested output of the asked-for size passes (scale 1)" geom 1 1280 720 1280 720
+exports() { # exports <WxH> <label> — the whole line, not a substring: UX_EXPECT_PNG=1280x720x would contain it
+    if grep -qxF -- "UX_EXPECT_PNG=$1" "$work/out"; then printf 'ok    %s\n' "$2"; else printf 'WRONG %s: no line exactly UX_EXPECT_PNG=%s\n%s\n' "$2" "$1" "$(cat "$work/out")"; fail=1; fi
+}
+exports 1280x720 "…and exports the size every frame must be"
+expect fail "geometry: a nested output of another size dies (scale 1)" geom 1 1042 1144 1280 720
+says "the nested output is 1042x1144 physical but 1280x720 host-logical at host scale 1 should give 1280x720" "…naming the read-back, the request, the scale and the expectation"
+# scale: this is the confusion the guard exists for
+expect ok "geometry: 1280x720 host-logical at host scale 2 expects 2560x1440, and that passes" geom 2 2560 1440 1280 720
+exports 2560x1440 "…exporting the physical size"
+expect fail "geometry: …so a nested output that reads back 1280x720 physical at scale 2 DIES" geom 2 1280 720 1280 720
+says "the nested output is 1280x720 physical but 1280x720 host-logical at host scale 2 should give 2560x1440" "…saying what it expected instead"
+expect ok "geometry: a fractional scale is multiplied (1280x720 at 1.5 is 1920x1080)" geom 1.5 1920 1080 1280 720
+expect fail "geometry: …and a nested output that ignored it dies" geom 1.5 1280 720 1280 720
+# the tolerance, at its boundary, on each axis and in each direction
+expect ok "geometry: one pixel wide is within the tolerance" geom 2 2561 1440 1280 720
+exports 2561x1440 "…and the frames must then be what was READ BACK (2561), not what was asked"
+expect ok "geometry: one pixel narrow is within the tolerance" geom 2 2559 1440 1280 720
+expect ok "geometry: one pixel tall is within the tolerance" geom 2 2560 1441 1280 720
+expect ok "geometry: one pixel short is within the tolerance" geom 2 2560 1439 1280 720
+expect fail "geometry: two pixels wide dies" geom 2 2562 1440 1280 720
+says "the nested output is 2562x1440 physical" "…naming the read-back"
+expect fail "geometry: two pixels narrow dies" geom 2 2558 1440 1280 720
+expect fail "geometry: two pixels tall dies" geom 2 2560 1442 1280 720
+expect fail "geometry: two pixels short dies" geom 2 2560 1438 1280 720
+# the other two inputs
+expect fail "geometry: an unreadable host scale dies" bash -c 'source "$1/lib.sh"; ux_host_scale_for_window() { return 1; }; ux_expect_requested_geometry 7 /nonexistent.sock 1280 720' _ "$script_dir"
+says "could not read the host output's scale for window 7" "…for that reason"
+printf 0 > "$work/nested-polls"
+expect ok "geometry: a nested output that lands on the third read is waited for" bash -c '
+    source "$1/lib.sh"; work=$2
+    ux_host_scale_for_window() { echo 2; }
+    ux_measure_nested_output() { n=$(<"$work/nested-polls"); printf %s $((n+1)) > "$work/nested-polls"; if (( n >= 2 )); then echo "1280 720 2 2560 1440"; else echo "1280 720 2 1280 720"; fi; }
+    UX_HOST_SETTLE_TICKS=10
+    ux_expect_requested_geometry 7 /nonexistent.sock 1280 720' _ "$script_dir" "$work"
+
 # 5b'. Hiding is OPT-IN: without UX_HOST_HIDE=1 the helper never moves the window.
 hidecalls() { # hidecalls <UX_HOST_HIDE value or "unset"> -> prints how many times hide ran
     bash -c 'source "$1/lib.sh"; v=$2
