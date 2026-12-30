@@ -16,6 +16,34 @@ use crate::theme::{self, pad, size, space};
 /// A source test (`widgets::tests::no_pick_list_is_built_outside_the_constructor`)
 /// fails on a `pick_list(` anywhere else, so a sixth picker without the style is a
 /// deliberate act and not an oversight.
+///
+/// **A limitation, not a style (D-100, task 114), true of iced 0.14.2's
+/// `iced_widget` and checkable there.** The picker's *open list* fills one row with
+/// `primary.strong`, and that one appearance means three things:
+///
+/// 1. *this is the current value*: on open, `hovered_option` is seeded with the index
+///    of the selected value (`pick_list.rs:467-471`), and the pointer is still over
+///    the control, so no motion inside the list has happened yet;
+/// 2. *this is what a click would pick*: from the first pointer motion inside the list
+///    on, every `CursorMoved` reassigns it to the row under the pointer
+///    (`overlay/menu.rs:422-450`);
+/// 3. *this is the last row the pointer crossed*: that arm only fires while the pointer
+///    is inside the list and the `match` has no pointer-left arm (it ends in
+///    `_ => {}`, `menu.rs:475`), so when the pointer leaves, the fill **stays**, and
+///    nothing redraws it away (`is_hovered`, `menu.rs:481-485`, is never read by `draw`).
+///
+/// States 1 and 3 look the same, so a list the pointer has swept and left can say
+/// "this is the current value" about a row that is not. The current value is not lost:
+/// while the list is open it is still read from the control itself, which keeps showing
+/// it (the list is placed in the space below or above the control and never over it,
+/// `menu.rs:244-270`). `iced::overlay::menu::Style` has one highlighted pair and no per-option styling,
+/// and `hovered_option` is iced's own state, so **no menu style can separate the two
+/// meanings**; none is applied, and `widgets::tests::the_open_menu_style_still_has_one_
+/// highlight_and_six_fields` fails if upstream grows a seventh field. The menu is also
+/// **mouse- and touch-only** (`menu.rs` handles no key events), the same fact D-19's
+/// handle is about; the keyboard cycles the value without opening it. What a
+/// replacement needs, a picker whose open list marks the current option, is a C7
+/// requirement against snora's controls, not a local workaround.
 pub fn cycler_pick_list<'a, T, L, V, M>(
     options: L,
     selected: Option<V>,

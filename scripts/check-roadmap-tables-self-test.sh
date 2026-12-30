@@ -59,6 +59,7 @@ doc few <<'MD'
 | 1 | 2 |
 MD
 expect fail "a row with too few cells fails" "$work/few.md"
+says "few.md:3: 2 cells, its header has 3" "…naming the file, the line and both counts"
 
 doc escaped <<'MD'
 | Region | Note |
@@ -73,6 +74,7 @@ doc unescaped <<'MD'
 | `Region::TestRule(Close|Run)` | text |
 MD
 expect fail "an UNESCAPED pipe inside a code span still splits the cell" "$work/unescaped.md"
+says "unescaped.md:3: 3 cells, its header has 2" "…and says how it counted"
 
 doc delim <<'MD'
 | A | B | C |
@@ -120,6 +122,32 @@ expect ok "a doubled backslash before a pipe is an escaped backslash and a separ
 expect die "a file that cannot be read is a death, not a pass" "$work/no-such-file.md"
 says "cannot read" "…saying so"
 expect fail "one broken file among clean ones fails the whole run" "$work/clean.md" "$work/extra.md" "$work/escaped.md"
+says "extra.md:3" "…and it is the broken one that is named"
+# Task 114 (D-102): the deaths that only the no-argument path can reach, which every row
+# above (all of them pass files) could not see. A death nothing exercises is a death
+# nothing keeps. Each asserts the exit code AND the reason.
+mkdir -p "$work/empty-dir" "$work/bin-nogit" "$work/bin-noawk"
+for tool in awk grep; do ln -s "$(command -v "$tool")" "$work/bin-nogit/$tool"; done
+ln -s "$(command -v grep)" "$work/bin-noawk/grep"
+in_dir() { # in_dir <dir> <PATH> — the checker with NO arguments, there
+    (cd "$1" && GIT_CEILING_DIRECTORIES="$work" PATH=$2 "$BASH" "$checker" >"$work/out" 2>&1)
+}
+in_dir "$work/empty-dir" "$PATH"; rc=$?
+if (( rc == 2 )); then printf 'ok    no arguments, outside a git repository: a death (exit 2), not a pass\n'; else printf 'WRONG no arguments outside a repository: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
+says "no Markdown files to check" "…and says why (an empty list would pass by vacuity)"
+in_dir "$work/empty-dir" "$work/bin-nogit"; rc=$?
+if (( rc == 2 )); then printf 'ok    no arguments and no git on PATH: a death (exit 2)\n'; else printf 'WRONG no git on PATH: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
+says "git not found" "…and says so"
+in_dir "$work/empty-dir" "$work/bin-noawk"; rc=$?
+if (( rc == 2 )); then printf 'ok    no awk on PATH: a death (exit 2)\n'; else printf 'WRONG no awk on PATH: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
+says "required utility not found: awk" "…and names the utility"
+
+mkdir -p "$work/bin-badawk"; ln -s "$(command -v grep)" "$work/bin-badawk/grep"
+printf '#!/bin/sh\nexit 3\n' > "$work/bin-badawk/awk"; chmod +x "$work/bin-badawk/awk"
+PATH="$work/bin-badawk" "$BASH" "$checker" "$work/clean.md" >"$work/out" 2>&1; rc=$?
+if (( rc == 2 )); then printf 'ok    an awk that fails on a readable file is a death (exit 2), not a pass\n'; else printf 'WRONG a failing awk: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
+says "awk failed on" "…and says so"
+
 doc notables <<'MD'
 Just prose, and a | pipe in a sentence.
 MD

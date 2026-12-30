@@ -80,3 +80,25 @@ fn the_constructor_applies_the_border_style_and_the_handle() {
     );
     assert!(body.contains(".handle(theme::cycler_handle())"), "{body}");
 }
+
+/// D-100 (task 114): the sentences in `widgets::cycler_pick_list`'s doc comment about the
+/// open menu are true of **this iced** because `iced::overlay::menu::Style` has exactly one
+/// highlighted pair (`selected_text_color`, `selected_background`), so the list cannot mark
+/// the current option apart from the one the pointer is over. The thing that would make them
+/// false is upstream growing a way to do that. This destructures the style with **all six
+/// fields and no `..`**: a seventh field stops the build and sends somebody back to that
+/// comment (the no-`_`-arm device of `cycler_pick_list_style`, and the only kind of test that
+/// can guard a sentence about an upstream limit). There is nothing to assert at run time.
+#[test]
+fn the_open_menu_style_still_has_one_highlight_and_six_fields() {
+    use iced::overlay::menu::{Catalog as _, Style};
+    let theme = iced::Theme::Light;
+    let Style {
+        background: _,
+        border: _,
+        text_color: _,
+        selected_text_color: _,
+        selected_background: _,
+        shadow: _,
+    } = theme.style(&<iced::Theme as iced::overlay::menu::Catalog>::default());
+}

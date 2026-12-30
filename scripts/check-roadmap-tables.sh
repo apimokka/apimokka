@@ -28,8 +28,12 @@
 #     followed by a separator, i.e. the `\\` pair is consumed first; cmark-gfm's own
 #     handling of that pair was not verified, and no tracked file contains it.
 #
-# A check that cannot see its subject must not report ok (task 105): an empty file
-# list, or a file that cannot be read, is a death, not a pass.
+# A check that cannot see its subject must not report ok (task 105): an empty file list,
+# a file that cannot be read, a missing `git`, a missing `awk`/`grep` and an `awk` that
+# fails are each a death (exit 2), not a pass. Each is pinned by the self-test, which
+# asserts the exit code AND the reason (task 114, D-102): the no-argument deaths by
+# running with no arguments outside a repository and with a PATH holding only some of
+# the tools.
 set -uo pipefail
 
 die() { printf 'check-roadmap-tables: %s\n' "$1" >&2; exit 2; }
