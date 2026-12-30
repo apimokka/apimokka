@@ -4,6 +4,21 @@ on:
   push:
   pull_request:
 
+# Six legs, in TWO jobs (task 115, D-104). A macOS job that is not given a runner is
+# cancelled at 901 seconds (five of five, each to the second, none with a step run:
+# run 52732563269). On the one run where the two macOS cells were created in the same
+# second, `stable` got a runner and finished in about seven minutes while `1.91` waited
+# the full 901 s. The ceiling is proven; that the cause is two concurrent waits rests on
+# that one observation, and the fix below helps under either: the macOS cells are their
+# own job with `max-parallel: 1`, so only one of them is ever waiting for a runner.
+# The leg names are unchanged (`<os> / <rust>`), so "six legs" is still true, and the
+# MSRV cell runs first because it is the one that has never executed.
+#
+# The two jobs' `steps:` are written out twice and MUST be byte-identical;
+# `scripts/check-ci-job-steps.sh` (in the release gate) fails if they drift apart.
+# A composite action would remove the copy but would also change the four legs that
+# were not in trouble, and could not be run here before the push.
+
 jobs:
   build-and-test:
     name: ${{ matrix.os }} / ${{ matrix.rust }}
@@ -11,8 +26,48 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         rust: [stable, "1.91"]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust ${{ matrix.rust }}
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.rust }}
+
+      - name: A CJK font for the headless layout matrix (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          # The matrix's Japanese cells need a CJK font on the runner; the
+          # test fails loudly without one rather than pass on narrower labels.
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+          fi
+
+      - name: cargo build --workspace --locked
+        run: cargo build --workspace --locked
+
+      - name: cargo test --workspace --locked
+        run: cargo test --workspace --locked
+
+  build-and-test-macos:
+    name: ${{ matrix.os }} / ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      # One macOS cell waits for a runner at a time (D-104). Per job, which is why
+      # these two are a job of their own and not two more cells of the one above.
+      max-parallel: 1
+      matrix:
+        os: [macos-latest]
+        rust: ["1.91", stable]
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4

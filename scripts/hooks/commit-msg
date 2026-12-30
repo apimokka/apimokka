@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The convenience half of the 400-character commit-message rule (task 115, D-103).
+# CI is the gate (`scripts/check-pushed-commit-messages.sh`, run by .github/workflows/gate.yml
+# on every push and pull request). This hook only tells you BEFORE the commit exists, and it
+# binds nobody who has not installed it, so nothing relies on it. Install, once per clone:
+#
+#     git config core.hooksPath scripts/hooks
+#
+# It calls the project's own check; the limit lives there and nowhere else.
+exec bash "$(dirname -- "${BASH_SOURCE[0]}")/../check-commit-message.sh" "$1"

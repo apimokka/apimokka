@@ -146,6 +146,9 @@ run_gate bash scripts/check-source-size-self-test.sh || exit $?
 run_gate bash scripts/check-source-size.sh || exit $?
 run_gate bash scripts/check-roadmap-tables-self-test.sh || exit $?
 run_gate bash scripts/check-roadmap-tables.sh || exit $?
+run_gate bash scripts/check-ci-job-steps-self-test.sh || exit $?
+run_gate bash scripts/check-ci-job-steps.sh || exit $?
+run_gate bash scripts/check-pushed-commit-messages-self-test.sh || exit $?
 run_gate bash scripts/ux/manifest-selftest.sh || exit $?
 run_gate bash scripts/ux/rig-selftest.sh || exit $?
 run_gate git diff --check || exit $?

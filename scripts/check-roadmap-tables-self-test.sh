@@ -141,6 +141,10 @@ says "git not found" "…and says so"
 in_dir "$work/empty-dir" "$work/bin-noawk"; rc=$?
 if (( rc == 2 )); then printf 'ok    no awk on PATH: a death (exit 2)\n'; else printf 'WRONG no awk on PATH: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
 says "required utility not found: awk" "…and names the utility"
+mkdir -p "$work/bin-nogrep"; ln -s "$(command -v awk)" "$work/bin-nogrep/awk"
+in_dir "$work/empty-dir" "$work/bin-nogrep"; rc=$?
+if (( rc == 2 )); then printf 'ok    no grep on PATH: a death (exit 2)\n'; else printf 'WRONG no grep on PATH: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
+says "required utility not found: grep" "…and names the utility"
 
 mkdir -p "$work/bin-badawk"; ln -s "$(command -v grep)" "$work/bin-badawk/grep"
 printf '#!/bin/sh\nexit 3\n' > "$work/bin-badawk/awk"; chmod +x "$work/bin-badawk/awk"

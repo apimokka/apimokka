@@ -38,8 +38,9 @@ use crate::theme::{self, pad, size, space};
 /// it (the list is placed in the space below or above the control and never over it,
 /// `menu.rs:244-270`). `iced::overlay::menu::Style` has one highlighted pair and no per-option styling,
 /// and `hovered_option` is iced's own state, so **no menu style can separate the two
-/// meanings**; none is applied, and `widgets::tests::the_open_menu_style_still_has_one_
-/// highlight_and_six_fields` fails if upstream grows a seventh field. The menu is also
+/// meanings**; none is applied, and the test
+/// `widgets::tests::the_open_menu_style_still_has_one_highlight_and_six_fields`
+/// fails to compile if upstream grows a seventh field. The menu is also
 /// **mouse- and touch-only** (`menu.rs` handles no key events), the same fact D-19's
 /// handle is about; the keyboard cycles the value without opening it. What a
 /// replacement needs, a picker whose open list marks the current option, is a C7
