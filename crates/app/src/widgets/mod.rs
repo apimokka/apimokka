@@ -9,6 +9,29 @@ use crate::app::{Unapplied, UnappliedField};
 use crate::message::Message;
 use crate::theme::{self, pad, size, space};
 
+// ── Value-cycling pick list (D-90, task 112) ─────────────────────────────────
+
+/// The only way this application makes a `pick_list`: the cycler handle (D-19)
+/// and the border that takes no `primary` (`theme::cycler_pick_list_style`, D-90).
+/// A source test (`widgets::tests::no_pick_list_is_built_outside_the_constructor`)
+/// fails on a `pick_list(` anywhere else, so a sixth picker without the style is a
+/// deliberate act and not an oversight.
+pub fn cycler_pick_list<'a, T, L, V, M>(
+    options: L,
+    selected: Option<V>,
+    on_select: impl Fn(T) -> M + 'a,
+) -> iced::widget::PickList<'a, T, L, V, M, iced::Theme, iced::Renderer>
+where
+    T: ToString + PartialEq + Clone + 'a,
+    L: std::borrow::Borrow<[T]> + 'a,
+    V: std::borrow::Borrow<T> + 'a,
+    M: Clone,
+{
+    iced::widget::pick_list(options, selected, on_select)
+        .handle(theme::cycler_handle())
+        .style(theme::cycler_pick_list_style)
+}
+
 // ── Divider ──────────────────────────────────────────────────────────────────
 
 pub fn divider<'a>() -> Element<'a, Message> {

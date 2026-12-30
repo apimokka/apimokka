@@ -14,3 +14,69 @@ fn no_second_severity_glyph_source() {
         "bottom_drawer calls a severity_glyph helper; use Severity::glyph()"
     );
 }
+
+/// D-90 (task 112): `widgets::cycler_pick_list` is the only place a `pick_list` is
+/// built. A style test cannot see a call site that never calls the style (five sites,
+/// zero styles was the defect), so this scans every source file for a `pick_list(`
+/// call; a sixth picker built directly is a failure here, not a quiet stock border.
+/// Kept as a test, not a lint: it needs no tooling, and runs wherever the tests do.
+#[test]
+fn no_pick_list_is_built_outside_the_constructor() {
+    let mut offenders = Vec::new();
+    for (path, contents) in crate::app::tests_mk023::all_source_files() {
+        // The constructor itself, and this file (which holds the needle in quotes).
+        if path == "widgets/mod.rs" || path == "widgets/tests.rs" {
+            continue;
+        }
+        for (n, line) in contents.lines().enumerate() {
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            // `pick_list(` as a call, not as the tail of another name (`cycler_pick_list(`).
+            let mut from = 0;
+            while let Some(at) = line[from..].find("pick_list(") {
+                let at = from + at;
+                let before = line[..at].chars().last();
+                if !before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                    offenders.push(format!("{path}:{}", n + 1));
+                }
+                from = at + 1;
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "a pick_list is built outside widgets::cycler_pick_list (no D-90 border): {offenders:?}"
+    );
+}
+
+#[test]
+fn the_pick_list_scan_sees_the_five_constructor_calls() {
+    // The control: the scan above would pass on an empty tree. The five call sites
+    // are the ones D-90's row counts; they must still be found, by the constructor.
+    let n: usize = crate::app::tests_mk023::all_source_files()
+        .iter()
+        .filter(|(path, _)| path != "widgets/mod.rs" && path != "widgets/tests.rs")
+        .map(|(_, contents)| contents.matches("widgets::cycler_pick_list(").count())
+        .sum();
+    assert_eq!(
+        n, 5,
+        "settings, rule-set Strategy, and the editor's three operator pickers"
+    );
+}
+
+#[test]
+fn the_constructor_applies_the_border_style_and_the_handle() {
+    // A textual pin, and labelled as one: no test can read a widget's style back out
+    // of it, so this only checks the constructor's own body names both.
+    let src = include_str!("mod.rs");
+    let at = src
+        .find("pub fn cycler_pick_list")
+        .expect("the constructor exists");
+    let body = &src[at..src[at..].find("\n}\n").map_or(src.len(), |e| at + e)];
+    assert!(
+        body.contains(".style(theme::cycler_pick_list_style)"),
+        "{body}"
+    );
+    assert!(body.contains(".handle(theme::cycler_handle())"), "{body}");
+}

@@ -43,10 +43,11 @@ pub fn view(app: &App) -> Element<'_, Message> {
     ]
     .align_y(Alignment::Center);
 
-    // §3.1: the field's own focus ring (`theme::text_input_style`) is its
-    // cursor indicator — no extra wrapper is drawn around it, unlike the
-    // button regions, since a focused native `text_input` already renders
-    // one.
+    // §3.1: no extra wrapper is drawn around the field, unlike the button regions,
+    // since a focused native `text_input` already renders a ring. D-98 (task 112):
+    // that ring is native FOCUS, and native focus and the region cursor can
+    // disagree (see `theme::text_input_cursor_style`), so the region cursor is
+    // drawn by the field's own border, 3 px, as a width and not a colour.
     // D-18 (task 032): `on_release`, not `on_press` — a focused `text_input`
     // captures `ButtonPressed` itself (positioning its native cursor), but
     // not `ButtonReleased`, so `on_release` is the one mouse-area hook that
@@ -56,7 +57,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
         text_input(app.t(Key::DashSearchPlaceholder), &app.dash_search)
             .id(SEARCH_INPUT_ID)
             .on_input(Message::DashSearch)
-            .style(theme::text_input_style)
+            .style(theme::text_input_cursor_style(
+                app.focused_region == Some(Region::DashboardSearch),
+            ))
             .size(size::BODY)
             .padding(Padding::from([space::S2, space::S3]))
             .width(Length::Fill),

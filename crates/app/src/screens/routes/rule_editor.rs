@@ -14,7 +14,7 @@ use crate::widgets;
 use apimokka_i18n::Key;
 use apimokka_model::{BodyOp, HeaderOp, UrlPathOp, respond::RespondMode, settings::Strategy};
 use iced::widget::{
-    Space, button, column, container, mouse_area, pick_list, row, scrollable, text, text_input,
+    Space, button, column, container, mouse_area, row, scrollable, text, text_input,
 };
 use iced::{Alignment, Color, Element, Length, Padding};
 
@@ -554,11 +554,10 @@ fn url_path_card<'a>(app: &'a App, p: &'a apimokka_model::RulePayload) -> Elemen
                 cursor_wrap(
                     app,
                     EditorField::UrlPathOp,
-                    pick_list(ops, p.url_path_op, Message::RuleSetUrlPathOp)
+                    widgets::cycler_pick_list(ops, p.url_path_op, Message::RuleSetUrlPathOp)
                         .text_size(size::CAPTION)
                         .padding(Padding::from([space::S2, space::S3]))
                         .width(Length::Fixed(140.0))
-                        .handle(theme::cycler_handle())
                         .into(),
                 ),
             ]
@@ -687,13 +686,12 @@ fn header_condition<'a>(
         cursor_wrap(
             app,
             EditorField::HeaderOp(i),
-            pick_list(HeaderOp::all().to_vec(), Some(h.op), move |op| {
+            widgets::cycler_pick_list(HeaderOp::all().to_vec(), Some(h.op), move |op| {
                 Message::HeaderSetOp { index: i, op }
             })
             .text_size(size::CAPTION)
             .padding(Padding::from([space::S2, space::S2]))
             .width(Length::Fixed(110.0))
-            .handle(theme::cycler_handle())
             .into(),
         ),
     ]
@@ -799,13 +797,12 @@ fn body_condition<'a>(
         cursor_wrap(
             app,
             EditorField::BodyOp(i),
-            pick_list(BodyOp::all().to_vec(), Some(b.op), move |op| {
+            widgets::cycler_pick_list(BodyOp::all().to_vec(), Some(b.op), move |op| {
                 Message::BodySetOp { index: i, op }
             })
             .text_size(size::CAPTION)
             .padding(Padding::from([space::S2, space::S2]))
             .width(Length::Fixed(120.0))
-            .handle(theme::cycler_handle())
             .into(),
         ),
     ]

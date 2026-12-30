@@ -768,6 +768,271 @@ fn text_input_style_starts_from_iced_default() {
     }
 }
 
+// ── D-98 (task 112): the region cursor on a text input ───────────────────────
+//
+// The focused ring is already `primary.strong`, so hue cannot carry "the region cursor
+// is here" on top of "this widget has focus". Width does: resting 1 px, focused 2 px
+// (D-36), region cursor 3 px, the status's own colour untouched.
+
+fn text_input_statuses() -> [Status; 5] {
+    [
+        Status::Active,
+        Status::Hovered,
+        Status::Focused { is_hovered: false },
+        Status::Focused { is_hovered: true },
+        Status::Disabled,
+    ]
+}
+
+#[test]
+fn without_the_cursor_text_input_cursor_style_is_text_input_style_exactly() {
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        for status in text_input_statuses() {
+            assert_eq!(
+                text_input_cursor_style(false)(&t, status),
+                text_input_style(&t, status),
+                "{} {status:?}: the cursor off must change nothing",
+                p.name
+            );
+        }
+    }
+}
+
+#[test]
+fn the_cursor_changes_the_border_width_and_nothing_else() {
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        for status in text_input_statuses() {
+            let without = text_input_style(&t, status);
+            let with = text_input_cursor_style(true)(&t, status);
+            assert_eq!(
+                with.border.width, TEXT_INPUT_CURSOR_WIDTH,
+                "{} {status:?}",
+                p.name
+            );
+            assert_eq!(
+                with.border.color, without.border.color,
+                "{} {status:?}: no new colour",
+                p.name
+            );
+            let mut normalised = with;
+            normalised.border.width = without.border.width;
+            assert_eq!(
+                normalised, without,
+                "{} {status:?}: only the width differs",
+                p.name
+            );
+        }
+    }
+}
+
+#[test]
+fn the_region_cursor_on_a_text_input_is_distinguishable_in_all_presets() {
+    // The project's own rule (MK-028's non-colour rule): against each state the
+    // cursor must be told from, colour >= 3:1 OR a border at least 1 px wider.
+    // Measured in all four presets and printed (`--nocapture`).
+    let mut failures = Vec::new();
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let cases = [
+            (
+                "cursor on a field without native focus, against a field at rest",
+                text_input_cursor_style(true)(&t, Status::Active),
+                text_input_style(&t, Status::Active),
+            ),
+            (
+                "cursor on a focused field, against the focused field without it",
+                text_input_cursor_style(true)(&t, Status::Focused { is_hovered: false }),
+                text_input_style(&t, Status::Focused { is_hovered: false }),
+            ),
+            (
+                "cursor on a field without native focus, against a focused field without it",
+                text_input_cursor_style(true)(&t, Status::Active),
+                text_input_style(&t, Status::Focused { is_hovered: false }),
+            ),
+        ];
+        for (what, seen, other) in cases {
+            let (a, b) = (seen.border, other.border);
+            let by_colour = ratio(a.color, b.color) >= 3.0;
+            let by_width = a.width - b.width >= 1.0;
+            println!(
+                "{}: {what}: colour {:.2}:1, width {:+}px -> {}",
+                p.name,
+                ratio(a.color, b.color),
+                a.width - b.width,
+                if by_colour || by_width { "ok" } else { "FAIL" }
+            );
+            if !(by_colour || by_width) {
+                failures.push(format!("{}: {what}", p.name));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "the region cursor is not visible: {failures:#?}"
+    );
+}
+
+// ── D-90 (task 112): a pick_list border takes no `primary` ─────────────────
+//
+// iced's stock `pick_list::default` paints Hovered and Opened with
+// `primary.strong`, the region cursor's colour, on a control the region cursor is
+// not on. Task 092 measured it: 312 pixels going (206,206,206) -> (4,0,180).
+
+use iced::widget::pick_list::{self, Status as PickStatus};
+
+/// Every `pick_list` status. The `match` has no wildcard, so a status a future
+/// iced adds stops this file compiling until it is listed here and in the style.
+fn pick_list_statuses() -> [PickStatus; 4] {
+    fn exhaustive(s: PickStatus) {
+        match s {
+            PickStatus::Active | PickStatus::Hovered | PickStatus::Opened { .. } => {}
+        }
+    }
+    exhaustive(PickStatus::Active);
+    [
+        PickStatus::Active,
+        PickStatus::Hovered,
+        PickStatus::Opened { is_hovered: false },
+        PickStatus::Opened { is_hovered: true },
+    ]
+}
+
+#[test]
+fn the_stock_pick_list_does_paint_primary_on_hover_so_the_test_below_can_fail() {
+    // The control for the tests that follow: if the stock style did not do this,
+    // "no shade of primary" would pass whatever the style did.
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let stock = pick_list::default(&t, PickStatus::Hovered).border.color;
+        assert_eq!(
+            stock,
+            t.extended_palette().primary.strong.color,
+            "{}: iced's hovered pick_list border is primary.strong (D-90)",
+            p.name
+        );
+    }
+}
+
+#[test]
+fn a_pick_list_border_is_no_shade_of_primary_in_any_preset_and_status() {
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let primary = &t.extended_palette().primary;
+        let shades = [
+            ("weak", primary.weak.color),
+            ("base", primary.base.color),
+            ("strong", primary.strong.color),
+        ];
+        for status in pick_list_statuses() {
+            let border = cycler_pick_list_style(&t, status).border.color;
+            for (name, shade) in shades {
+                assert_ne!(
+                    border, shade,
+                    "{} {status:?}: the border is primary.{name}, the region cursor's colour",
+                    p.name
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_hovered_or_open_pick_list_is_distinguishable_from_resting_in_all_presets() {
+    // MK-028's non-colour rule, the shape of D-36's: colour >= 3:1 OR a border at
+    // least 1 px wider. No new colour, so it is carried by width.
+    let mut failures = Vec::new();
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        let resting = cycler_pick_list_style(&t, PickStatus::Active).border;
+        for status in pick_list_statuses().into_iter().skip(1) {
+            let seen = cycler_pick_list_style(&t, status).border;
+            let by_colour = ratio(seen.color, resting.color) >= 3.0;
+            let by_width = seen.width - resting.width >= 1.0;
+            if !(by_colour || by_width) {
+                failures.push(format!(
+                    "{} {status:?}: colour {:.2}:1, width {:+}px",
+                    p.name,
+                    ratio(seen.color, resting.color),
+                    seen.width - resting.width
+                ));
+            }
+            println!(
+                "{} {status:?}: colour {:.2}:1 against resting, width {:+}px",
+                p.name,
+                ratio(seen.color, resting.color),
+                seen.width - resting.width
+            );
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "hover not visible without primary (colour >=3:1 or +1px): {failures:#?}"
+    );
+}
+
+#[test]
+fn the_pick_list_style_starts_from_iced_default() {
+    // Every role this style does not touch still equals `pick_list::default`
+    // (the same promise `text_input_style_starts_from_iced_default` makes), so
+    // stock controls keep following the palette.
+    for p in presets() {
+        let t = snora_theme(&p.tokens);
+        for status in pick_list_statuses() {
+            let base = pick_list::default(&t, status);
+            let ours = cycler_pick_list_style(&t, status);
+            assert_eq!(
+                ours.text_color, base.text_color,
+                "{} {status:?} text",
+                p.name
+            );
+            assert_eq!(
+                ours.background, base.background,
+                "{} {status:?} fill",
+                p.name
+            );
+            assert_eq!(
+                ours.placeholder_color, base.placeholder_color,
+                "{} {status:?} placeholder",
+                p.name
+            );
+            assert_eq!(
+                ours.handle_color, base.handle_color,
+                "{} {status:?} handle",
+                p.name
+            );
+            assert_eq!(
+                ours.border.radius, base.border.radius,
+                "{} {status:?} radius",
+                p.name
+            );
+        }
+        // Resting is wholly stock; hovered/open keep the resting colour.
+        assert_eq!(
+            cycler_pick_list_style(&t, PickStatus::Active),
+            pick_list::default(&t, PickStatus::Active),
+            "{}: the resting style is the stock one",
+            p.name
+        );
+        let resting = pick_list::default(&t, PickStatus::Active).border;
+        for status in pick_list_statuses().into_iter().skip(1) {
+            let seen = cycler_pick_list_style(&t, status).border;
+            assert_eq!(
+                seen.color, resting.color,
+                "{} {status:?}: resting colour",
+                p.name
+            );
+            assert_eq!(
+                seen.width,
+                resting.width + 1.0,
+                "{} {status:?}: +1 px",
+                p.name
+            );
+        }
+    }
+}
+
 // ── D-68 (task 075): text on a filled control ─────────────────────────────
 //
 // §7.1's `muted_surfaces` is five *container* styles, so it could not see the

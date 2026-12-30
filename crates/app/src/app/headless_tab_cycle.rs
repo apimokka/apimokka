@@ -44,9 +44,11 @@
 //! They cannot reach it, because `Runtime::tap` models the keystroke the rig
 //! *intended* -- see the note on `tap`.
 //!
-//! Boundary decision: single-responsibility — one harness and the cycle it
-//! drives; it does not belong with the layout matrix or the typing cases, which
-//! never ask what the *sequence* of keys does to the cursor.
+//! Boundary decision: single-responsibility — one harness and what it can ask of
+//! the Dashboard's four stops: the cycle the keys drive, and (task 112, D-98) whether
+//! the pointer can move native focus and the region cursor apart, which is the same
+//! state the keys move; it does not belong with the layout matrix or the typing cases,
+//! which never ask what the *sequence* of keys does to the cursor.
 
 use super::*;
 use iced::keyboard::key::Named;
@@ -165,6 +167,12 @@ impl Runtime {
     }
 
     fn send_all(&mut self, events: &[Event]) {
+        self.send_all_at(events, mouse::Cursor::Unavailable);
+    }
+
+    /// `send_all` with the pointer somewhere (task 112): a click needs a cursor,
+    /// and a mouse area only publishes when the pointer is over it.
+    fn send_all_at(&mut self, events: &[Event], cursor: mouse::Cursor) {
         // Deferred operations land just before the next key PRESS: after the
         // release of the key that caused them, and before the next Tab acts.
         if events
@@ -184,7 +192,7 @@ impl Runtime {
         );
         let (_, statuses) = ui.update(
             events,
-            mouse::Cursor::Unavailable,
+            cursor,
             &mut self.renderer,
             &mut clipboard::Null,
             &mut messages,
@@ -304,6 +312,49 @@ impl Runtime {
         );
         ui.operate(&self.renderer, &mut operation::focusable::unfocus::<()>());
         self.cache = ui.into_cache();
+    }
+
+    /// The pointer pressing at `at` and, a moment later, releasing at `to`
+    /// (the same point is a click; two points are a drag).
+    fn mouse_press_release(&mut self, at: iced::Point, to: iced::Point) {
+        use iced::mouse::{Button, Event as M};
+        self.send_all_at(
+            &[Event::Mouse(M::ButtonPressed(Button::Left))],
+            mouse::Cursor::Available(at),
+        );
+        self.send_all_at(
+            &[Event::Mouse(M::ButtonReleased(Button::Left))],
+            mouse::Cursor::Available(to),
+        );
+    }
+
+    /// Where the Dashboard's search field is, from the live tree.
+    fn search_bounds(&mut self) -> iced::Rectangle {
+        let mut found = None;
+        let mut ui = UserInterface::build(
+            self.app.view(),
+            WINDOW,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        {
+            let mut find = (|c: Candidate<'_>| -> Option<()> {
+                if let Candidate::Focusable {
+                    id: Some(id),
+                    bounds,
+                    ..
+                } = c
+                    && format!("{id:?}").contains(crate::screens::dashboard::SEARCH_INPUT_ID)
+                {
+                    found = Some(bounds);
+                }
+                None
+            })
+            .find();
+            ui.operate(&self.renderer, &mut operation::black_box(&mut find));
+        }
+        self.cache = ui.into_cache();
+        found.expect("the Dashboard's search input is in the tree")
     }
 
     /// Does the Dashboard's search `text_input` hold native focus right now?
@@ -528,10 +579,14 @@ fn the_comparison_can_see_the_focus_ring() {
     );
 }
 
+/// D-98, fixed at task 112: this was `the_search_frame_cannot_tell_the_region_cursor_from_none`
+/// (task 102), whose message said to invert it, not delete it, when the defect was fixed. The
+/// field now draws the region cursor as a 3 px border (`theme::text_input_cursor_style`).
 #[test]
-fn the_search_frame_cannot_tell_the_region_cursor_from_none() {
+fn the_search_frame_tells_the_region_cursor_from_none() {
     let mut rt = search_stop();
     let on_search = rt.pixels();
+    let mut counts = Vec::new();
     for (label, region, cursor) in [
         ("focused_region = None", None, None),
         (
@@ -552,13 +607,52 @@ fn the_search_frame_cannot_tell_the_region_cursor_from_none() {
             "{label}: native focus is untouched"
         );
         let other = rt.pixels();
-        assert_eq!(
-            differing_pixels(&on_search, &other),
-            0,
-            "D-98 looks fixed ({label}): the search field now draws the region cursor. \
-             Invert this test (the frames must DIFFER), do not delete it."
+        let n = differing_pixels(&on_search, &other);
+        counts.push((label, n));
+        assert!(
+            n > 100,
+            "{label}: the frame with the region cursor on the search field must differ from the \
+             one without it (D-98); only {n} pixels do"
         );
     }
+    println!("search frame, cursor on vs off, differing pixels: {counts:?}");
+    // Two frames that both lack the cursor are still identical: the field draws nothing
+    // else for "a region outside the Dashboard" than for "none".
+    rt.app.focused_region = None;
+    let none = rt.pixels();
+    rt.app.focused_region = Some(Region::WelcomeActions);
+    let elsewhere = rt.pixels();
+    assert_eq!(differing_pixels(&none, &elsewhere), 0);
+}
+
+#[test]
+fn the_cursor_is_visible_on_the_search_field_even_when_native_focus_has_gone() {
+    // The state D-98 was about, reached the way the product reaches it: a click on empty
+    // space. The region cursor is on the field, the ring is gone, and the frame says so.
+    let mut rt = search_stop();
+    rt.mouse_press_release(EMPTY_SPACE, EMPTY_SPACE);
+    assert_eq!(rt.app.focused_region, Some(Region::DashboardSearch));
+    assert!(!rt.search_has_native_focus());
+    let cursor_without_focus = rt.pixels();
+    rt.app.focused_region = None;
+    let nothing = rt.pixels();
+    let n = differing_pixels(&cursor_without_focus, &nothing);
+    println!("search frame, cursor on without native focus vs none: {n} pixels");
+    assert!(
+        n > 100,
+        "with native focus gone the frame must still show the region cursor ({n} pixels differ)"
+    );
+}
+
+#[test]
+fn nothing_moves_when_the_cursor_arrives_on_the_search_field() {
+    // No wrapper, no padding, no layout change: the field's own bounds are the same
+    // with the cursor on and off (and a border is drawn inside them).
+    let mut rt = search_stop();
+    let on = rt.search_bounds();
+    rt.app.focused_region = None;
+    let off = rt.search_bounds();
+    assert_eq!(on, off, "the search field moved when the cursor arrived");
 }
 
 // ── Task 103 (D-96): the keystroke the application RECEIVED ───────────────
@@ -718,4 +812,73 @@ fn the_holds_recorded_in_task_097s_run_cross_the_repeat_delay_exactly_when_the_t
     assert_eq!(repeated_presses(600.0, RATE, DELAY), 1);
     // Disabled repeat arms nothing, however long the hold.
     assert_eq!(repeated_presses(5_000.0, 0, DELAY), 0);
+}
+
+// ── Task 112 (D-98): can the two disagree in the product? ─────────────────────
+//
+// D-98 rests on native widget focus and `focused_region` being able to disagree.
+// `focus_release_decision` keeps them in step on every REGION transition; the
+// question is whether the pointer can move one without the other. Established
+// here, on the real widget tree with real pointer events, before anything was
+// changed (task 112's first deliverable is this answer, not a patch):
+//
+// * iced's `text_input` sets `is_focused = None` on ANY left press that is not over
+//   it (`iced_widget::text_input`, the `ButtonPressed` arm), and publishes nothing.
+//   A click on empty space produces no message at all, so `focused_region` stays.
+// * `mouse_area` publishes `on_release` only while the pointer is over it. A press
+//   inside the field and a release outside it focuses the field and publishes no
+//   `RegionClicked`.
+
+/// A point on the Dashboard that no widget occupies: the bottom-right of the window.
+const EMPTY_SPACE: iced::Point = iced::Point::new(1270.0, 715.0);
+
+#[test]
+fn a_click_on_empty_space_leaves_the_region_cursor_on_search_and_takes_native_focus_away() {
+    let mut rt = search_stop();
+    let ringed = rt.pixels();
+    rt.mouse_press_release(EMPTY_SPACE, EMPTY_SPACE);
+    assert_eq!(
+        rt.app.focused_region,
+        Some(Region::DashboardSearch),
+        "a click on nothing publishes no RegionClicked, so the region cursor does not move"
+    );
+    assert!(
+        !rt.search_has_native_focus(),
+        "...but the field lost native focus (iced releases it on any press outside the field)"
+    );
+    let after = rt.pixels();
+    assert!(
+        differing_pixels(&ringed, &after) > 100,
+        "the ring went with the focus"
+    );
+}
+
+#[test]
+fn a_press_in_the_field_released_outside_it_leaves_native_focus_with_the_region_cursor_elsewhere() {
+    let mut rt = at_dashboard(Entry::RigKeys, true, Some("\t"));
+    rt.tap(Named::Tab);
+    assert_eq!(rt.app.focused_region, Some(Region::DashboardCreate));
+    let field = rt.search_bounds().center();
+    rt.mouse_press_release(field, EMPTY_SPACE);
+    assert!(
+        rt.search_has_native_focus(),
+        "the press landed on the field and focused it"
+    );
+    assert_eq!(
+        rt.app.focused_region,
+        Some(Region::DashboardCreate),
+        "the release was outside the mouse area, so no RegionClicked entered the search region"
+    );
+}
+
+#[test]
+fn a_click_on_the_field_itself_keeps_the_two_together() {
+    // The control: the ordinary path still works, so the two tests above are about
+    // the pointer leaving the field, not about the harness's pointer being broken.
+    let mut rt = at_dashboard(Entry::RigKeys, true, Some("\t"));
+    rt.tap(Named::Tab);
+    let field = rt.search_bounds().center();
+    rt.mouse_press_release(field, field);
+    assert!(rt.search_has_native_focus());
+    assert_eq!(rt.app.focused_region, Some(Region::DashboardSearch));
 }

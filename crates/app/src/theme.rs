@@ -772,9 +772,9 @@ pub fn cursor_style(t: &Theme) -> container::Style {
 }
 
 /// D-19 (task 032 §4): a value-cycling `pick_list`'s handle must stop
-/// promising a popup it cannot give — the editor's three operator pickers
-/// and Settings' locale, the only four `pick_list`s this app has
-/// (`Region::is_value_cycler`). `⇅` (U+21C5, "up arrow over down arrow")
+/// promising a popup it cannot give — the editor's three operator pickers,
+/// the rule-set Strategy picker and Settings' locale, the only five
+/// `pick_list`s this app has (`Region::is_value_cycler`). `⇅` (U+21C5, "up arrow over down arrow")
 /// reads as "arrows change this" rather than "click to open", unlike the
 /// default `▼` handle every other `pick_list` in the wild uses. Not ASCII,
 /// so `text::Shaping::Advanced` (`Basic` only covers Latin-1) — verified to
@@ -789,6 +789,44 @@ pub fn cycler_handle() -> iced::widget::pick_list::Handle<iced::Font> {
         line_height: iced::widget::text::LineHeight::default(),
         shaping: iced::widget::text::Shaping::Advanced,
     })
+}
+
+/// D-90 (task 112): a `pick_list`'s own border takes **no shade of `primary`
+/// in any status**. iced's stock style paints `Hovered` and `Opened` with
+/// `primary.strong`, so a mouse resting on a picker painted the region
+/// cursor's colour on a control the region cursor was not on (312 pixels going
+/// `(206,206,206)` -> `(4,0,180)` in the task 092 frames). On a `pick_list` the
+/// region cursor is drawn the way the buttons draw it (`cursor_wrap`).
+///
+/// Hover still has to be visible to a mouse user, and it is carried by
+/// **width at the resting colour** (D-36's device for the text input, and the
+/// rule the theme's tests accept: colour >= 3:1 OR width >= +1 px): 1 px resting,
+/// 2 px hovered or open. No colour is introduced, so none is left unmeasured.
+///
+/// Every `Status` variant is listed, and there is no `_ =>` arm: a status a
+/// future iced adds must break the build rather than fall through to the stock
+/// style, which is how this defect arrived. Every other role is the stock one.
+/// Reached only through `widgets::cycler_pick_list`.
+pub fn cycler_pick_list_style(
+    theme: &Theme,
+    status: iced::widget::pick_list::Status,
+) -> iced::widget::pick_list::Style {
+    use iced::widget::pick_list::Status;
+
+    let mut style = iced::widget::pick_list::default(theme, status);
+    let resting = iced::widget::pick_list::default(theme, Status::Active).border;
+    match status {
+        Status::Active => {}
+        Status::Hovered
+        | Status::Opened { is_hovered: true }
+        | Status::Opened { is_hovered: false } => {
+            style.border = iced::Border {
+                width: resting.width + 1.0,
+                ..resting
+            };
+        }
+    }
+    style
 }
 
 // ── Text input style ──────────────────────────────────────────────────────────
@@ -848,11 +886,14 @@ pub fn text_input_style(
             // D-36: focus was iced's hue change at the resting 1 px width and
             // nothing else — 3.74 / 2.63 / 1.40 / 1.19:1 against the resting
             // border in Light / Dark / HC Light / HC Dark, clearing 3:1 in one
-            // preset. Text inputs take no region cursor, so this border is the
-            // whole indication. Width carries the state (MK-028's non-colour
-            // rule, as D-30 did for selection) and the stock colour stays, so
-            // no new colour is measured and `primary` is left to the region
-            // cursor.
+            // preset. For a text input this border is the focus indication, and
+            // for every text input that is a region it is ALSO the only thing
+            // on screen, except where the call site says the region cursor is
+            // on it (`text_input_cursor_style`, task 112: the Dashboard search
+            // so far; the rest are the general case, not yet registered).
+            // Width carries the state (MK-028's non-colour rule, as D-30 did
+            // for selection) and the stock colour stays, so no new colour is
+            // measured and `primary` is left to the region cursor.
             style.border.width = 2.0;
         }
         Status::Disabled => {
@@ -871,6 +912,39 @@ pub fn text_input_style(
         }
     }
     style
+}
+
+/// Width of the region cursor on a text input (D-98, task 112): resting 1 px,
+/// focused 2 px (D-36), region cursor 3 px.
+pub const TEXT_INPUT_CURSOR_WIDTH: f32 = 3.0;
+
+/// D-98 (task 112): `text_input_style`, plus the region cursor.
+///
+/// A text input that is a region draws no cursor of its own: its native focus ring
+/// is the only thing on screen, and the product can reach states where native focus
+/// and `focused_region` disagree (a click on empty space releases the field's focus
+/// and publishes nothing; a press in the field released outside it focuses the
+/// field and publishes no `RegionClicked`), so the frame was identical whether the
+/// cursor was on the field or not.
+///
+/// The focused ring is already `primary.strong`, so **hue cannot carry** "the region
+/// cursor is here" on top of "this widget has focus": both would be `primary`. It is
+/// carried by **width**, 3 px, in the colour the status already has (no new colour,
+/// no wrapper, no padding, no layout change: a border is drawn inside the widget's
+/// own bounds). Against the resting 1 px that is +2 px and against the focused 2 px
+/// it is +1 px, which is the project's own rule (colour >= 3:1 OR width >= +1 px) in
+/// all four presets. When `has_cursor` is false this is exactly `text_input_style`,
+/// which keeps its signature and its 25 call sites.
+pub fn text_input_cursor_style(
+    has_cursor: bool,
+) -> impl Fn(&Theme, iced::widget::text_input::Status) -> iced::widget::text_input::Style + Copy {
+    move |theme, status| {
+        let mut style = text_input_style(theme, status);
+        if has_cursor {
+            style.border.width = TEXT_INPUT_CURSOR_WIDTH;
+        }
+        style
+    }
 }
 
 #[cfg(test)]

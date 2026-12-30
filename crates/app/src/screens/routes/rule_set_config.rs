@@ -8,7 +8,7 @@ use crate::widgets;
 use apimokka_i18n::Key;
 use apimokka_model::settings::Strategy;
 use apimokka_model::snapshot::RuleSetView;
-use iced::widget::{Space, button, column, container, pick_list, row, scrollable, text};
+use iced::widget::{Space, button, column, container, row, scrollable, text};
 use iced::{Alignment, Element, Length, Padding};
 
 /// Same shape as `rule_editor.rs`'s own `cursor_wrap` — every field here is
@@ -110,14 +110,13 @@ pub(super) fn rule_set_config<'a>(app: &'a App, rs: &'a RuleSetView) -> Element<
         let dropdown: Element<Message> = cursor_wrap(
             app,
             RuleSetConfigField::Strategy,
-            pick_list(
+            widgets::cycler_pick_list(
                 Strategy::all().to_vec(),
                 Some(active_strategy),
                 Message::RuleSetSetStrategy,
             )
             .text_size(size::BODY)
             .padding(Padding::from([space::S2, space::S3]))
-            .handle(theme::cycler_handle())
             .into(),
         );
 

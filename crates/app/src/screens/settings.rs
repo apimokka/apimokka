@@ -5,9 +5,7 @@ use crate::regions::{Region, SettingsField, settings_field_id};
 use crate::theme::{self, size, space};
 use crate::widgets;
 use apimokka_i18n::{Key, Locale};
-use iced::widget::{
-    Space, button, checkbox, column, container, mouse_area, pick_list, row, text, text_input,
-};
+use iced::widget::{Space, button, checkbox, column, container, mouse_area, row, text, text_input};
 use iced::{Alignment, Element, Length, Padding};
 
 /// Task 032 (D-20): the `Id` `App::update_and_dispatch` scrolls when
@@ -164,7 +162,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 cursor_wrap(
                     app,
                     SettingsField::Locale,
-                    pick_list(
+                    widgets::cycler_pick_list(
                         Locale::all().to_vec(),
                         Some(app.locale),
                         Message::ChangeLocale
@@ -172,7 +170,6 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     .text_size(size::BODY)
                     .padding(Padding::from([space::S2, space::S3]))
                     .width(Length::Fixed(100.0))
-                    .handle(theme::cycler_handle())
                     .into()
                 )
             ),
