@@ -768,109 +768,67 @@ fn text_input_style_starts_from_iced_default() {
     }
 }
 
-// ── D-98 (task 112): the region cursor on a text input ───────────────────────
+// ── D-98/D-101 (task 113): the region cursor is the ring, never a border ─────
 //
-// The focused ring is already `primary.strong`, so hue cannot carry "the region cursor
-// is here" on top of "this widget has focus". Width does: resting 1 px, focused 2 px
-// (D-36), region cursor 3 px, the status's own colour untouched.
-
-fn text_input_statuses() -> [Status; 5] {
-    [
-        Status::Active,
-        Status::Hovered,
-        Status::Focused { is_hovered: false },
-        Status::Focused { is_hovered: true },
-        Status::Disabled,
-    ]
-}
+// Task 112 drew the cursor on the search field as a 3 px border. A user who has
+// learned `cursor_style` (a detached ring, at 32 call sites) cannot read a fourth
+// stop that says the same thing with one more pixel of its own border, and a width
+// reads only against the other state, which is never on screen at once. The device is
+// retired; these keep it retired.
 
 #[test]
-fn without_the_cursor_text_input_cursor_style_is_text_input_style_exactly() {
-    for p in presets() {
-        let t = snora_theme(&p.tokens);
-        for status in text_input_statuses() {
-            assert_eq!(
-                text_input_cursor_style(false)(&t, status),
-                text_input_style(&t, status),
-                "{} {status:?}: the cursor off must change nothing",
-                p.name
-            );
+fn theme_offers_exactly_one_text_input_style() {
+    // A second `pub fn` returning a `text_input::Style` is how a text input got its
+    // own cursor border; it must be a deliberate act, not an oversight (D-90's shape).
+    let src = include_str!("../theme.rs");
+    let mut found = Vec::new();
+    for chunk in src.split("pub fn ").skip(1) {
+        let signature = &chunk[..chunk.find('{').unwrap_or(chunk.len())];
+        if signature.contains("text_input::Style") {
+            found.push(signature.split('(').next().unwrap_or("").trim().to_string());
         }
     }
+    assert_eq!(
+        found,
+        ["text_input_style"],
+        "theme.rs must expose exactly one text-input style; the region cursor is the ring"
+    );
 }
 
 #[test]
-fn the_cursor_changes_the_border_width_and_nothing_else() {
-    for p in presets() {
-        let t = snora_theme(&p.tokens);
-        for status in text_input_statuses() {
-            let without = text_input_style(&t, status);
-            let with = text_input_cursor_style(true)(&t, status);
-            assert_eq!(
-                with.border.width, TEXT_INPUT_CURSOR_WIDTH,
-                "{} {status:?}",
-                p.name
-            );
-            assert_eq!(
-                with.border.color, without.border.color,
-                "{} {status:?}: no new colour",
-                p.name
-            );
-            let mut normalised = with;
-            normalised.border.width = without.border.width;
-            assert_eq!(
-                normalised, without,
-                "{} {status:?}: only the width differs",
-                p.name
-            );
+fn no_screen_gives_a_text_input_a_style_of_its_own() {
+    // Every use of `theme::text_input_style` outside the theme is the bare
+    // `.style(theme::text_input_style)`; a closure around it (to widen a border, say)
+    // is the second device coming back by the side door.
+    let mut offenders = Vec::new();
+    let mut bare = 0;
+    for (path, contents) in crate::app::tests_mk023::all_source_files() {
+        if path.starts_with("theme") || path.ends_with("tests.rs") {
+            continue;
         }
-    }
-}
-
-#[test]
-fn the_region_cursor_on_a_text_input_is_distinguishable_in_all_presets() {
-    // The project's own rule (MK-028's non-colour rule): against each state the
-    // cursor must be told from, colour >= 3:1 OR a border at least 1 px wider.
-    // Measured in all four presets and printed (`--nocapture`).
-    let mut failures = Vec::new();
-    for p in presets() {
-        let t = snora_theme(&p.tokens);
-        let cases = [
-            (
-                "cursor on a field without native focus, against a field at rest",
-                text_input_cursor_style(true)(&t, Status::Active),
-                text_input_style(&t, Status::Active),
-            ),
-            (
-                "cursor on a focused field, against the focused field without it",
-                text_input_cursor_style(true)(&t, Status::Focused { is_hovered: false }),
-                text_input_style(&t, Status::Focused { is_hovered: false }),
-            ),
-            (
-                "cursor on a field without native focus, against a focused field without it",
-                text_input_cursor_style(true)(&t, Status::Active),
-                text_input_style(&t, Status::Focused { is_hovered: false }),
-            ),
-        ];
-        for (what, seen, other) in cases {
-            let (a, b) = (seen.border, other.border);
-            let by_colour = ratio(a.color, b.color) >= 3.0;
-            let by_width = a.width - b.width >= 1.0;
-            println!(
-                "{}: {what}: colour {:.2}:1, width {:+}px -> {}",
-                p.name,
-                ratio(a.color, b.color),
-                a.width - b.width,
-                if by_colour || by_width { "ok" } else { "FAIL" }
-            );
-            if !(by_colour || by_width) {
-                failures.push(format!("{}: {what}", p.name));
+        for (n, line) in contents.lines().enumerate() {
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            let uses = line.matches("text_input_style").count();
+            let bare_here = line.matches(".style(theme::text_input_style)").count();
+            bare += bare_here;
+            if uses != bare_here {
+                offenders.push(format!("{path}:{}", n + 1));
+            }
+            if line.contains("text_input::Style") || line.contains("text_input::default") {
+                offenders.push(format!("{path}:{} (names text_input's style)", n + 1));
             }
         }
     }
     assert!(
-        failures.is_empty(),
-        "the region cursor is not visible: {failures:#?}"
+        offenders.is_empty(),
+        "a text input styled otherwise: {offenders:?}"
+    );
+    // The control: the scan above would pass on an empty tree.
+    assert!(
+        bare >= 20,
+        "the scan saw only {bare} text inputs (there are 25 call sites)"
     );
 }
 

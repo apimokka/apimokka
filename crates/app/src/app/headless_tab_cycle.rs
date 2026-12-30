@@ -581,7 +581,8 @@ fn the_comparison_can_see_the_focus_ring() {
 
 /// D-98, fixed at task 112: this was `the_search_frame_cannot_tell_the_region_cursor_from_none`
 /// (task 102), whose message said to invert it, not delete it, when the defect was fixed. The
-/// field now draws the region cursor as a 3 px border (`theme::text_input_cursor_style`).
+/// field now draws the region cursor as the ring (`theme::cursor_style` on a wrapper; task 113
+/// replaced task 112's 3 px border with it, and these assertions did not change).
 #[test]
 fn the_search_frame_tells_the_region_cursor_from_none() {
     let mut rt = search_stop();
@@ -653,6 +654,48 @@ fn nothing_moves_when_the_cursor_arrives_on_the_search_field() {
     rt.app.focused_region = None;
     let off = rt.search_bounds();
     assert_eq!(on, off, "the search field moved when the cursor arrived");
+}
+
+#[test]
+fn the_search_field_still_fills_the_page_inside_its_ring_gap() {
+    // Task 113: the wrapper has `Length::Fill`; one that shrank would silently stop the
+    // field filling the page, and bounds-equality between the two states would not see
+    // it. Before the wrapper the field was 24 px in from each side (the page padding,
+    // `space::S6`) and 1232 px wide in the 1280 px window; now the ring's gap
+    // (`space::S1`) is inside that, on every side, in both states.
+    let mut rt = search_stop();
+    let gap = crate::theme::space::S1;
+    let page = crate::theme::space::S6;
+    for (label, region) in [
+        ("cursor on", Some(Region::DashboardSearch)),
+        ("cursor off", None),
+    ] {
+        rt.app.focused_region = region;
+        let b = rt.search_bounds();
+        assert_eq!(b.x, page + gap, "{label}: the field's left edge");
+        assert_eq!(
+            b.width,
+            WINDOW.width - 2.0 * (page + gap),
+            "{label}: the field fills the page inside the ring's gap"
+        );
+    }
+}
+
+#[test]
+fn the_ring_s_gap_is_not_part_of_the_regions_hit_area() {
+    // `mouse_area` is innermost: this task changed what is drawn, not what is clickable.
+    let mut rt = at_dashboard(Entry::RigKeys, true, Some("\t"));
+    rt.tap(Named::Tab);
+    assert_eq!(rt.app.focused_region, Some(Region::DashboardCreate));
+    let field = rt.search_bounds();
+    let in_the_gap = iced::Point::new(field.x - crate::theme::space::S1 / 2.0, field.center_y());
+    rt.mouse_press_release(in_the_gap, in_the_gap);
+    assert_eq!(
+        rt.app.focused_region,
+        Some(Region::DashboardCreate),
+        "a click in the 4 px gap beside the field entered the search region"
+    );
+    assert!(!rt.search_has_native_focus());
 }
 
 // ── Task 103 (D-96): the keystroke the application RECEIVED ───────────────

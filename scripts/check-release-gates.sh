@@ -144,6 +144,8 @@ run_gate bash scripts/check-rfcs-self-test.sh || exit $?
 run_gate bash scripts/check-rfcs.sh || exit $?
 run_gate bash scripts/check-source-size-self-test.sh || exit $?
 run_gate bash scripts/check-source-size.sh || exit $?
+run_gate bash scripts/check-roadmap-tables-self-test.sh || exit $?
+run_gate bash scripts/check-roadmap-tables.sh || exit $?
 run_gate bash scripts/ux/manifest-selftest.sh || exit $?
 run_gate bash scripts/ux/rig-selftest.sh || exit $?
 run_gate git diff --check || exit $?

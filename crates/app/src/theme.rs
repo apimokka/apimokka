@@ -886,14 +886,14 @@ pub fn text_input_style(
             // D-36: focus was iced's hue change at the resting 1 px width and
             // nothing else — 3.74 / 2.63 / 1.40 / 1.19:1 against the resting
             // border in Light / Dark / HC Light / HC Dark, clearing 3:1 in one
-            // preset. For a text input this border is the focus indication, and
-            // for every text input that is a region it is ALSO the only thing
-            // on screen, except where the call site says the region cursor is
-            // on it (`text_input_cursor_style`, task 112: the Dashboard search
-            // so far; the rest are the general case, not yet registered).
-            // Width carries the state (MK-028's non-colour rule, as D-30 did
-            // for selection) and the stock colour stays, so no new colour is
-            // measured and `primary` is left to the region cursor.
+            // preset. This border is NATIVE FOCUS and nothing else. The region
+            // cursor is never drawn by a widget's own border: it is the ring
+            // (`cursor_style`) on a wrapper, switched by `focused_region`, and
+            // `text_input_style` is the only text-input style this module offers
+            // (a test fails on a second). Width carries focus (MK-028's
+            // non-colour rule, as D-30 did for selection) and the stock colour
+            // stays, so no new colour is measured and `primary` is left to the
+            // region cursor.
             style.border.width = 2.0;
         }
         Status::Disabled => {
@@ -912,39 +912,6 @@ pub fn text_input_style(
         }
     }
     style
-}
-
-/// Width of the region cursor on a text input (D-98, task 112): resting 1 px,
-/// focused 2 px (D-36), region cursor 3 px.
-pub const TEXT_INPUT_CURSOR_WIDTH: f32 = 3.0;
-
-/// D-98 (task 112): `text_input_style`, plus the region cursor.
-///
-/// A text input that is a region draws no cursor of its own: its native focus ring
-/// is the only thing on screen, and the product can reach states where native focus
-/// and `focused_region` disagree (a click on empty space releases the field's focus
-/// and publishes nothing; a press in the field released outside it focuses the
-/// field and publishes no `RegionClicked`), so the frame was identical whether the
-/// cursor was on the field or not.
-///
-/// The focused ring is already `primary.strong`, so **hue cannot carry** "the region
-/// cursor is here" on top of "this widget has focus": both would be `primary`. It is
-/// carried by **width**, 3 px, in the colour the status already has (no new colour,
-/// no wrapper, no padding, no layout change: a border is drawn inside the widget's
-/// own bounds). Against the resting 1 px that is +2 px and against the focused 2 px
-/// it is +1 px, which is the project's own rule (colour >= 3:1 OR width >= +1 px) in
-/// all four presets. When `has_cursor` is false this is exactly `text_input_style`,
-/// which keeps its signature and its 25 call sites.
-pub fn text_input_cursor_style(
-    has_cursor: bool,
-) -> impl Fn(&Theme, iced::widget::text_input::Status) -> iced::widget::text_input::Style + Copy {
-    move |theme, status| {
-        let mut style = text_input_style(theme, status);
-        if has_cursor {
-            style.border.width = TEXT_INPUT_CURSOR_WIDTH;
-        }
-        style
-    }
 }
 
 #[cfg(test)]

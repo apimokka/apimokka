@@ -43,28 +43,39 @@ pub fn view(app: &App) -> Element<'_, Message> {
     ]
     .align_y(Alignment::Center);
 
-    // §3.1: no extra wrapper is drawn around the field, unlike the button regions,
-    // since a focused native `text_input` already renders a ring. D-98 (task 112):
-    // that ring is native FOCUS, and native focus and the region cursor can
-    // disagree (see `theme::text_input_cursor_style`), so the region cursor is
-    // drawn by the field's own border, 3 px, as a width and not a colour.
+    // The region cursor is the ring (`theme::cursor_style`, a detached ring at a
+    // `space::S1` gap): the one device for it everywhere, so a user who has learned
+    // it on the buttons reads it here. A widget's OWN border never carries it. The
+    // field's native focus ring is a different thing (native FOCUS), and the two can
+    // disagree, so the ring is drawn on the wrapper from `focused_region`, not from
+    // focus. The padding is unconditional and only the style switches, so nothing
+    // moves between states; the wrapper fills like the field did; `mouse_area` stays
+    // innermost, so the gap is not part of the region's hit area.
     // D-18 (task 032): `on_release`, not `on_press` — a focused `text_input`
     // captures `ButtonPressed` itself (positioning its native cursor), but
     // not `ButtonReleased`, so `on_release` is the one mouse-area hook that
     // still fires for a click landing on the field, confirmed at
     // `iced_widget::text_input`'s own source rather than assumed.
-    let search: Element<Message> = mouse_area(
-        text_input(app.t(Key::DashSearchPlaceholder), &app.dash_search)
-            .id(SEARCH_INPUT_ID)
-            .on_input(Message::DashSearch)
-            .style(theme::text_input_cursor_style(
-                app.focused_region == Some(Region::DashboardSearch),
-            ))
-            .size(size::BODY)
-            .padding(Padding::from([space::S2, space::S3]))
-            .width(Length::Fill),
+    let search_has_cursor = app.focused_region == Some(Region::DashboardSearch);
+    let search: Element<Message> = container(
+        mouse_area(
+            text_input(app.t(Key::DashSearchPlaceholder), &app.dash_search)
+                .id(SEARCH_INPUT_ID)
+                .on_input(Message::DashSearch)
+                .style(theme::text_input_style)
+                .size(size::BODY)
+                .padding(Padding::from([space::S2, space::S3]))
+                .width(Length::Fill),
+        )
+        .on_release(Message::RegionClicked(Region::DashboardSearch)),
     )
-    .on_release(Message::RegionClicked(Region::DashboardSearch))
+    .padding(space::S1)
+    .width(Length::Fill)
+    .style(if search_has_cursor {
+        theme::cursor_style
+    } else {
+        |_: &iced::Theme| iced::widget::container::Style::default()
+    })
     .into();
 
     // The one source this view and `Region::DashboardWorkspaces`'s cursor
