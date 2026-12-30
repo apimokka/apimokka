@@ -56,8 +56,13 @@ fn cursor_wrap_group<'a>(
 /// D-18 (task 032): a click on a text-field region's own widget enters that
 /// region, via `on_release` (see `Message::RegionClicked`'s doc comment for
 /// why `on_press` would not fire on a click landing on the field itself).
-/// None of Settings' text fields use `cursor_wrap` — the native focus ring
-/// is their own cursor indicator.
+/// None of Settings' text fields use `cursor_wrap` **yet** — D-101, the open
+/// half of *one meaning, one device*, and not a decision. The reason this
+/// comment used to give, that a field's native focus ring is its own cursor
+/// indicator, is **false**: focus and `focused_region` can disagree (D-98),
+/// and the region cursor is the ring (`theme::cursor_style`), as the Dashboard
+/// search has drawn it since task 113. These fields wait for M6's capture
+/// pass, because `02-settings` is one of the six baseline frames.
 fn click_focus<'a>(
     field: SettingsField,
     el: impl Into<Element<'a, Message>>,

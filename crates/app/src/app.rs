@@ -5244,7 +5244,11 @@ enum FocusRelease {
 /// so there is nothing to do (critically, this is *not* the same as "do
 /// nothing" meaning "unfocus" — repeatedly dispatching `unfocus()` on every
 /// message regardless of a transition would kill typing in any text field
-/// outside the region model entirely, e.g. Trace's filter field).
+/// outside the region model entirely, e.g. the command palette's search
+/// field, which has no region at all. Corrected at task 113: this used to
+/// say *"e.g. Trace's filter field"*, which is not outside the model —
+/// `Region::TraceFilter` is one of the eight arms of `Region::focus_id`,
+/// which is the list of every text field that does have a region).
 fn focus_release_decision(
     before: Option<crate::regions::Region>,
     after: Option<crate::regions::Region>,

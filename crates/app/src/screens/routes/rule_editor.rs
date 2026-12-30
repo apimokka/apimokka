@@ -62,9 +62,14 @@ fn cursor_wrap_group<'a>(
 /// D-18 (task 032): a click on a text-field region's own widget enters that
 /// region. `on_release`, not `on_press` — see `Message::RegionClicked`'s own
 /// doc comment for why `on_press` would not fire on a click landing on the
-/// field itself. None of this editor's text fields use `cursor_wrap` (the
-/// native focus ring is their own cursor indicator, same as
-/// `DashboardSearch`/`TraceFilter`), so this wraps the bare widget directly.
+/// field itself. None of this editor's text fields use `cursor_wrap` **yet**,
+/// so this wraps the bare widget directly — D-101, the open half of *one
+/// meaning, one device*. Until task 113 this comment justified that by the
+/// field's native focus ring being its own cursor indicator, *"same as
+/// `DashboardSearch`"*; both halves are **false** — focus and `focused_region`
+/// can disagree (D-98), and the Dashboard search now draws the region cursor
+/// as the ring (`theme::cursor_style`). These eleven fields wait for M6's
+/// capture pass, because `04-editor` is one of the six baseline frames.
 fn click_focus<'a>(
     field: EditorField,
     el: impl Into<Element<'a, Message>>,
