@@ -62,18 +62,35 @@ ux_app_step() {
 #   no log -> that is all it says. It does not guess from the frame (D-99: a check
 #       that cannot see its subject must not answer).
 # It rides on ux_die (UX_DIE_EXPLAIN) and so cannot soften one: the run still ends there.
+#
+# Task 111: the hook runs at every death while armed (a screenshot that failed, a frame
+# that never held still), and the CONCLUSION is only true of one of them: the frame never
+# left (UX_DIE_KIND=frame-never-left, set by ux_await_frame). At any other death it says
+# what it counted and stops; it does not reword the conclusion into a hedge, and with no
+# log (nothing counted) it says nothing at all.
 _ux_typing_log= _ux_typing_start=0
 _ux_typing_explain() {
-    local end n
+    local end n lost=no
+    [[ "${UX_DIE_KIND:-}" == frame-never-left ]] && lost=yes
     if [[ -z "$_ux_typing_log" ]]; then
-        printf '[ux] Where the character was lost is not known: the application kept no wire log (UX_APP_WAYLAND_DEBUG=1 with UX_APP_STDERR=<file> keeps one).\n'
+        [[ "$lost" == no ]] ||
+            printf '[ux] Where the character was lost is not known: the application kept no wire log (UX_APP_WAYLAND_DEBUG=1 with UX_APP_STDERR=<file> keeps one).\n'
         return
     fi
     end=$(stat -c %s "$_ux_typing_log" 2>/dev/null) &&
         n=$(python3 "${BASH_SOURCE[0]%/*}/key-stress.py" typed "$_ux_typing_log" "$_ux_typing_start" "$end" 2>/dev/null) ||
-        { printf '[ux] Where the character was lost is not known: the application'"'"'s wire log could not be read.\n'; return; }
+        {
+            if [[ "$lost" == yes ]]; then
+                printf '[ux] Where the character was lost is not known: the application'"'"'s wire log could not be read.\n'
+            else
+                printf '[ux] The application'"'"'s wire log could not be read.\n'
+            fi
+            return
+        }
     n=${n#presses }
-    if [[ "$n" == 0 ]]; then
+    if [[ "$lost" == no ]]; then
+        printf '[ux] The application'"'"'s wire log holds %s key press event(s) since this character was sent.\n' "$n"
+    elif [[ "$n" == 0 ]]; then
         printf '[ux] The application'"'"'s wire log holds no key press since this character was sent: the application never received it. The loss is upstream of it (wtype or the nested compositor).\n'
     else
         printf '[ux] The application'"'"'s wire log holds %s key press event(s) since this character was sent: the application received it and did not show it. The loss is its own input handling (the palette).\n' "$n"

@@ -44,12 +44,23 @@ trap 'exit 1' TERM
 # an explanation, not a rescue: it runs once (the variable is cleared first), its
 # failure is ignored, and nothing below it changes: the run still ends here, the
 # owner shell is still told to, and no trap is skipped.
+#
+# Task 111: the hook speaks at EVERY death while it is armed, so it must be able to
+# tell which death it is at. A death that means something specific says so with
+# `UX_DIE_KIND=<kind> ux_die ...` (an assignment scoped to that one call), and the
+# hook reads UX_DIE_KIND; it is not guessed from the message's wording, which can
+# change. Only `frame-never-left` (ux_await_frame: the key's effect never appeared) is
+# used so far. A name that is not a function is said, once, not skipped silently.
 ux_die() {
     printf '[ux] ERROR: %s\n' "$1" >&2
     if [[ -n "${UX_DIE_EXPLAIN:-}" ]]; then
         local explain=$UX_DIE_EXPLAIN
         UX_DIE_EXPLAIN=
-        if declare -F "$explain" >/dev/null 2>&1; then "$explain" >&2 2>/dev/null || true; fi
+        if declare -F "$explain" >/dev/null 2>&1; then
+            "$explain" >&2 2>/dev/null || true
+        else
+            printf '[ux] (UX_DIE_EXPLAIN names "%s", which is not a function: no explanation)\n' "$explain" >&2
+        fi
     fi
     [[ "$BASHPID" == "$UX_OWNER_PID" ]] || kill -TERM "$UX_OWNER_PID" 2>/dev/null
     exit 1
@@ -1033,7 +1044,7 @@ ux_await_frame() {
     done
     rm -f -- "$ckpt" "$cand_file"
     if [[ -z "$cand" ]]; then
-        ux_die "waiting for: $state — the frame never left ${_aw_prev:0:12} in ${elapsed}s ($polls polls). Captured nothing (checkpoint removed). Either the key was lost or the application did not respond; the rig does not tell the two apart and does not replay."
+        UX_DIE_KIND=frame-never-left ux_die "waiting for: $state — the frame never left ${_aw_prev:0:12} in ${elapsed}s ($polls polls). Captured nothing (checkpoint removed). Either the key was lost or the application did not respond; the rig does not tell the two apart and does not replay."
     fi
     ux_die "waiting for: $state — the frame changed but never held still for $need polls in ${elapsed}s ($polls polls, ${#distinct[@]} distinct frames). Something keeps redrawing. Captured nothing (checkpoint removed)."
 }

@@ -441,18 +441,23 @@ makes the carried wall-time comparison against `d103a` possible at all (until no
 run kept a time); that comparison is still to be reported by the next evidence run,
 and the manifest does **not** yet gain the application's `repeat_info`.
 
-**A typing death says where the character was lost, when it can.** `ux_app_type_text`
-already names *which* character was dropped. If the application kept a wire log
+**When the wait for a typed character ends because the frame never left, the death
+says where the character was lost, when it can.** `ux_app_type_text` already names
+*which* character was dropped. If the application kept a wire log
 (`UX_APP_WAYLAND_DEBUG=1` with `UX_APP_STDERR=<file>`, neither turned on by the rig),
 the death also reads that log's bytes since the character was sent: **no key press in
 them** means the application never received it, so the loss is upstream (`wtype` or
 the nested compositor); **a key press in them** means it received it and did not show
 it, so the loss is its own input handling and the palette is where to look. **With no
 log it says that it does not know and nothing else**; it does not guess from the
-frame. What is *checked*: the reading is of the application's own log, by byte
-window. What is *derived*: that a press in the log means the application processed it
-(the log is what it received from the wire, not what it did with it). The reading is
-attached to the death and does not soften it; the run still ends there.
+frame. At any *other* death in that stretch (a screenshot that failed, a frame that
+never held still) it prints the count and stops: the conclusion is written for one
+death only, which `ux_await_frame` marks with `UX_DIE_KIND`, so it is not guessed
+from the message's wording. What is *checked*: the reading is of the application's
+own log, by byte window. What is *derived*: that a press in the log means the
+application processed it (the log is what it received from the wire, not what it did
+with it). The reading is attached to the death and does not soften it; the run still
+ends there.
 
 ## key-stress.sh is a diagnostic, not an entry point (task 097)
 

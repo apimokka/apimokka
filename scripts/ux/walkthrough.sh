@@ -387,7 +387,12 @@ case "$command" in
         fi
         ux_pointer_provenance "$shield_summary_log" > "$EVIDENCE/POINTER.txt"
         ux_key_repeat_provenance "$session/nested-niri.kdl" > "$EVIDENCE/KEYS.txt"
-        ux_timing_write "$TIMING_BEGIN" > "$EVIDENCE/TIMING.txt"
+        # A session started before task 110 has no begin line: say so, never a zero.
+        if [[ -n "${TIMING_BEGIN:-}" ]]; then
+            ux_timing_write "$TIMING_BEGIN" > "$EVIDENCE/TIMING.txt"
+        else
+            printf 'timing: not recorded (this session was started before the timing record existed)\n' > "$EVIDENCE/TIMING.txt"
+        fi
         manifests || status=1
         touch "$session/stop"
         for _ in $(seq 1 30); do [[ -f "$session/state.env" ]] || break; sleep 0.5; done

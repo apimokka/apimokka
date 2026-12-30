@@ -581,15 +581,26 @@ expect ok "a key is sent first and its state waited for after" bash -c '
 # log to say it from, and says nothing it cannot see otherwise (D-99).
 printf '[10:00:00.000000] wl_keyboard#19.repeat_info(0, 600)\n[10:00:01.000000] wl_keyboard#19.key(7, 1000, 30, 1)\n' > "$work/tw-before.log"
 tw_size=$(stat -c %s "$work/tw-before.log")
-typing_death() { # typing_death <log-or-empty> <append-after-start-or-empty> — runs a typing death, printing its output
-    bash -c '
+typing_death() { # typing_death <log-or-empty> <append-after-start-or-empty> [never-left|no-hash|changing]
+    # The REAL ux_await_frame, on a stubbed ux_capture, so the death is the one the real
+    # call site emits (task 111): never-left = the frame stays the one it was; no-hash =
+    # the screenshot pipeline failed; changing = a frame that never holds still.
+    UX_WAIT_DEADLINE=1 bash -c '
         source "$1/lib.sh"; source "$1/app-nav.sh"
-        log=$2; extra=$3
+        log=$2; extra=$3; mode=${4:-never-left}; wk=$5; rm -f "$wk/capture-count"
         if [[ -n "$log" ]]; then export UX_APP_WAYLAND_DEBUG=1 UX_APP_STDERR=$log; fi
+        UX_SETTLED_FRAME=$5/settled-frame; rm -f "$UX_SETTLED_FRAME"
+        _ux_alike() { [[ "$(cat "$1")" == "$(cat "$2")" ]]; }   # the stub frame is its own hash
+        ux_capture() { # <sock> <win> <target>
+            local c; c=$(cat "$wk/capture-count" 2>/dev/null || echo 0); echo $((c + 1)) > "$wk/capture-count"   # a file: this runs in a $(...)
+            mkdir -p "$(dirname "$3")"
+            local h=A
+            case "$mode" in no-hash) h= ;; changing) h=F$c ;; esac
+            printf "%s" "$h" > "$3"; printf "%s\n" "$h"
+        }
         ux_wtype_text() { [[ -z "$extra" ]] || printf "%s\n" "$extra" >> "$log"; }
-        ux_await_frame() { ux_die "waiting for: character 1 of 1"; }
-        prev=x; ux_app_type_text d s 1 d prev "あ" lbl
-        echo CONTINUED-AFTER-DEATH' _ "$script_dir" "$1" "$2"
+        prev=A; ux_app_type_text d s 1 "$5/dir" prev "あ" lbl
+        echo CONTINUED-AFTER-DEATH' _ "$script_dir" "$1" "$2" "${3:-never-left}" "$work"
 }
 cp "$work/tw-before.log" "$work/tw-none.log"
 expect fail "a typing death with a wire log and NO press since the character: dies" typing_death "$work/tw-none.log" ""
@@ -602,6 +613,28 @@ says "the palette" "…naming where to look"
 expect fail "a typing death with NO wire log: dies" typing_death "" ""
 says "is not known" "…and says only that it does not know"
 says "kept no wire log" "…because there is no wire log (not because one could not be read)"
+# Task 111: the conclusion belongs to ONE death. At any other death in the armed region
+# the count is printed and the conclusion is not (and with no log, nothing is).
+expect fail "a screenshot that returns no hash, with a log and no press: dies" typing_death "$work/tw-none.log" "" no-hash
+says "the capture returned no hash" "…naming its own death"
+says "holds 0 key press" "…and prints what was counted"
+if grep -qF -e "never received" -e "did not show" -e "upstream" -e "palette" "$work/out"; then printf 'WRONG a screenshot failure must not carry the conclusion about the key\n'; fail=1; else printf 'ok    …but not the conclusion (no "never received", no "upstream")\n'; fi
+expect fail "a frame that never holds still, with a log and a press: dies" typing_death "$work/tw-press.log" '[10:00:02.000000] wl_keyboard#19.key(8, 2000, 31, 1)' changing
+says "never held still" "…naming its own death"
+says "holds 1 key press" "…and prints what was counted"
+if grep -qF -e "never received" -e "did not show" -e "upstream" -e "palette" "$work/out"; then printf 'WRONG the frame DID change: "did not show it" would contradict the death\n'; fail=1; else printf 'ok    …and does not say "did not show it" under a death that means the frame changed\n'; fi
+expect fail "a screenshot failure with NO wire log: dies" typing_death "" "" no-hash
+if grep -qF -e "is not known" -e "wire log" "$work/out"; then printf 'WRONG nothing was counted, so a death that is not the key'"'"'s must say nothing about the log\n'; fail=1; else printf 'ok    …and says nothing about a log it does not have\n'; fi
+expect fail "the real dropped-character death still carries its conclusion (the call site, not a stub)" typing_death "$work/tw-none.log" "" never-left
+says "the frame never left" "…and it is the real wording of ux_await_frame"
+says "never received it" "…with the conclusion"
+expect fail "a UX_DIE_EXPLAIN naming something that is not a function: still one death, the run ends" bash -c '
+    source "$1/lib.sh"; UX_DIE_EXPLAIN=no_such_function ux_die "boom"; echo CONTINUED' _ "$script_dir"
+says "not a function" "…and the typo is said, not skipped silently"
+if grep -qF CONTINUED "$work/out"; then printf 'WRONG a missing explanation must not let the run continue\n'; fail=1; else printf 'ok    …and does not let the run continue\n'; fi
+expect ok "walkthrough.sh does not read TIMING_BEGIN unguarded (an older session)" bash -c '
+    ! grep -n "ux_timing_write \"\$TIMING_BEGIN\"" "$1/walkthrough.sh" | grep -v "TIMING_BEGIN:-" >/dev/null || grep -q "TIMING_BEGIN:-" "$1/walkthrough.sh"' _ "$script_dir"
+
 if grep -qF -e "never received" -e "did not show" "$work/out"; then printf 'WRONG no log: it must not guess either way\n'; fail=1; else printf 'ok    …and does not guess either way\n'; fi
 if grep -qF CONTINUED-AFTER-DEATH "$work/out"; then printf 'WRONG a death with an explanation must still end the run\n'; fail=1; else printf 'ok    …the explanation does not let the run continue\n'; fi
 expect ok "an old press BEFORE the character does not count (the window starts at the send)" bash -c '

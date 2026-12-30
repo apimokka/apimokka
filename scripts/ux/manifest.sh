@@ -13,20 +13,20 @@
 #
 # Usage: bash scripts/ux/manifest.sh --theme <light|dark|hclight|hcdark> \
 #          --renderer <wgpu|software> [--machine <machine.env>] [--pointer <file>] \
-#          [--key-repeat <file>] \
-#          [--timing <file>] \
+#          [--key-repeat <file>] [--timing <file>] \
 #          --out <manifest.md> frame.png[@overlay]...
 #
 # --pointer (task 100): a text file of what the pointer was (the shield's
 # provenance, or `pointer: uncontrolled`), copied into the manifest the same way.
 #
+# --key-repeat (task 103): a text file saying what key repeat was
+# (`ux_key_repeat_provenance`, read back from the nested compositor's config).
+# Not passed, the manifest says it is not recorded, never that it was disabled.
+#
 # --timing (task 110): a text file of when the run started and ended, how long it took,
 # and whether the application's wire log was on (`ux_timing_write`). A record, not a
 # budget. It is passed in, never read from the clock here, so the manifest stays
 # byte-reproducible; a caller that passes nothing is "not recorded by this entry point".
-# --key-repeat (task 103): a text file saying what key repeat was
-# (`ux_key_repeat_provenance`, read back from the nested compositor's config).
-# Not passed, the manifest says it is not recorded, never that it was disabled.
 #
 # --machine (task 072): the record `ux_machine_guard` wrote at launch (load
 # average, GPU busy, render-node holders). It is copied into the manifest so
