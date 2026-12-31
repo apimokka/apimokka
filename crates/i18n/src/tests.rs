@@ -8,16 +8,25 @@
 //! line *without* a trailing `\` keeps the next line's indentation as text.
 //! Four hint strings shipped that way (en ×3, ja ×1) and were found only
 //! because the gap grew large enough to see at 200 %. `Locale::t` cannot be
-//! enumerated (there is no list of every `Key`), so the test reads the two
-//! tables' source and decodes every string literal the way rustc does.
+//! enumerated (there is no list of every `Key`), so the test reads each
+//! locale's table source (one per `Locale`, by an exhaustive `match`, D-114) and decodes every string literal the way rustc does.
 //!
 //! A run of spaces somebody *wants* names itself with the escape `\u{20}`:
 //! `"a \u{20}b"` is two spaces on screen and passes; `"a  b"` does not.
 
 use super::Locale;
 
-const EN_SRC: &str = include_str!("en.rs");
-const JA_SRC: &str = include_str!("ja.rs");
+/// The source of `locale`'s table.
+///
+/// D-114: an **exhaustive** `match` on purpose. A new `Locale` variant is a compile
+/// error here until somebody names its file, so a third table can never go unread
+/// while this test keeps saying `ok`. Do not add a `_ =>` arm.
+fn table_source(locale: Locale) -> &'static str {
+    match locale {
+        Locale::En => include_str!("en.rs"),
+        Locale::Ja => include_str!("ja.rs"),
+    }
+}
 const KEYS_SRC: &str = include_str!("keys.rs");
 
 /// One decoded string literal and the 1-based source line it starts on.
@@ -125,7 +134,18 @@ fn key_count() -> usize {
 #[test]
 fn no_interface_string_has_a_run_of_two_spaces() {
     let keys = key_count();
-    for (locale, src) in [(Locale::En, EN_SRC), (Locale::Ja, JA_SRC)] {
+    let tables: Vec<(Locale, &str)> = Locale::all()
+        .iter()
+        .map(|&l| (l, table_source(l)))
+        .collect();
+    // The mapping must not quietly return one file for two locales.
+    assert_eq!(tables.len(), Locale::all().len());
+    for (i, (a, src_a)) in tables.iter().enumerate() {
+        for (b, src_b) in &tables[i + 1..] {
+            assert_ne!(src_a, src_b, "{a} and {b} map to the same table file");
+        }
+    }
+    for (locale, src) in tables {
         let scanned = literals(src).len();
         // A scan of an empty or partial table passes for the wrong reason:
         // there must be exactly one literal per key, and the keys must be there.

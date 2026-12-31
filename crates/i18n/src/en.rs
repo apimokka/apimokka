@@ -95,9 +95,7 @@ pub fn t(key: Key) -> &'static str {
         Key::WizardFieldTlsCert => "TLS certificate path",
         Key::WizardFieldTlsKey => "TLS key path",
         Key::WizardStarterTemplate => "Starter template",
-        Key::WizardStarterMinimal => {
-            "Minimal — GET /health → 200 \u{20}(recommended starting point)"
-        }
+        Key::WizardStarterMinimal => "Minimal — GET /health → 200 (recommended starting point)",
         Key::WizardStarterShopApi => {
             "Shop API example — explores all features (two rule sets, strategies, fallback files)"
         }
@@ -390,7 +388,7 @@ pub fn t(key: Key) -> &'static str {
         Key::ThemeHighContrastDark => "High Contrast Dark",
         Key::SettingsThemeDark => "Dark",
         Key::SettingsKeyboardSection => "Keyboard shortcuts",
-        Key::SettingsPaletteShortcut => "Command palette \u{20}\u{2318}K · Ctrl+K",
+        Key::SettingsPaletteShortcut => "Command palette \u{2318}K · Ctrl+K",
 
         Key::HintBodyPath => {
             "Matches the JSON request body by dotted path (user.id, items.0.sku). Not JSONPath \u{2014} $.foo will not work."
