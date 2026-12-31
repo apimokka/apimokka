@@ -974,20 +974,50 @@ ux_capture() {
 UX_SETTLED_FRAME=
 UX_LIB_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
-# _ux_alike <frame-a> <frame-b> — true when the two frames show the same screen:
-# identical, or differing only inside a caret-shaped box (at most 2 wide, 16 to 48 tall, physical px; iced blinks
-# the caret of a focused text field, a 1-2 x 21 px column here, so a hash of the
+# _ux_alike <frame-a> <frame-b> — do the two frames show the same screen: identical, or
+# differing only inside a caret-shaped box (at most 2 wide, 16 to 48 tall, physical px;
+# iced blinks the caret of a focused text field, a 1-2 x 21 px column here, so a hash of the
 # whole frame alternates between two values with nothing having happened).
-# What this cannot see: a real change that small. Without Pillow there is no
-# tolerance, said once, and a focused text field then never "holds still".
+#
+# THREE answers, not two (task 118, D-106):
+#   exit 0  alike       the probe ran and the frames are the same screen
+#   exit 1  not alike   the probe ran and they differ
+#   exit 2  CANNOT COMPARE  the probe did not run or did not answer (Pillow is missing, a
+#                       frame is unreadable, the output is not one of the probe's words)
+# Until task 118 the third was folded into the second, so "I could not look" read as "they
+# differ". Each caller says what it does with exit 2; `if _ux_alike …` callers see it as
+# false, i.e. as before:
+#   ux_await_frame (the settled-frame test, the candidate run) and ux_evidence_capture: the
+#     frames are compared by HASH first, so the probe only ever adds a tolerance for a caret.
+#     Without it two frames whose bytes differ are "changed": the exact reading, and the
+#     conservative one (a focused text field then never "holds still" and the wait dies
+#     saying so; the deliverable capture refuses rather than accepts). Right for them.
+#   ux_await_effect: NOT right, because there "changed" becomes a positive claim recorded in
+#     the evidence. It reads exit 2 itself and never reports `seen` on it.
+# What this cannot see: a real change that small. Without Pillow there is no tolerance, said
+# once in the log.
 _ux_alike() {
     local out rc
     out=$(python3 -I "$UX_LIB_DIR/frame-probe.py" diff "$1" "$2" 2>/dev/null); rc=$?
     if (( rc == 3 )); then
         [[ -n "${UX_WARNED_NO_PILLOW:-}" ]] || { UX_WARNED_NO_PILLOW=1; ux_log "Pillow is not installed: a blinking caret will not be tolerated (python3 -m pip install Pillow)"; }
-        return 1
+        return 2
     fi
-    [[ "$out" == same || "$out" == alike* ]]
+    (( rc == 0 )) || return 2
+    case "$out" in
+        same|alike*) return 0 ;;
+        different*)  return 1 ;;
+        *)           return 2 ;;
+    esac
+}
+
+# ux_require_frame_comparator — dies unless `_ux_alike` can answer. For the entry point
+# whose evidence records what the application visibly did (walkthrough.sh), so a machine
+# that cannot compare is found BEFORE a participant is in the room, not as `unknown` rows
+# in their session. Task 118.
+ux_require_frame_comparator() {
+    python3 -I "$UX_LIB_DIR/frame-probe.py" check >/dev/null 2>&1 ||
+        ux_die "this entry point records whether each action visibly changed the screen, and the frame comparator needs Pillow, which is not installed (python3 -m pip install Pillow). Nothing was started."
 }
 
 # ux_await_frame <niri-socket> <window-id> <checkpoint-path> <prev-hash-var>
@@ -1056,10 +1086,14 @@ ux_await_frame() {
 # frame is not the previous step's (_ux_alike, so a blinking caret is not an effect), or
 # <window-seconds> (UX_EFFECT_WINDOW, 1.5) have passed. It replaces a fixed pause after the
 # action, which was too short on a slow machine and too long on every other.
-#   exit 0  the frame left the previous one; prints its hash; <target-path> is that frame.
+#   exit 0  the frame left the previous one: the comparator RAN and said not-alike (or the
+#           frames are not even byte-equal AND the comparator said so). Prints its hash.
 #   exit 3  nothing left it within the window; prints the hash of the last frame. This is
 #           NOT a failure and NOT proof the action did nothing: it says "nothing was seen in
-#           <window> s". The caller must record it as exactly that.
+#           <window> s". Byte-identical frames count as "not left" with no comparator at all.
+#   exit 4  UNKNOWN: the bytes differ and the comparator cannot compare (D-106), so whether
+#           the screen changed or a caret blinked is not known. Never `seen`. Prints the hash.
+#   exit 5  UNKNOWN: there is no previous frame to compare with. Never `seen`. Prints the hash.
 #   other   a capture failed (the run ends).
 # What it cannot see, and what a wrong signal looks like: the frame leaving the previous one
 # is the only signal, so an action whose first paint is a half-drawn intermediate state is
@@ -1072,8 +1106,17 @@ ux_await_effect() {
     start=$(date +%s.%N)
     while :; do
         hash=$(ux_capture "$sock" "$win_id" "$target") || exit 1
-        if [[ ! -s "$previous" ]] || ! _ux_alike "$previous" "$target"; then
-            printf '%s\n' "$hash"; return 0
+        if [[ ! -s "$previous" ]]; then
+            printf '%s\n' "$hash"; return 5
+        fi
+        if ! cmp -s -- "$previous" "$target"; then   # identical bytes need no comparator
+            local alike_rc=0
+            _ux_alike "$previous" "$target" || alike_rc=$?
+            case $alike_rc in
+                0) ;;                                        # a caret: the same screen
+                1) printf '%s\n' "$hash"; return 0 ;;       # the comparator ran: it left
+                *) printf '%s\n' "$hash"; return 4 ;;       # it could not look: unknown
+            esac
         fi
         now=$(date +%s.%N)
         elapsed=$(awk -v a="$start" -v b="$now" 'BEGIN { printf "%.1f", b - a }')

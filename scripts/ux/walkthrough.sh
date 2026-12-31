@@ -74,7 +74,9 @@ focus_check() {
 # loop below can never settle on the screen from before the action. If nothing leaves in
 # the window the step is filed as before and its `effect` column says
 # `none-seen-in-<window>s` — the app showed nothing in that time, which is not the same as
-# "the action did nothing". Without `effect` (the launch frame, `frame`): a plain capture.
+# "the action did nothing". If the comparator could not look (bytes differ, no Pillow) or
+# there was no previous frame, it says `unknown-no-comparator` / `unknown-no-previous-frame`:
+# NEVER `seen` (D-106). Without `effect` (the launch frame, `frame`): a plain capture.
 # Then captures until two consecutive frames agree (a blinking text caret may never
 # let them; that is recorded, not hidden). A frame byte-identical to an earlier
 # one is not filed twice: steps.tsv names the frame of record instead.
@@ -87,6 +89,8 @@ take_frame() {
         case $rc in
             0) effect=seen ;;
             3) effect="none-seen-in-${UX_EFFECT_WINDOW:-1.5}s" ;;
+            4) effect=unknown-no-comparator ;;          # D-106: could not compare; never `seen`
+            5) effect=unknown-no-previous-frame ;;
             *) exit 1 ;;
         esac
     else
@@ -152,6 +156,9 @@ serve() {
     evidence=$(cd -- "$evidence_arg" && pwd -P)
     [[ ! -e "$evidence/steps.tsv" ]] ||
         ux_die "$evidence already holds a walkthrough; a re-run gets its own directory"
+    # Task 118 (D-106): this entry point's steps.tsv says whether each action visibly changed
+    # the screen, which needs the frame comparator; find out now, not in a participant's session.
+    ux_require_frame_comparator
     # Task 072: measure and record before the ledger, so a refusal is not a run.
     ux_machine_guard "$evidence/machine.env"
     ux_note_capture_set "$repository_root/.git-exclude/release-evidence/.capture-runs" "$evidence|walkthrough"

@@ -872,12 +872,81 @@ frames A
 expect ok "the first poll already differs: one poll, no waiting" effect B 5
 says "rc=0 hash=A polls=1" "…taken at once"
 frames A A
-expect ok "with no previous frame there is nothing to wait for" effect NONE 5
-says "rc=0 hash=A polls=1" "…the first capture is taken"
+expect ok "with no previous frame there is nothing to compare with: UNKNOWN (exit 5), never 'seen'" effect NONE 5
+says "rc=5 hash=A polls=1" "…the first capture is taken and the caller is told it could not look"
 frames A A A A A A A A A A A A A A A A A A A A
 expect ok "the window is a real bound: a frame that never leaves does not poll forever" effect A 0.5
 says "rc=3" "…and ends with exit 3"
 expect fail "…a capture failure is not 'no effect'" bash -c 'source "$1/lib.sh"; ux_capture() { exit 1; }; ux_await_effect sock 1 "$2/t.png" "$2/p.png" 1; [[ $? == 3 ]]' _ "$script_dir" "$work"
+
+# Task 118 (D-106): a comparator that cannot compare must not say "seen". These rows use the REAL
+# _ux_alike and a stand-in frame-probe.py (UX_LIB_DIR points at it), so the folding of "could not
+# look" into "differs" that task 117 shipped is exercised, not stubbed away.
+probe() { # probe <mode> -> a directory whose frame-probe.py behaves as <mode>
+    local d="$work/probe-$1"; mkdir -p "$d"
+    case $1 in
+        same)        printf 'print("same")\n' ;;
+        alike)       printf 'print("alike 1 21")\n' ;;
+        different)   printf 'print("different 5 40")\n' ;;
+        unavailable) printf 'import sys\nsys.exit(3)\n' ;;     # what frame-probe.py does without Pillow
+        broken)      printf 'import sys\nsys.exit("not a PNG")\n' ;;
+        garbage)     printf 'print("wat")\n' ;;
+    esac > "$d/frame-probe.py"
+    case $1 in unavailable) printf 'import sys\nsys.exit(3)\n' > "$d/frame-probe.py" ;; esac
+    printf '%s' "$d"
+}
+alike_rc() { # alike_rc <mode> -> the exit code of the real _ux_alike with that probe
+    bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2; printf a > "$3/fa"; printf b > "$3/fb"; _ux_alike "$3/fa" "$3/fb"; echo "alike_rc=$?"' _ "$script_dir" "$(probe "$1")" "$work" 2>/dev/null
+}
+for m in same:0 alike:0 different:1 unavailable:2 broken:2 garbage:2; do
+    expect ok "_ux_alike with a probe that says '${m%%:*}' exits ${m##*:}" bash -c "$(declare -f alike_rc probe); script_dir='$script_dir'; work='$work'; [[ \$(alike_rc ${m%%:*}) == 'alike_rc=${m##*:}' ]]"
+done
+effect_real() { # effect_real <probe mode> <previous> <frames...> -> "rc=<n>" through the REAL comparator
+    local mode=$1 prev=$2; shift 2
+    frames "$@"
+    timeout 20 bash -c '
+        source "$1/lib.sh"; wk=$2; UX_LIB_DIR=$3; prev=$4
+        ux_capture() { local i; i=$(cat "$wk/frame-index"); echo $((i + 1)) > "$wk/frame-index"
+            local n; n=$(wc -l < "$wk/frames"); (( i >= n )) && i=$((n - 1))
+            local h; h=$(sed -n "$((i + 1))p" "$wk/frames"); mkdir -p "$(dirname "$3")"; printf "%s" "$h" > "$3"; echo "$h"; }
+        printf "%s" "$prev" > "$wk/prev-frame"
+        out=$(ux_await_effect sock 1 "$wk/target.png" "$wk/prev-frame" 0.3); echo "rc=$?"' _ "$script_dir" "$work" "$(probe "$mode")" "$prev" 2>/dev/null
+}
+# THE A/B, from the fixture: the same two byte-IDENTICAL frames, with a probe and without one.
+# Identical bytes need no comparator, so both honestly say "nothing seen" (3) — neither says seen.
+expect ok "A/B, identical frames, a probe that works: nothing seen (exit 3)" bash -c "$(declare -f effect_real probe frames); script_dir='$script_dir'; work='$work'; [[ \$(effect_real different A A A A) == rc=3 ]]"
+expect ok "A/B, identical frames, a probe that cannot run: still nothing seen (3), not 'seen' and not unknown" bash -c "$(declare -f effect_real probe frames); script_dir='$script_dir'; work='$work'; [[ \$(effect_real unavailable A A A A) == rc=3 ]]"
+# Frames whose BYTES differ: this is where the comparator is needed, and where it used to lie.
+expect ok "bytes differ, probe says different: the frame left (exit 0)" bash -c "$(declare -f effect_real probe frames); script_dir='$script_dir'; work='$work'; [[ \$(effect_real different A B B) == rc=0 ]]"
+expect ok "bytes differ, probe says alike (a caret): nothing seen (3)" bash -c "$(declare -f effect_real probe frames); script_dir='$script_dir'; work='$work'; [[ \$(effect_real alike A B B) == rc=3 ]]"
+for m in unavailable broken garbage; do
+    expect ok "bytes differ, probe '$m': UNKNOWN (exit 4), not 'seen'" bash -c "$(declare -f effect_real probe frames); script_dir='$script_dir'; work='$work'; [[ \$(effect_real $m A B B) == rc=4 ]]"
+done
+# ux_await_frame's change mode with an absent comparator, on purpose: bytes differ => changed.
+await_real() { # await_real <probe mode> <mode> <prev> <frames...> -> settled-on / died
+    local pm=$1 wm=$2 pv=$3; shift 3
+    frames "$@"
+    timeout 30 bash -c '
+        source "$1/lib.sh"; wk=$2; UX_LIB_DIR=$3; wm=$4; prev=$5
+        ux_capture() { local i; i=$(cat "$wk/frame-index"); echo $((i + 1)) > "$wk/frame-index"
+            local n; n=$(wc -l < "$wk/frames"); (( i >= n )) && i=$((n - 1))
+            local h; h=$(sed -n "$((i + 1))p" "$wk/frames"); mkdir -p "$(dirname "$3")"; printf "%s" "$h" > "$3"; echo "$h"; }
+        UX_SETTLED_FRAME="$wk/settled-frame"; printf "%s" "$prev" > "$UX_SETTLED_FRAME"
+        UX_SETTLE_POLLS=3 UX_WAIT_DEADLINE=1 ux_await_frame sock 1 "$wk/ckpt.png" prev "the thing" "$wm"
+        echo "settled-on=$prev"' _ "$script_dir" "$work" "$(probe "$pm")" "$wm" "$pv" 2>&1
+}
+expect ok "ux_await_frame (change) with NO comparator: a frame whose bytes differ counts as changed, and settles (on purpose)" bash -c "$(declare -f await_real probe frames); script_dir='$script_dir'; work='$work'; await_real unavailable change A A A B B B B"
+says "settled-on=B" "…on B"
+expect fail "…and a caret that alternates two byte-different frames never holds still without one (it dies, it does not guess)" bash -c "$(declare -f await_real probe frames); script_dir='$script_dir'; work='$work'; await_real unavailable change A B1 B2 B1 B2 B1 B2 B1 B2 B1 B2 B1 B2"
+says "never held still" "…saying why"
+expect ok "…the same caret WITH a comparator that says alike is taken as still (quiet mode)" bash -c "$(declare -f await_real probe frames); script_dir='$script_dir'; work='$work'; await_real alike quiet A B1 B2 B1 B2 B1 B2 B1 B2"
+# the preflight
+expect fail "the walkthrough's preflight dies when the comparator cannot run" bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2; ux_require_frame_comparator' _ "$script_dir" "$(probe unavailable)"
+says "needs Pillow" "…naming the cause"
+says "Nothing was started" "…and that nothing was"
+expect ok "…and passes when it can" bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2; ux_require_frame_comparator' _ "$script_dir" "$(probe same)"
+expect ok "serve runs the preflight BEFORE the machine guard (a refusal is not a run, and a participant is not in the room)" bash -c 'p=$(grep -n "ux_require_frame_comparator" "$1/walkthrough.sh" | grep -v "^[0-9]*:[ ]*#" | head -1 | cut -d: -f1); g=$(grep -n "ux_machine_guard \"" "$1/walkthrough.sh" | head -1 | cut -d: -f1); [[ -n $p && -n $g ]] && (( p < g ))' _ "$script_dir"
+expect ok "the real frame-probe.py answers 'check' (exit 0 with Pillow, 3 without)" bash -c 'python3 -I "$1/frame-probe.py" check; rc=$?; if python3 -c "import PIL" 2>/dev/null; then [[ $rc == 0 ]]; else [[ $rc == 3 ]]; fi' _ "$script_dir"
 
 # take_frame itself (task 117): extracted from walkthrough.sh's text (the file is a script with
 # a dispatcher, not sourceable) and run against stubs, so the wiring between ux_await_effect's
@@ -900,6 +969,11 @@ says "TSV=3|act|changed|yes|seen" "…and in steps.tsv's seventh column"
 expect ok "take_frame: an action after which nothing was seen files none-seen-in-<window>s, never 'seen'" take 3 3 effect
 says "EFFECT=none-seen-in-1.5s" "…printed, with the window"
 says "|none-seen-in-1.5s" "…and in steps.tsv"
+expect ok "take_frame: a comparator that could not look files unknown-no-comparator (exit 4), never 'seen'" take 3 4 effect
+says "EFFECT=unknown-no-comparator" "…printed"
+says "|unknown-no-comparator" "…and in steps.tsv"
+expect ok "take_frame: a missing previous frame files unknown-no-previous-frame (exit 5), never 'seen'" take 3 5 effect
+says "EFFECT=unknown-no-previous-frame" "…printed"
 expect ok "take_frame: the launch frame (step 0) is a plain capture with effect n/a" take 0 0 effect
 says "EFFECT=n/a" "…printed"
 expect ok "take_frame: no effect asked for (the \`frame\` command) is n/a too" take 3 0 none

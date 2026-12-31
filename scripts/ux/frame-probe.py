@@ -12,6 +12,7 @@
                                          iced blinks — so two frames that are
                                          alike show the same screen). Needs
                                          Pillow; exits 3 without it.
+  frame-probe.py check               -> exit 0 if `diff` can run, 3 if Pillow is missing
   frame-probe.py count  FILE R G B [TOL] -> number of pixels within TOL (default 6)
                                          per channel of R,G,B — e.g. how many
                                          pixels of a preset's primary colour
@@ -115,6 +116,13 @@ def diff(a, b):
 
 
 def main():
+    if sys.argv[1] == "check":
+        # Task 118: can `diff` run at all? Exit 0 yes, 3 no (Pillow is not installed).
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            sys.exit(3)
+        return
     if sys.argv[1] == "diff":
         print(diff(sys.argv[2], sys.argv[3]))
         return

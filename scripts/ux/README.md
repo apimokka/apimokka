@@ -211,7 +211,10 @@ that matters:
   frame to hold still and for the X window to reach the output's size. `steps.tsv`
   has a seventh column, `effect`: `seen`, `none-seen-in-1.5s` (the application
   showed nothing in that time, which is **not** the same as "the action did
-  nothing"), or `n/a` (the launch frame; `frame`). The stillness signal itself is
+  nothing"), or `unknown-no-comparator` or `unknown-no-previous-frame` (the frame comparator could not
+  look, or there was nothing to compare with: **never `seen`**, task 118), or `n/a` (the
+  launch frame; `frame`). `serve` refuses to start without Pillow, which the comparator needs,
+  so `unknown-no-comparator` should not occur in a sitting; the column says so if it does. The stillness signal itself is
   unchanged and keeps D-96's weakness: a late repaint after the frame has held still
   is invisible from outside. The self-test pins that the file has no `sleep` outside
   a loop and that its five poll intervals are exactly those reviewed.
