@@ -491,6 +491,36 @@ untouched. **Treat that as a claim to test, not a fact to assume.**
 >   is mine: **D-87 first, then the bump**, because the investigation tells us
 >   what the bump is worth.
 >
+> **0.78.0, 2026-12-31 — one item is already closed here, the other is C7's.**
+> Letter:
+> `.git-exclude/upstream/snora/receive/0.78.0/snora-0.78.0-to-app-teams-one-match-arm-and-zbus.md`.
+> Two items, and they land very differently.
+>
+> - **The `zbus` advisory is `RUSTSEC-2026-0724`, which is our own D-94, closed at
+>   task 095 on 2026-12-28 — three days before the letter.** Nothing to do, and
+>   `cargo update -p zbus` would be a no-op: re-verified today, `zbus`,
+>   `zvariant`, `ashpd` and `dark-light` are **all absent from `Cargo.lock`**,
+>   because the workspace sets `default-features = false` on iced and lists the
+>   seven defaults it keeps, `linux-theme-detection` not among them. Their letter's
+>   own caveat — *"if you turned iced's `linux-theme-detection` off … it does not
+>   come from snora or iced"* — is exactly our case. The standing instruction that
+>   keeps it true (re-read iced's `[features] default` on every bump) is already
+>   recorded in this roadmap and needs no second copy.
+> - **The `MenuAction::MenuCloseRequested` arm is C7, and it is not a compile
+>   break for us.** We are pinned at 0.74 and a bump is not an adoption. We *do*
+>   use the header menu — `shell/view.rs:103-104` wires `.header_menu(…)` with
+>   `.on_close_menus(Message::CloseWorkspaceMenu)` — but we **match on no
+>   `MenuAction` anywhere** (checked), so there is no `match` to extend and no
+>   wildcard hiding a dead arm. What to carry into MK-062 instead is the
+>   *behaviour*: 0.78 closes a header menu on an outside click **and on Escape
+>   with nothing wired**, while we already close it ourselves on both paths, and
+>   task 089's invariant (`enforce_overlay_scope`) is what currently guarantees
+>   the menu cannot outlive its screen. Two closers for one menu is the shape to
+>   check at the bump, not a defect today. *"Tab goes round at the last control"*
+>   joins 0.77's Tab item as MK-023's business.
+>
+> **Nothing is relayed to the owner**, and no reply is needed.
+
 > **0.77.0, 2026-12-27 — the notice that ends the idea of a cheap snora bump.**
 > Letter:
 > `.git-exclude/upstream/snora/receive/0.77.0/snora-0.77.0-to-app-teams-tab-works-by-itself.md`.
