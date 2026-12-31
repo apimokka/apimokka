@@ -608,6 +608,8 @@ fn lines_with_number(sources: &[(String, String)], needle: &str, skip: &[&str]) 
 fn no_source_retypes_the_window_floor() {
     let sources = crate::app::tests_mk023::all_source_files();
     let current = format!("{}", crate::MIN_SIZE.width as u32);
+    // Built from parts on purpose: a literal of the retired number would sit in this very file,
+    // and this scan walks every source file in the application, so it would find itself.
     let retired = ["8", "8", "0"].concat();
     let mut offenders = lines_with_number(&sources, &current, &["main.rs"]);
     offenders.extend(lines_with_number(&sources, &retired, &["main.rs"]));

@@ -270,14 +270,29 @@ fn the_card_is_found_by_its_own_shape() {
     );
 }
 
-/// How a screen's Pause button, filter and first row sit.
+/// How a screen's Pause button, filter and first row sit, on **both** axes.
+///
+/// D-109 (task 124): until now this measured across only (`x`, width), and the
+/// strip it guards pushes the list *down*, so a filter bar that moved up or grew
+/// taller passed every check here.
 #[derive(Debug, PartialEq)]
 struct Stance {
     filter_width: f32,
     filter_x: f32,
+    filter_y: f32,
+    filter_height: f32,
     clear_x: f32,
+    clear_y: f32,
+    clear_height: f32,
+    /// The Pause/Resume caption: x and width change with the caption (centred in
+    /// a fixed slot), so only where it sits vertically is compared.
+    pause_y: f32,
+    pause_height: f32,
     first_row_x: f32,
     first_row_width: f32,
+    /// Moves by exactly the strip's height when paused (D-80(b), pinned in the
+    /// last test), so it is compared only between two states that show no strip.
+    first_row_y: f32,
 }
 
 fn stance(live: &mut Live, locale: Locale) -> Stance {
@@ -290,22 +305,43 @@ fn stance(live: &mut Live, locale: Locale) -> Stance {
         .find(|i| i.y < boxes.list.y)
         .expect("the filter field is above the list");
     let row = text_at(&boxes, &path);
+    let clear = text_at(&boxes, locale.t(Key::TraceClear));
+    let pause = boxes
+        .texts
+        .iter()
+        .find(|(t, _)| t == locale.t(Key::TracePause) || t == locale.t(Key::TraceResume))
+        .map(|(_, b)| *b)
+        .expect("the Pause/Resume caption is on screen");
     Stance {
         filter_width: filter.width,
         filter_x: filter.x,
-        clear_x: text_at(&boxes, locale.t(Key::TraceClear)).x,
+        filter_y: filter.y,
+        filter_height: filter.height,
+        clear_x: clear.x,
+        clear_y: clear.y,
+        clear_height: clear.height,
+        pause_y: pause.y,
+        pause_height: pause.height,
         first_row_x: row.x,
         first_row_width: row.width,
+        first_row_y: row.y,
     }
 }
 
-fn same_to_a_hundredth(a: &Stance, b: &Stance) -> bool {
+fn same_to_a_hundredth(a: &Stance, b: &Stance, rows_y_too: bool) -> bool {
     let close = |x: f32, y: f32| (x - y).abs() < 0.01;
     close(a.filter_width, b.filter_width)
         && close(a.filter_x, b.filter_x)
+        && close(a.filter_y, b.filter_y)
+        && close(a.filter_height, b.filter_height)
         && close(a.clear_x, b.clear_x)
+        && close(a.clear_y, b.clear_y)
+        && close(a.clear_height, b.clear_height)
+        && close(a.pause_y, b.pause_y)
+        && close(a.pause_height, b.pause_height)
         && close(a.first_row_x, b.first_row_x)
         && close(a.first_row_width, b.first_row_width)
+        && (!rows_y_too || close(a.first_row_y, b.first_row_y))
 }
 
 #[test]
@@ -325,9 +361,11 @@ fn the_two_captions_are_different_widths_so_the_test_below_can_see_one() {
 }
 
 #[test]
-fn pressing_pause_moves_neither_the_filter_nor_the_buttons_nor_the_rows_across() {
+fn pressing_pause_leaves_the_filter_and_buttons_where_they_are_and_the_rows_in_their_columns() {
     // D-80(a), in both locales: a reservation computed from the English caption
-    // would pass the first and fail the second.
+    // would pass the first and fail the second. D-109: and on both axes -- the
+    // paused strip pushes the *list* down, so the filter row and the buttons must
+    // keep their `y` and height, and the rows return to their `y` on Resume.
     for locale in [Locale::En, Locale::Ja] {
         let mut live = trace_screen(locale, true);
         let before = stance(&mut live, locale);
@@ -335,13 +373,13 @@ fn pressing_pause_moves_neither_the_filter_nor_the_buttons_nor_the_rows_across()
         assert!(live.app.trace_paused, "{locale:?}: setup sanity");
         let paused = stance(&mut live, locale);
         assert!(
-            same_to_a_hundredth(&before, &paused),
+            same_to_a_hundredth(&before, &paused, false),
             "{locale:?}: pressing Pause moved something: {before:?} -> {paused:?}"
         );
         press_caption(&mut live, locale.t(Key::TraceResume));
         let back = stance(&mut live, locale);
         assert!(
-            same_to_a_hundredth(&before, &back),
+            same_to_a_hundredth(&before, &back, true),
             "{locale:?}: Resume moved something: {before:?} -> {back:?}"
         );
     }

@@ -12,8 +12,9 @@
 //!   census, found by `Simulator::find`, read out by anything that walks it.
 //!   Here the reserved child is **laid out and never anything else**: its node is
 //!   dropped from the layout after it has been measured, and `draw`, `update`,
-//!   `operate` and `mouse_interaction` only ever reach `shown`. A reservation
-//!   nobody can see is also a thing nobody can find.
+//!   `operate`, `mouse_interaction` and `overlay` only ever reach `shown`. A
+//!   reservation nobody can see is also a thing nobody can find. (Each of those
+//!   five is pinned by `reserve_width_reaches_only_the_shown_child`.)
 //! - *A pixel width.* A literal goes stale the moment a caption or a locale
 //!   changes; this measures the real captions, in the real font, in the locale
 //!   the window is in.
@@ -22,10 +23,11 @@
 //! entries) because `Text::layout` keeps its shaped paragraph there.
 
 use iced::advanced::layout::{self, Layout};
+use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree};
 use iced::advanced::{Clipboard, Shell, Widget};
-use iced::{Alignment, Element, Event, Length, Rectangle, Size, mouse};
+use iced::{Alignment, Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 /// `shown` is drawn and interacted with; `reserve` only contributes its size.
 pub fn reserve_width<'a, Message>(
@@ -167,5 +169,25 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for ReserveWidth<'_, 
                 )
             })
             .unwrap_or_default()
+    }
+
+    fn overlay<'a>(
+        &'a mut self,
+        tree: &'a mut Tree,
+        layout: Layout<'a>,
+        renderer: &iced::Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'a, Message, iced::Theme, iced::Renderer>> {
+        // Without this a `shown` with an overlay (a tooltip, a menu) would lose it
+        // silently: the trait's default is `None`. The reserve's is never asked.
+        let child = layout.children().next()?;
+        self.shown.as_widget_mut().overlay(
+            &mut tree.children[0],
+            child,
+            renderer,
+            viewport,
+            translation,
+        )
     }
 }

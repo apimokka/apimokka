@@ -151,3 +151,164 @@ fn reserve_width_measures_both_and_exposes_one() {
         "the same size whichever is shown: {a:?} / {b:?}"
     );
 }
+
+/// D-108 (task 124): `reserve_width` documents that `draw`, `update`, `operate`,
+/// `mouse_interaction` and `overlay` reach `shown` and never `reserve`. Two
+/// recording children stand in for the captions; a real `UserInterface` (the
+/// headless tiny-skia renderer) drives all five, and the log says who was asked.
+#[test]
+fn reserve_width_reaches_only_the_shown_child() {
+    use iced::advanced::layout::{self, Layout};
+    use iced::advanced::widget::{Operation, Tree};
+    use iced::advanced::{Clipboard, Shell, Widget, overlay, renderer};
+    use iced::{Element, Event, Length, Point, Rectangle, Size, Vector, mouse};
+    use iced_test::runtime::core::renderer::Headless as _;
+    use iced_test::runtime::core::{Font, Pixels, clipboard};
+    use iced_test::runtime::{UserInterface, user_interface};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    type Log = Rc<RefCell<Vec<(&'static str, &'static str)>>>;
+
+    struct Recorder {
+        label: &'static str,
+        width: f32,
+        log: Log,
+    }
+    impl Recorder {
+        fn note(&self, what: &'static str) {
+            self.log.borrow_mut().push((self.label, what));
+        }
+    }
+    impl Widget<(), iced::Theme, iced::Renderer> for Recorder {
+        fn size(&self) -> Size<Length> {
+            Size::new(Length::Fixed(self.width), Length::Fixed(10.0))
+        }
+        fn layout(
+            &mut self,
+            _: &mut Tree,
+            _: &iced::Renderer,
+            limits: &layout::Limits,
+        ) -> layout::Node {
+            layout::atomic(limits, Length::Fixed(self.width), Length::Fixed(10.0))
+        }
+        fn draw(
+            &self,
+            _: &Tree,
+            _: &mut iced::Renderer,
+            _: &iced::Theme,
+            _: &renderer::Style,
+            _: Layout<'_>,
+            _: mouse::Cursor,
+            _: &Rectangle,
+        ) {
+            self.note("draw");
+        }
+        fn operate(
+            &mut self,
+            _: &mut Tree,
+            _: Layout<'_>,
+            _: &iced::Renderer,
+            _: &mut dyn Operation,
+        ) {
+            self.note("operate");
+        }
+        fn update(
+            &mut self,
+            _: &mut Tree,
+            _: &Event,
+            _: Layout<'_>,
+            _: mouse::Cursor,
+            _: &iced::Renderer,
+            _: &mut dyn Clipboard,
+            _: &mut Shell<'_, ()>,
+            _: &Rectangle,
+        ) {
+            self.note("update");
+        }
+        fn mouse_interaction(
+            &self,
+            _: &Tree,
+            _: Layout<'_>,
+            _: mouse::Cursor,
+            _: &Rectangle,
+            _: &iced::Renderer,
+        ) -> mouse::Interaction {
+            self.note("mouse_interaction");
+            mouse::Interaction::default()
+        }
+        fn overlay<'a>(
+            &'a mut self,
+            _: &'a mut Tree,
+            _: Layout<'a>,
+            _: &iced::Renderer,
+            _: &Rectangle,
+            _: Vector,
+        ) -> Option<overlay::Element<'a, (), iced::Theme, iced::Renderer>> {
+            self.note("overlay");
+            None
+        }
+    }
+
+    let log: Log = Rc::default();
+    let child = |label, width| -> Element<'static, ()> {
+        Element::new(Recorder {
+            label,
+            width,
+            log: log.clone(),
+        })
+    };
+    let view = super::reserve_width(child("shown", 40.0), child("reserve", 120.0));
+
+    let mut renderer = iced_test::futures::futures::executor::block_on(iced::Renderer::new(
+        Font::with_name("Fira Sans"),
+        Pixels(16.0),
+        Some("tiny-skia"),
+    ))
+    .expect("headless renderer");
+    let size = Size::new(400.0, 200.0);
+    let mut ui = UserInterface::build(view, size, user_interface::Cache::default(), &mut renderer);
+    let cursor = mouse::Cursor::Available(Point::new(20.0, 5.0));
+    let mut messages = Vec::new();
+    let _ = ui.update(
+        &[Event::Mouse(mouse::Event::CursorMoved {
+            position: Point::new(20.0, 5.0),
+        })],
+        cursor,
+        &mut renderer,
+        &mut clipboard::Null,
+        &mut messages,
+    );
+    ui.draw(
+        &mut renderer,
+        &iced::Theme::Light,
+        &renderer::Style {
+            text_color: iced::Color::BLACK,
+        },
+        cursor,
+    );
+    struct Noop;
+    impl Operation for Noop {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+    }
+    ui.operate(&renderer, &mut Noop);
+
+    let log = log.borrow();
+    let reached = |who: &str, what: &str| log.iter().any(|(w, h)| *w == who && *h == what);
+    for what in ["draw", "update", "operate", "mouse_interaction", "overlay"] {
+        assert!(
+            reached("shown", what),
+            "`{what}` never reached the shown child (the drive is vacuous): {log:?}"
+        );
+        assert!(
+            !reached("reserve", what),
+            "`{what}` reached the reserve: {log:?}"
+        );
+    }
+    assert!(
+        log.iter().all(|(who, _)| *who == "shown"),
+        "something other than the shown child was asked anything: {log:?}"
+    );
+}

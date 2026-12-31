@@ -6,6 +6,9 @@ pub mod keys;
 
 pub use keys::Key;
 
+#[cfg(test)]
+mod tests;
+
 /// Application locale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Locale {

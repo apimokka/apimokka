@@ -372,10 +372,10 @@ pub fn t(key: Key) -> &'static str {
         Key::ThemeHighContrastDark => "ハイコントラスト・ダーク",
         Key::SettingsThemeDark => "ダーク",
         Key::SettingsKeyboardSection => "キーボードショートカット",
-        Key::SettingsPaletteShortcut => "コマンドパレット  \u{2318}K · Ctrl+K",
+        Key::SettingsPaletteShortcut => "コマンドパレット \u{20}\u{2318}K · Ctrl+K",
 
         Key::HintBodyPath => {
-            "JSONリクエストボディをドット記法(user.id、items.0.sku)で照合します。             JSONPathではありません \u{2014} $.foo は使えません。"
+            "JSONリクエストボディをドット記法(user.id、items.0.sku)で照合します。JSONPathではありません \u{2014} $.foo は使えません。"
         }
         Key::HintUrlOp => {
             "受信URLパスの比較方法: Equal、StartsWith、Contains、EndsWith、WildCard、NotEqual。"
