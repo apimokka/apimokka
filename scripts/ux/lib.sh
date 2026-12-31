@@ -1049,6 +1049,40 @@ ux_await_frame() {
     ux_die "waiting for: $state — the frame changed but never held still for $need polls in ${elapsed}s ($polls polls, ${#distinct[@]} distinct frames). Something keeps redrawing. Captured nothing (checkpoint removed)."
 }
 
+# ux_await_effect <niri-socket> <window-id> <target-path> <previous-frame> [window-seconds]
+#
+# Task 117 (D-86). For the driver that records a participant's session, where an action
+# may legitimately do NOTHING and "unchanged" is itself a finding: capture until the
+# frame is not the previous step's (_ux_alike, so a blinking caret is not an effect), or
+# <window-seconds> (UX_EFFECT_WINDOW, 1.5) have passed. It replaces a fixed pause after the
+# action, which was too short on a slow machine and too long on every other.
+#   exit 0  the frame left the previous one; prints its hash; <target-path> is that frame.
+#   exit 3  nothing left it within the window; prints the hash of the last frame. This is
+#           NOT a failure and NOT proof the action did nothing: it says "nothing was seen in
+#           <window> s". The caller must record it as exactly that.
+#   other   a capture failed (the run ends).
+# What it cannot see, and what a wrong signal looks like: the frame leaving the previous one
+# is the only signal, so an action whose first paint is a half-drawn intermediate state is
+# "arrived" at once and the caller's stillness check (D-96's mechanism, unchanged here)
+# decides when it is done. A late application therefore shows as exit 3 followed by a
+# `changed` frame at the NEXT step, never as a wrong frame filed under this one silently.
+ux_await_effect() {
+    local sock=$1 win_id=$2 target=$3 previous=$4 window=${5:-${UX_EFFECT_WINDOW:-1.5}}
+    local start now hash elapsed
+    start=$(date +%s.%N)
+    while :; do
+        hash=$(ux_capture "$sock" "$win_id" "$target") || exit 1
+        if [[ ! -s "$previous" ]] || ! _ux_alike "$previous" "$target"; then
+            printf '%s\n' "$hash"; return 0
+        fi
+        now=$(date +%s.%N)
+        elapsed=$(awk -v a="$start" -v b="$now" 'BEGIN { printf "%.1f", b - a }')
+        if awk -v e="$elapsed" -v d="$window" 'BEGIN { exit !(e >= d) }'; then
+            printf '%s\n' "$hash"; return 3
+        fi
+    done
+}
+
 # ux_evidence_capture <niri-socket> <window-id> <target-path> <prev-hash-var>
 #
 # The deliverable capture. It follows a wait that has already settled on this

@@ -68,15 +68,30 @@ focus_check() {
 
 # ── Capture ─────────────────────────────────────────────────────────────────
 
-# take_frame <action description>
-# Captures until two consecutive frames agree (a blinking text caret may never
+# take_frame <action description> [effect]
+# With `effect` (every injected action, task 117): first waits for the frame to LEAVE the
+# previous step's (ux_await_effect, at most UX_EFFECT_WINDOW seconds, 1.5), so the stillness
+# loop below can never settle on the screen from before the action. If nothing leaves in
+# the window the step is filed as before and its `effect` column says
+# `none-seen-in-<window>s` — the app showed nothing in that time, which is not the same as
+# "the action did nothing". Without `effect` (the launch frame, `frame`): a plain capture.
+# Then captures until two consecutive frames agree (a blinking text caret may never
 # let them; that is recorded, not hidden). A frame byte-identical to an earlier
 # one is not filed twice: steps.tsv names the frame of record instead.
 take_frame() {
-    local action=$1 step name tmp="$session/capture.png" a b settled=no tries=0
+    local action=$1 expect_effect=${2:-} step name tmp="$session/capture.png" a b settled=no tries=0 effect=n/a rc
     step=$(cat "$session/next-step")
     name=$(printf 'step-%02d.png' "$step")
-    a=$(ux_capture "$NESTED_SOCK" "$APP_WIN_ID" "$tmp") || exit 1
+    if [[ "$expect_effect" == effect ]] && (( step > 0 )); then
+        a=$(ux_await_effect "$NESTED_SOCK" "$APP_WIN_ID" "$tmp" "$handover/$(printf 'step-%02d.png' "$(( step - 1 ))")"); rc=$?
+        case $rc in
+            0) effect=seen ;;
+            3) effect="none-seen-in-${UX_EFFECT_WINDOW:-1.5}s" ;;
+            *) exit 1 ;;
+        esac
+    else
+        a=$(ux_capture "$NESTED_SOCK" "$APP_WIN_ID" "$tmp") || exit 1
+    fi
     while (( tries < 4 )); do
         sleep 0.4
         b=$(ux_capture "$NESTED_SOCK" "$APP_WIN_ID" "$tmp") || exit 1
@@ -95,11 +110,11 @@ take_frame() {
     cp -- "$tmp" "$handover/$name"
     local change=changed
     [[ "$md5" == "$previous" ]] && change=unchanged
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$step" "$action" "$md5" "$record" "$change" "$settled" >> "$session/steps.tsv"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$step" "$action" "$md5" "$record" "$change" "$settled" "$effect" >> "$session/steps.tsv"
     cp -- "$session/steps.tsv" "$EVIDENCE/steps.tsv"
     printf '%s\n' "$(( step + 1 ))" > "$session/next-step"
-    printf 'STEP=%s\nHANDOVER=%s\nRECORD=%s\nVS_PREVIOUS=%s\nSETTLED=%s\n' \
-        "$step" "$handover/$name" "$EVIDENCE/frames/$record" "$change" "$settled"
+    printf 'STEP=%s\nHANDOVER=%s\nRECORD=%s\nVS_PREVIOUS=%s\nSETTLED=%s\nEFFECT=%s\n' \
+        "$step" "$handover/$name" "$EVIDENCE/frames/$record" "$change" "$settled" "$effect"
 }
 
 act() { # act <description> <xdotool args...>
@@ -107,8 +122,9 @@ act() { # act <description> <xdotool args...>
     shift
     focus_check
     x "$@" || ux_die "xdotool $* failed"
-    sleep 1.0
-    take_frame "$description"
+    # No pause here (task 117, D-86): take_frame waits for the frame to leave the previous
+    # step's, which is the state an action produces, and says so when none is seen.
+    take_frame "$description" effect
 }
 
 # ── serve ───────────────────────────────────────────────────────────────────
@@ -177,7 +193,8 @@ EOF
     # standing instruction is that the host window is never floated, and this
     # entry point had been the one that always did.
     ux_host_place_window "$host_win" "$width" "$height"
-    sleep 0.5
+    # (No pause before the check below: ux_expect_requested_geometry polls the nested output
+    # itself, 40 times, and dies naming both sizes. Task 117, D-86.)
     ux_expect_requested_geometry "$host_win" "$nested_sock" "$width" "$height"
 
     # Task 101 (the same shield run-configuration.sh has; D-91): this entry point
@@ -218,7 +235,25 @@ EOF
         tick=$(( tick + 1 ))
     done
     [[ -n "$app_x_window" && -n "$app_win_id" ]] || ux_die "the application window never appeared"
-    sleep 2
+    # Task 117 (D-86): replaces a bare `sleep 2`. It was waiting for two things, and each is
+    # now waited for by what it looks like.
+    #   1. The application's first frame: the window is mapped before it is painted, so wait
+    #      for the frame to hold still (5 polls), the way run-configuration.sh waits for its
+    #      launch frame. A wrong signal here is a window that is mapped, unpainted and still:
+    #      it would settle on a blank frame, and the launch frame filed later would be blank.
+    #      That is the same exposure run-configuration.sh has and is not closed here (D-96).
+    #   2. The X window reaching the output's size (the check below dies if it has not, naming
+    #      both): poll it against the size ux_expect_requested_geometry exported, at most
+    #      10 s. A wrong signal would be an X window that is the right size and still blank,
+    #      which is signal 1's job.
+    local prev_hash= x_wait=0
+    UX_SETTLE_POLLS=5 ux_await_frame "$nested_sock" "$app_win_id" "$session/_checkpoints/first-frame.png" prev_hash \
+        "the application's first frame holding still" quiet
+    while (( x_wait < 40 )); do
+        [[ "$(x getwindowgeometry "$app_x_window" | awk '/Geometry:/ { print $2 }')" == "$UX_EXPECT_PNG" ]] && break
+        sleep 0.25
+        x_wait=$(( x_wait + 1 ))
+    done
 
     local logical_w logical_h logical_scale physical_w physical_h x_geometry renderer
     read -r logical_w logical_h logical_scale physical_w physical_h < <(ux_measure_nested_output "$nested_sock")
@@ -270,7 +305,13 @@ EOF
     load_session "$session"
     focus_check
     x key Shift_L
-    sleep 0.5
+    # Task 117 (D-86): replaces `sleep 0.5`. The warm-up key has no effect to wait for, so
+    # what is waited for is the thing that matters before the first frame of record: that
+    # the screen is still, again, after the key (3 polls). A wrong signal is a late repaint
+    # the key causes AFTER three still polls; nothing from outside would see it, and
+    # take_frame's own stillness check below is the same signal at the same weakness (D-96).
+    UX_SETTLE_POLLS=3 ux_await_frame "$NESTED_SOCK" "$APP_WIN_ID" "$session/_checkpoints/warm-up.png" prev_hash \
+        "the screen holding still after the warm-up key" quiet
     take_frame "launch" >&2
     ux_log "ready: $session"
 

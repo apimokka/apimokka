@@ -202,6 +202,19 @@ that matters:
   physical size and every size check above still passes. The 2026-12-04 run was
   made without it.
 - Frames show no pointer, so the subject never sees what it is hovering.
+- **`walkthrough.sh` waits on states, not durations (task 117, D-86).** It had been
+  the one driver task 090 never reached: a pause after every action, after the
+  window appeared and after the warm-up key. Now: after an action, `take_frame`
+  first waits (`ux_await_effect`, at most `UX_EFFECT_WINDOW`, 1.5 s) for the frame to
+  **leave the previous step's**, so its stillness check cannot settle on the screen
+  from before the action; before the first frame it waits for the application's first
+  frame to hold still and for the X window to reach the output's size. `steps.tsv`
+  has a seventh column, `effect`: `seen`, `none-seen-in-1.5s` (the application
+  showed nothing in that time, which is **not** the same as "the action did
+  nothing"), or `n/a` (the launch frame; `frame`). The stillness signal itself is
+  unchanged and keeps D-96's weakness: a late repaint after the frame has held still
+  is invisible from outside. The self-test pins that the file has no `sleep` outside
+  a loop and that its five poll intervals are exactly those reviewed.
 - A frame byte-identical to an earlier one is not filed twice: `steps.tsv`
   names the frame of record. `tag` non-workspace frames `overlay` before
   `stop`, or the manifest compares their ground and fails.

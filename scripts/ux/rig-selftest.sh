@@ -154,6 +154,45 @@ expect ok "…stops it before its manifest and passes --pointer" grep -q -e '--p
 for f in probe.sh discover-tab-order.sh; do
     expect fail "$f writes no manifest and does NOT start the shield (no C toolchain to explore)" grep -q 'ux_start_pointer_shield\|ux_pointer_shield_wanted' "$script_dir/$f"
 done
+# Task 117 (D-86): the walkthrough driver waits on states, not durations. Three bare
+# `sleep`s there (after every action, after the window appeared, after the warm-up key)
+# were the defect task 090 removed from the other driver. `sleep` is allowed ONLY inside a
+# loop (a poll interval; each of today's is reviewed and listed below), so a pause cannot
+# come back at any of the three sites or a fourth. The check is awk over the file's text:
+# it counts loop openers and closers, flags a `sleep` at depth 0, and reports a file whose
+# loops do not balance as unreadable rather than clean. What it cannot see: that a loop
+# which sleeps re-reads state (review does that), so the SET of sleeps is pinned too.
+bare_sleeps() { # bare_sleeps <file> -> prints "line: text" for each sleep outside a loop; exit 3 if loops do not balance
+    awk '
+        { line = $0; sub(/^[ \t]*#.*/, "", line); sub(/[ \t]#[^"\047]*$/, "", line) }
+        { opens = 0; closes = 0; tmp = line
+          while (match(tmp, /(^[ \t]*|[;&|][ \t]*)(while|for|until)[ \t]/)) { opens++; tmp = substr(tmp, RSTART + RLENGTH) }
+          tmp = line
+          while (match(tmp, /(^[ \t]*|;[ \t]*)done([ \t;)<&|]|$)/)) { closes++; tmp = substr(tmp, RSTART + RLENGTH) } }
+        line ~ /(^|[ \t;&|(])sleep[ \t]+[0-9]/ { if (depth == 0 && !(opens > 0 && line ~ /;[ \t]*do[ \t]/)) print NR ": " $0 }
+        { depth += opens - closes }
+        END { if (depth != 0) exit 3 }
+    ' "$1"
+}
+loops_sleeps() { # the sleeps that ARE in loops, as text, in order
+    grep -vE '^[ \t]*#' "$1" | grep -oE '(^|[ \t;&|(])sleep[ \t]+[0-9.]+' | sed -E 's/^[ \t;&|(]+//'
+}
+printf 'while :; do\n    sleep 0.5\ndone\n' > "$work/sl-poll.sh"
+printf 'act() {\n    x "$@"\n    sleep 1.0\n    take_frame\n}\n' > "$work/sl-pause.sh"
+printf 'for _ in 1 2 3; do [[ -f f ]] || break; sleep 0.5; done\nsleep 2\n' > "$work/sl-oneliner.sh"
+printf 'while :; do\n    sleep 0.5\n' > "$work/sl-unbalanced.sh"
+printf '# sleep 2 in a comment\nx=1 # sleep 3 trailing\n' > "$work/sl-comment.sh"
+expect ok "bare-sleep check: a sleep inside a loop is a poll interval, not a pause" bash -c "$(declare -f bare_sleeps); [[ -z \$(bare_sleeps '$work/sl-poll.sh') ]]"
+expect fail "…a sleep in a function body is a pause" bash -c "$(declare -f bare_sleeps); [[ -z \$(bare_sleeps '$work/sl-pause.sh') ]]"
+expect fail "…a one-line loop does not excuse a bare sleep after it" bash -c "$(declare -f bare_sleeps); [[ -z \$(bare_sleeps '$work/sl-oneliner.sh') ]]"
+expect ok "…a one-line loop's own sleep is a poll interval" bash -c "$(declare -f bare_sleeps); [[ \$(bare_sleeps '$work/sl-oneliner.sh' | wc -l) == 1 ]]"
+expect fail "…a file whose loops do not balance is unreadable, not clean" bash -c "$(declare -f bare_sleeps); bare_sleeps '$work/sl-unbalanced.sh'"
+expect ok "…a sleep in a comment is not a sleep" bash -c "$(declare -f bare_sleeps); [[ -z \$(bare_sleeps '$work/sl-comment.sh') ]]"
+expect ok "walkthrough.sh has no sleep outside a loop (task 117: no pause after an action, after the window, after the warm-up key)" bash -c "$(declare -f bare_sleeps); [[ -z \$(bare_sleeps '$script_dir/walkthrough.sh') ]]"
+expect ok "…and its loops balance, so that is not a parse failure" bash -c "$(declare -f bare_sleeps); bare_sleeps '$script_dir/walkthrough.sh' >/dev/null"
+expect ok "…and its sleeps are exactly the five poll intervals reviewed (a new one is a decision)" bash -c "$(declare -f loops_sleeps); [[ \$(loops_sleeps '$script_dir/walkthrough.sh' | paste -sd'|') == 'sleep 0.4|sleep 0.5|sleep 0.25|sleep 1|sleep 0.5' ]]"
+expect ok "…and take_frame/act/serve ask for an effect and wait on states (ux_await_effect, ux_await_frame)" bash -c 'grep -q "take_frame \"\$description\" effect" "$1/walkthrough.sh" && grep -q "ux_await_effect" "$1/walkthrough.sh" && [[ $(grep -c "^    UX_SETTLE_POLLS=[0-9] ux_await_frame" "$1/walkthrough.sh") == 2 ]]' _ "$script_dir"
+
 # Task 103 (D-96): one keystroke must be one keystroke. Every nested compositor is
 # configured with repeat-rate 0, so nothing can synthesise a held key; the belt in
 # ux_start_nested_compositor refuses a config without it; the manifest says so only
@@ -269,6 +308,11 @@ expect ok "a frame of the asked-for size passes" bash -c '
 #      all: a version that read its expectation from the very output it was checking could
 #      never fail and the self-test stayed green. Both of its inputs are replaced
 #      (no display here): the host's scale and the nested output's read-back.
+#      **Which function therefore stays unexercised here: `ux_measure_nested_output`.** Its field
+#      order (logical w h, scale, mode w h) is a copy in the stub, and nothing below would notice
+#      the real `jq` changing it. That is tolerable because `ux_png_physical_size` reads the frame
+#      back with `file` at capture time (`ux_assert_png_size`), so a wrong producer dies on the
+#      first real frame (task 116's review; task 117).
 #      UX_HOST_SETTLE_TICKS=2 only shortens the poll (0.5 s instead of 10 s) so that a
 #      case that is supposed to die does not wait out the loop; the loop still runs, and
 #      the "lands on the third read" row below is what shows it does.
@@ -802,6 +846,65 @@ expect fail "…and it does not read like a failure (no fail/error/warn in it)" 
 printf 'READY 1280x720\n' > "$work/ptr-nosummary"
 expect ok "a shield that wrote no summary says that" prov "$work/ptr-nosummary"
 says "summary: not written" "…rather than leaving it out"
+
+# Task 117 (D-86): ux_await_effect — the walkthrough's replacement for a pause after an action.
+# It waits for the frame to LEAVE the previous step's, and says so (exit 0) or says that nothing
+# did within the window (exit 3, not a failure). ux_capture plays back a script of frames, one
+# per poll; a frame "is" its own hash; two frames are alike when equal.
+effect() { # effect <previous-frame-content or NONE> <window> -> prints "rc=<n> hash=<h> polls=<k>" (timeout 20: a window that bounds nothing must fail the row, not hang the gate)
+    timeout 20 bash -c '
+        source "$1/lib.sh"; wk=$2; prev=$3; window=$4
+        ux_capture() { local i; i=$(cat "$wk/frame-index"); echo $((i + 1)) > "$wk/frame-index"
+            local n; n=$(wc -l < "$wk/frames"); (( i >= n )) && i=$((n - 1))
+            local h; h=$(sed -n "$((i + 1))p" "$wk/frames"); mkdir -p "$(dirname "$3")"; printf "%s" "$h" > "$3"; echo "$h"; }
+        _ux_alike() { [[ "$(cat "$1")" == "$(cat "$2")" ]]; }
+        if [[ $prev == NONE ]]; then rm -f "$wk/prev-frame"; else printf "%s" "$prev" > "$wk/prev-frame"; fi
+        out=$(ux_await_effect sock 1 "$wk/target.png" "$wk/prev-frame" "$window"); rc=$?
+        echo "rc=$rc hash=$out polls=$(cat "$wk/frame-index")"' _ "$script_dir" "$work" "$1" "$2"
+}
+frames A A B B
+expect ok "an action whose frame leaves the previous one is taken as soon as it does (third poll)" effect A 5
+says "rc=0 hash=B polls=3" "…exit 0, the new frame's hash, and it stopped polling there"
+frames B B B
+expect ok "an action whose frame never leaves the previous one ends at the window, not at the deadline" effect B 0.3
+says "rc=3 hash=B" "…exit 3 (nothing seen), and the hash of what it did see"
+frames A
+expect ok "the first poll already differs: one poll, no waiting" effect B 5
+says "rc=0 hash=A polls=1" "…taken at once"
+frames A A
+expect ok "with no previous frame there is nothing to wait for" effect NONE 5
+says "rc=0 hash=A polls=1" "…the first capture is taken"
+frames A A A A A A A A A A A A A A A A A A A A
+expect ok "the window is a real bound: a frame that never leaves does not poll forever" effect A 0.5
+says "rc=3" "…and ends with exit 3"
+expect fail "…a capture failure is not 'no effect'" bash -c 'source "$1/lib.sh"; ux_capture() { exit 1; }; ux_await_effect sock 1 "$2/t.png" "$2/p.png" 1; [[ $? == 3 ]]' _ "$script_dir" "$work"
+
+# take_frame itself (task 117): extracted from walkthrough.sh's text (the file is a script with
+# a dispatcher, not sourceable) and run against stubs, so the wiring between ux_await_effect's
+# exit codes and the steps.tsv `effect` column is exercised, not only grepped for.
+take() { # take <step> <await-effect-rc> <expect: effect|none> -> prints take_frame's output, then the tsv line
+    bash -c '
+        source "$1/lib.sh"; wk=$2; step=$3; erc=$4; expect=$5
+        eval "$(sed -n "/^take_frame() {/,/^}/p" "$1/walkthrough.sh")"
+        session=$wk/sess; handover=$wk/handover; EVIDENCE=$wk/evidence; NESTED_SOCK=s; APP_WIN_ID=1
+        rm -rf "$session" "$handover" "$EVIDENCE"; mkdir -p "$session" "$handover" "$EVIDENCE/frames"
+        printf "%s" "$step" > "$session/next-step"; : > "$session/steps.tsv"
+        ux_capture() { printf "frame-X" > "$3"; echo frameX; }
+        ux_await_effect() { printf "frame-Y" > "$3"; echo frameY; return "$erc"; }
+        if [[ $expect == effect ]]; then take_frame "act" effect; else take_frame "act"; fi
+        echo "TSV=$(cat "$session/steps.tsv" | tr "\t" "|" | cut -d"|" -f1,2,5,6,7)"' _ "$script_dir" "$work" "$1" "$2" "$3"
+}
+expect ok "take_frame: an action whose frame left the previous one files effect=seen" take 3 0 effect
+says "EFFECT=seen" "…printed"
+says "TSV=3|act|changed|yes|seen" "…and in steps.tsv's seventh column"
+expect ok "take_frame: an action after which nothing was seen files none-seen-in-<window>s, never 'seen'" take 3 3 effect
+says "EFFECT=none-seen-in-1.5s" "…printed, with the window"
+says "|none-seen-in-1.5s" "…and in steps.tsv"
+expect ok "take_frame: the launch frame (step 0) is a plain capture with effect n/a" take 0 0 effect
+says "EFFECT=n/a" "…printed"
+expect ok "take_frame: no effect asked for (the \`frame\` command) is n/a too" take 3 0 none
+says "EFFECT=n/a" "…printed"
+expect fail "take_frame: a failed capture inside the effect wait ends the run" take 3 1 effect
 
 # The guard and its refusals never reached a display tool either.
 if [[ -e "$work/stub-calls" ]]; then
