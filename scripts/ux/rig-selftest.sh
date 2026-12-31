@@ -663,12 +663,58 @@ png(d + '/p-caret.png', [(80, 40, 81, 61)])
 png(d + '/p-ring.png', [(60, 30, 140, 70)])
 png(d + '/p-stem.png', [(80, 40, 82, 54)])
 png(d + '/p-caret2.png', [(80, 40, 82, 61)])
+# task 123: the same shapes at the 200% combination (nested scale 2.4: 2 x 42 and 4 x 42 carets, a 4 x 28 stem)
+png(d + '/p-caret24a.png', [(80, 40, 82, 82)])
+png(d + '/p-caret24b.png', [(80, 40, 84, 82)])
+png(d + '/p-stem24.png', [(80, 40, 84, 68)])
+png(d + '/p-caret-wide.png', [(80, 40, 84, 61)])
 PY
-    expect ok "a caret-sized difference is alike" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret.png") == "alike 1 21" ]]' _ "$script_dir" "$work"
-    expect ok "…a focus-ring-sized one is not" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-ring.png") == different* ]]' _ "$script_dir" "$work"
-    expect ok "…a caret on a fractional x (2 wide) is alike" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret2.png") == "alike 2 21" ]]' _ "$script_dir" "$work"
-    expect ok "…the 2 x 14 stem of a typed l is not a caret" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-stem.png") == "different 2 14" ]]' _ "$script_dir" "$work"
-    expect ok "…and identical frames are the same" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-plain.png") == same ]]' _ "$script_dir" "$work"
+    expect ok "a caret-sized difference is alike (scale 1.2)" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret.png" 1.2) == "alike 1 21" ]]' _ "$script_dir" "$work"
+    expect ok "…a focus-ring-sized one is not" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-ring.png" 1.2) == different* ]]' _ "$script_dir" "$work"
+    expect ok "…a caret on a fractional x (2 wide) is alike" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret2.png" 1.2) == "alike 2 21" ]]' _ "$script_dir" "$work"
+    expect ok "…the 2 x 14 stem of a typed l is not a caret" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-stem.png" 1.2) == "different 2 14" ]]' _ "$script_dir" "$work"
+    expect ok "…and identical frames are the same" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-plain.png" 1.2) == same ]]' _ "$script_dir" "$work"
+    # Task 123 (D-110): the same tolerance at the nested scale of the 200% combination. Rows below say which
+    # mistake each one catches.
+    d24() { bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/$3" "$4") == "$5" ]]' _ "$script_dir" "$work" "$@"; }
+    expect ok "scale 2.4: a 2 x 42 difference is a caret (alike 2 42)" d24 p-caret24a.png 2.4 "alike 2 42"
+    expect ok "scale 2.4: a 4 x 42 difference is a caret (alike 4 42)  [fails if the width is not scaled]" d24 p-caret24b.png 2.4 "alike 4 42"
+    expect ok "scale 2.4: a 4 x 28 stem of a typed l is NOT a caret  [fails if only the width is scaled]" d24 p-stem24.png 2.4 "different 4 28"
+    expect ok "…and the same 4 x 42 at scale 1.2 is not a caret (the bound moved with the scale, both ways)" d24 p-caret24b.png 1.2 "different 4 42"
+    expect ok "…and the 1.2-sized 2 x 21 caret at 2.4 is not (the height floor moved too)" bash -c '[[ $(python3 -I "$1/frame-probe.py" diff "$2/p-plain.png" "$2/p-caret2.png" 2.4) == "different 2 21" ]]' _ "$script_dir" "$work"
+    expect ok "…a 4 x 21 difference at 1.2 is not a caret either (width bound at 1.2 is still 2)" d24 p-caret-wide.png 1.2 "different 4 21"
+    expect ok "a fractional scale works exactly (1.5: bounds 2.5 / 20 / 60; a 2 x 21 caret is alike)" d24 p-caret2.png 1.5 "alike 2 21"
+    # No scale, or a bad one: the probe refuses, even for identical frames, and says what it wanted.
+    expect fail "the probe with NO scale refuses" python3 -I "$script_dir/frame-probe.py" diff "$work/p-plain.png" "$work/p-caret.png"
+    says "needs the nested output's scale" "…saying what it needed"
+    expect fail "…and identical frames do not excuse it" python3 -I "$script_dir/frame-probe.py" diff "$work/p-plain.png" "$work/p-plain.png"
+    for bad in 0 -1 abc "" nan inf 1.2x; do
+        expect fail "the probe with scale '$bad' refuses" python3 -I "$script_dir/frame-probe.py" diff "$work/p-plain.png" "$work/p-caret.png" "$bad"
+    done
+    # The rig's side, through the REAL _ux_alike and the REAL ux_expect_requested_geometry with the two outputs
+    # stubbed to DIFFER: host 1.2, nested 2.4 (task 122's 200% combination: 2080x1400 host-logical is 2496x1680
+    # nested-physical). Nothing here can pass if the scale is read from the host's output.
+    nested() { # nested <plain-frame-vs> <frame> -> "rc=<_ux_alike's exit code>" after the geometry check has run
+        bash -c 'source "$1/lib.sh"; w=$2; stub_host=$3; stub_nested=$4
+                 ux_host_scale_for_window() { echo "$stub_host"; }
+                 ux_measure_nested_output() { echo "1040 700 $stub_nested 2496 1680"; }
+                 unset UX_NESTED_SCALE; UX_HOST_SETTLE_TICKS=2
+                 ux_expect_requested_geometry 7 /nonexistent.sock 2080 1400 >/dev/null 2>&1 || { echo "geometry-died"; exit 0; }
+                 _ux_alike "$w/p-plain.png" "$w/$5"; echo "rc=$? scale=$UX_NESTED_SCALE"' _ "$script_dir" "$work" "$@"
+    }
+    expect ok "host 1.2, nested 2.4: the geometry check exports the NESTED scale (2.4), not the host's" bash -c "$(declare -f nested); script_dir='$script_dir'; work='$work'; [[ \$(nested 1.2 2.4 p-caret24b.png) == 'rc=0 scale=2.4' ]]"
+    expect ok "…so a 4 x 42 caret is alike there  [fails if the scale was read from the host]" bash -c "$(declare -f nested); script_dir='$script_dir'; work='$work'; [[ \$(nested 1.2 2.4 p-caret24b.png) == rc=0* ]]"
+    expect ok "…and the 4 x 28 stem of a typed l is not  [fails if only the width was scaled]" bash -c "$(declare -f nested); script_dir='$script_dir'; work='$work'; [[ \$(nested 1.2 2.4 p-stem24.png) == rc=1* ]]"
+    expect ok "control: host 1.2 and nested 1.2 (every other configuration) still call the 4 x 42 difference not a caret" bash -c "$(declare -f nested); script_dir='$script_dir'; work='$work'; [[ \$(nested 1.2 1.2 p-caret24b.png) == 'rc=1 scale=1.2' ]]"
+    # The nested scale unreadable: the geometry check dies, naming it, before anything is captured.
+    for bad in null 0 2.4x; do
+        expect fail "an unreadable nested scale ('$bad') dies in the geometry check" bash -c 'source "$1/lib.sh"; stub_nested=$2
+            ux_host_scale_for_window() { echo 1.2; }
+            ux_measure_nested_output() { echo "1040 700 $stub_nested 2496 1680"; }
+            UX_HOST_SETTLE_TICKS=2; unset UX_NESTED_SCALE
+            ux_expect_requested_geometry 7 /nonexistent.sock 2080 1400' _ "$script_dir" "$bad"
+        says "could not read the nested output's scale" "…naming what it could not read"
+    done
 else
     printf 'skip  the caret tolerance on real PNGs (Pillow is not installed)\n'
 fi
@@ -912,6 +958,10 @@ expect ok "the window is a real bound: a frame that never leaves does not poll f
 says "rc=3" "…and ends with exit 3"
 expect fail "…a capture failure is not 'no effect'" bash -c 'source "$1/lib.sh"; ux_capture() { exit 1; }; ux_await_effect sock 1 "$2/t.png" "$2/p.png" 1; [[ $? == 3 ]]' _ "$script_dir" "$work"
 
+# From here the rows' subject is the comparison's three answers, not the scale it is given: they run at the rig's
+# own 1.2 (task 123 made the scale an input; the rows after the next block say what happens without it).
+export UX_NESTED_SCALE=1.2
+
 # Task 118 (D-106): a comparator that cannot compare must not say "seen". These rows use the REAL
 # _ux_alike and a stand-in frame-probe.py (UX_LIB_DIR points at it), so the folding of "could not
 # look" into "differs" that task 117 shipped is exercised, not stubbed away.
@@ -934,6 +984,15 @@ alike_rc() { # alike_rc <mode> -> the exit code of the real _ux_alike with that 
 for m in same:0 alike:0 different:1 unavailable:2 broken:2 garbage:2; do
     expect ok "_ux_alike with a probe that says '${m%%:*}' exits ${m##*:}" bash -c "$(declare -f alike_rc probe); script_dir='$script_dir'; work='$work'; [[ \$(alike_rc ${m%%:*}) == 'alike_rc=${m##*:}' ]]"
 done
+# Task 123: _ux_alike without a scale dies, naming it; with one, it hands the probe exactly that scale.
+for bad in "" 0 -1 abc 2.4x; do
+    expect fail "_ux_alike with UX_NESTED_SCALE='$bad' dies  [fails if it falls back to 1.2]" bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2; UX_NESTED_SCALE=$4; printf a > "$3/fa"; printf b > "$3/fb"; _ux_alike "$3/fa" "$3/fb"; echo "survived rc=$?"' _ "$script_dir" "$(probe same)" "$work" "$bad"
+    says "never read" "…saying the nested scale was never read"
+done
+expect fail "_ux_alike with UX_NESTED_SCALE unset dies" bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2; unset UX_NESTED_SCALE; printf a > "$3/fa"; printf b > "$3/fb"; _ux_alike "$3/fa" "$3/fb"; echo "survived rc=$?"' _ "$script_dir" "$(probe same)" "$work"
+says "UX_NESTED_SCALE is ''" "…naming the variable it could not read"
+mkdir -p "$work/probe-argv"; printf 'import sys, pathlib\npathlib.Path(__file__).with_name("argv").write_text(" ".join(sys.argv[1:]))\nprint("same")\n' > "$work/probe-argv/frame-probe.py"
+expect ok "_ux_alike passes the probe the scale it holds (2.4, not the rig's 1.2)" bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2; UX_NESTED_SCALE=2.4; printf a > "$3/fa"; printf b > "$3/fb"; _ux_alike "$3/fa" "$3/fb"; [[ $(awk "{print \$NF}" "$2/argv") == 2.4 ]]' _ "$script_dir" "$work/probe-argv" "$work"
 effect_real() { # effect_real <probe mode> <previous> <frames...> -> "rc=<n>" through the REAL comparator
     local mode=$1 prev=$2; shift 2
     frames "$@"

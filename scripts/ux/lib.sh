@@ -675,8 +675,16 @@ ux_expect_requested_geometry() {
     if ! awk -v a="$pw" -v b="$ew" -v c="$ph" -v d="$eh" 'BEGIN { exit !((a-b<=1 && b-a<=1) && (c-d<=1 && d-c<=1)) }'; then
         ux_die "the nested output is ${pw}x${ph} physical but ${width}x${height} host-logical at host scale ${scale} should give ${ew}x${eh} — the window is not the size the run asked for, so nothing was captured"
     fi
-    ux_log "geometry: asked ${width}x${height} host-logical at host scale ${scale}; nested output read back ${pw}x${ph} physical (expected ${ew}x${eh}); frames must be ${pw}x${ph}"
+    # Task 123 (D-110): the scale the FRAMES are rendered at is the NESTED output's own, read
+    # back from the nested compositor just now: not `scale` above, which is the HOST's. They are
+    # both 1.2 in every configuration but the 200% one, which is the only place it matters, so a
+    # frame comparison that took the host's would pass everywhere it is cheap to test.
+    # Unreadable is a death, never 1.2 (D-77).
+    awk -v n="$ns" 'BEGIN { exit !(n ~ /^[0-9]+([.][0-9]+)?$/ && n + 0 > 0) }' ||
+        ux_die "could not read the nested output's scale (read '${ns:-nothing}'), so a blinking caret cannot be told from a redraw — nothing was captured"
+    ux_log "geometry: asked ${width}x${height} host-logical at host scale ${scale}; nested output read back ${pw}x${ph} physical at nested scale ${ns} (expected ${ew}x${eh}); frames must be ${pw}x${ph}"
     export UX_EXPECT_PNG="${pw}x${ph}"
+    export UX_NESTED_SCALE="$ns"
 }
 
 # ── The app window, inside the nested compositor ────────────────────────────
@@ -975,9 +983,10 @@ UX_SETTLED_FRAME=
 UX_LIB_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
 # _ux_alike <frame-a> <frame-b> — do the two frames show the same screen: identical, or
-# differing only inside a caret-shaped box (at most 2 wide, 16 to 48 tall, physical px;
-# iced blinks the caret of a focused text field, a 1-2 x 21 px column here, so a hash of the
-# whole frame alternates between two values with nothing having happened).
+# differing only inside a caret-shaped box (at most 5/3 wide and 40/3 to 40 tall in LOGICAL px,
+# times the nested scale: 2, 16 and 48 physical px at 1.2; iced blinks the caret of a focused
+# text field, a 1-2 x 21 px column there, so a hash of the whole frame alternates between two
+# values with nothing having happened).
 #
 # THREE answers, not two (task 118, D-106):
 #   exit 0  alike       the probe ran and the frames are the same screen
@@ -996,9 +1005,17 @@ UX_LIB_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 #     the evidence. It reads exit 2 itself and never reports `seen` on it.
 # What this cannot see: a real change that small. Without Pillow there is no tolerance, said
 # once in the log.
+#
+# THE SCALE (task 123, D-110): "caret-shaped" is a size in logical pixels times the scale the
+# frames were rendered at, which is `UX_NESTED_SCALE`, exported by ux_expect_requested_geometry
+# from the NESTED output it reads back (not the host's: at the 200% combination they are 1.2 and
+# 2.4, and the 1.2 one made every blinking caret look like a redraw, task 122's death). Unset or
+# not a positive number is a death naming what is missing: the rig does not default to 1.2.
 _ux_alike() {
     local out rc
-    out=$(python3 -I "$UX_LIB_DIR/frame-probe.py" diff "$1" "$2" 2>/dev/null); rc=$?
+    awk -v n="${UX_NESTED_SCALE:-}" 'BEGIN { exit !(n ~ /^[0-9]+([.][0-9]+)?$/ && n + 0 > 0) }' ||
+        ux_die "UX_NESTED_SCALE is '${UX_NESTED_SCALE:-}', not a positive number: the nested output's scale was never read (ux_expect_requested_geometry sets it), so a caret cannot be told from a redraw and no scale is guessed"
+    out=$(python3 -I "$UX_LIB_DIR/frame-probe.py" diff "$1" "$2" "$UX_NESTED_SCALE" 2>/dev/null); rc=$?
     if (( rc == 3 )); then
         [[ -n "${UX_WARNED_NO_PILLOW:-}" ]] || { UX_WARNED_NO_PILLOW=1; ux_log "Pillow is not installed: a blinking caret will not be tolerated (python3 -m pip install Pillow)"; }
         return 2

@@ -4,14 +4,20 @@
   frame-probe.py size   FILE          -> "W H"
   frame-probe.py pixel  FILE X Y      -> "R G B"
   frame-probe.py ground FILE          -> "R G B" at the top bar's own fill
-  frame-probe.py diff   A B          -> "same" | "alike W H" | "different W H"
+  frame-probe.py diff   A B SCALE    -> "same" | "alike W H" | "different W H"
                                          (task 090: W H = the bounding box of
-                                         the differing pixels; "alike" means
-                                         the box is at most 2 wide and 16..48 tall, physical
-                                         px — the size of a text caret, which
-                                         iced blinks — so two frames that are
-                                         alike show the same screen). Needs
-                                         Pillow; exits 3 without it.
+                                         the differing pixels, physical px;
+                                         "alike" means the box is the size of a
+                                         text caret, which iced blinks, so two
+                                         frames that are alike show the same
+                                         screen. Task 123, D-110: that size is
+                                         held in LOGICAL px and multiplied by
+                                         SCALE, the scale the frames were
+                                         rendered at — the NESTED output's, which
+                                         is not the host's. SCALE is required: a
+                                         missing, unparsable or non-positive one
+                                         exits 4 and says so, never a default.)
+                                         Needs Pillow; exits 3 without it.
   frame-probe.py check               -> exit 0 if `diff` can run, 3 if Pillow is missing
   frame-probe.py count  FILE R G B [TOL] -> number of pixels within TOL (default 6)
                                          per channel of R,G,B — e.g. how many
@@ -26,6 +32,7 @@ drives, and a different colour in each of the four theme presets.
 import struct
 import sys
 import zlib
+from fractions import Fraction
 
 
 def header(path):
@@ -91,16 +98,42 @@ def pixel(path, x, y):
 
 
 # The caret is a thin full-line-height bar: 1 or 2 physical pixels wide (it
-# lands on a fractional x) and about 21 tall at the rig's 1.2 scale. The stem of
-# a typed "l" is 2 x 14: found live in task 090, where a width-only tolerance
+# lands on a fractional x) and about 21 tall at a scale of 1.2. The stem of
+# a typed "l" is 2 x 14 there: found live in task 090, where a width-only tolerance
 # took a typed "l" for a caret blink. So a difference is a caret only if it is
-# narrow AND as tall as a text line. A glyph taller than 16 px and at most 2
-# wide ("|", a descending bar) would still be taken for one, and so would any
-# caret in a field with a line shorter than 16 px (README: what a wait cannot see).
-CARET_MAX_W, CARET_MIN_H, CARET_MAX_H = 2, 16, 48
+# narrow AND as tall as a text line. A glyph taller than the floor and no wider than
+# the caret ("|", a descending bar) would still be taken for one, and so would any
+# caret in a field with a line shorter than the floor (README: what a wait cannot see).
+#
+# THE BOUNDS ARE LOGICAL PIXELS, scaled by the frames' own scale (task 123, D-110). They
+# were 2, 16 and 48 *physical* pixels, which is right at 1.2 and nowhere else: at the
+# 200% combination (nested scale 2.4) the same caret is 2-4 wide and ~42 tall, `w <= 2`
+# failed, and a blinking caret read as a redraw that never held still (task 122's death).
+# 5/3, 40/3 and 40 logical are exactly 2, 16 and 48 at 1.2, so every answer at 1.2 is
+# unchanged; at 2.4 they are 4, 32 and 96, and all THREE move: a width-only scaling would
+# take the 4 x 28 stem of a typed "l" for a caret (28 >= 16), where the height floor at 32
+# keeps it different. Fractions, so 5/3 x 6/5 is 2 and not 2.0000000000000004.
+CARET_MAX_W = Fraction(5, 3)
+CARET_MIN_H = Fraction(40, 3)
+CARET_MAX_H = Fraction(40)
 
 
-def diff(a, b):
+def parse_scale(text):
+    """The scale the frames were rendered at: a positive decimal, or exit 4 saying what was not one."""
+    try:
+        scale = Fraction(text)
+    except (ValueError, ZeroDivisionError):
+        scale = None
+    if scale is None or scale <= 0:
+        sys.stderr.write(
+            f"frame-probe: diff needs the nested output's scale as a positive number, got {text!r}; "
+            "it does not guess one (D-110)\n"
+        )
+        sys.exit(4)
+    return scale
+
+
+def diff(a, b, scale):
     try:
         from PIL import Image, ImageChops
     except ImportError:
@@ -112,7 +145,8 @@ def diff(a, b):
     if box is None:
         return "same"
     w, h = box[2] - box[0], box[3] - box[1]
-    return f"{'alike' if w <= CARET_MAX_W and CARET_MIN_H <= h <= CARET_MAX_H else 'different'} {w} {h}"
+    caret = w <= CARET_MAX_W * scale and CARET_MIN_H * scale <= h <= CARET_MAX_H * scale
+    return f"{'alike' if caret else 'different'} {w} {h}"
 
 
 def main():
@@ -124,7 +158,10 @@ def main():
             sys.exit(3)
         return
     if sys.argv[1] == "diff":
-        print(diff(sys.argv[2], sys.argv[3]))
+        # The scale is parsed before anything else is looked at, so a call without one is
+        # refused even when Pillow is missing or the frames are identical.
+        scale = parse_scale(sys.argv[4]) if len(sys.argv) > 4 else parse_scale("")
+        print(diff(sys.argv[2], sys.argv[3], scale))
         return
     cmd, path = sys.argv[1], sys.argv[2]
     if cmd == "size":

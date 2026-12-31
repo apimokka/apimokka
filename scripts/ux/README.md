@@ -343,7 +343,12 @@ the application then *looks like*:
 2. **A caret.** iced blinks the caret of a focused text field (a 1 x 21 px
    column), so the whole-frame hash alternates between two values with nothing
    having happened. "The same screen" is therefore not byte equality but
-   *identical, or differing only inside a caret-shaped box (at most 2 wide, 16 to 48 tall)* (`frame-probe.py diff`,
+   *identical, or differing only inside a caret-shaped box* (`frame-probe.py diff`, whose bounds are in
+   **logical** pixels times the **nested** output's scale: at 1.2 at most 2 wide and 16 to 48 tall, at the
+   200% combination's 2.4 at most 4 wide and 32 to 96 tall; the scale is read back from the nested
+   compositor by `ux_expect_requested_geometry` into `UX_NESTED_SCALE`, is never the host's, and an
+   unread one is a death and not a default, task 123 / D-110. Task 122 died here: the bounds were physical
+   pixels, right at 1.2 and nowhere else),
    needs Pillow; without it a focused text field never "holds still" and the
    run says so). A real change confined to a box that small is invisible to the
    wait. Deliverable frames with a focused text field are not byte-reproducible
@@ -388,9 +393,9 @@ the application then *looks like*:
    compositor), which has not been started. The deadline still makes it fail
    loudly rather than record a wrong frame.
 6. **A narrow glyph and the caret.** A typed `l` is a 2 x 14 stem; the caret is
-   1-2 x 21. With a width-only tolerance the wait never saw the `l` arrive
+   1-2 x 21 (both at scale 1.2; double them at 2.4: 4 x 28 against 2-4 x 42). With a width-only tolerance the wait never saw the `l` arrive
    (deterministic, character 16 of "test current rule"). The rule is width at
-   most 2 **and** height 16-48. Still invisible: a glyph column that thin and
+   most 2 **and** height 16-48, **all three scaled** (a width-only scaling at 2.4 would take the 4 x 28 stem for a caret). Still invisible: a glyph column that thin and
    that tall (`|`), and a caret in a field with a line shorter than 16 px, which
    would count as a change.
 7. **Software rendering.** The software renderer keeps its `UX_CAPTURE_SETTLE`
