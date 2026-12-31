@@ -392,7 +392,7 @@ fn the_banner_does_not_reset_the_editor_scroll() {
     );
     let id = a.snapshot.as_ref().unwrap().rule_sets[0].rules[2].id;
     a.update(Message::SelectRule(id));
-    let mut live = Live::new(a, Size::new(880.0, 700.0));
+    let mut live = Live::new(a, crate::MIN_SIZE);
     let over_when_column = Point::new(450.0, 400.0);
     live.cursor = mouse::Cursor::Available(over_when_column);
     live.send(Event::Mouse(mouse::Event::WheelScrolled {

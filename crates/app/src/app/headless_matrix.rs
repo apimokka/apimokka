@@ -30,8 +30,8 @@
 //! Which bounds each check uses: `visible_bounds` for anything above the fold
 //! (the stronger assertion, the one that caught D-31), layout `bounds()` plus
 //! containment in a scrollable's `content_bounds` for anything below it, and
-//! layout `bounds()` alone for the condition fields at 880x700 because they
-//! sit below the fold there (a deliberate second choice, per the review).
+//! layout `bounds()` alone for the condition fields at the floor (`MIN_SIZE`)
+//! because they sit below the fold there (a deliberate second choice, per the review).
 //!
 //! Japanese needs a CJK font on the runner (the simulator's bundled Fira Sans
 //! has none); without one labels measure *narrower* and overflow checks would
@@ -95,8 +95,11 @@ pub(super) const SURFACES: &[(Surface, &[Option<AudienceMode>])] = &[
     (Trace, GUIDED),
 ];
 
-/// 880x700 is decision 7's smallest mandated window; 1280x800 its baseline.
-const SIZES: &[(f32, f32)] = &[(880.0, 700.0), (1280.0, 800.0)];
+/// The window floor (`main.rs`'s `MIN_SIZE`, derived and never retyped: D-77 was a
+/// literal that stayed at 880x700 after the floor rose to 1040x700, so the widest
+/// layout test measured a window the application refuses) and the 1280x800 baseline.
+const FLOOR: (f32, f32) = (crate::MIN_SIZE.width, crate::MIN_SIZE.height);
+const SIZES: &[(f32, f32)] = &[FLOOR, (1280.0, 800.0)];
 const THEMES: &[ThemeChoice] = &[
     ThemeChoice::Light,
     ThemeChoice::Dark,
@@ -417,7 +420,7 @@ fn cjk_width() -> f32 {
         Locale::Ja,
         ThemeChoice::Light,
     );
-    let tree = inspect(&app, Size::new(880.0, 700.0));
+    let tree = inspect(&app, Size::new(FLOOR.0, FLOOR.1));
     find(&tree, app.t(Key::MethodCardTitle))
         .first()
         .map(|i| i.bounds.width)
@@ -492,8 +495,8 @@ fn the_rule_engine_flags_each_failure_shape_and_passes_a_clean_tree() {
         bounds,
         visible,
     };
-    let win = Size::new(880.0, 700.0);
-    let scroll = vec![r(0.0, 100.0, 880.0, 2000.0)];
+    let win = Size::new(FLOOR.0, FLOOR.1);
+    let scroll = vec![r(0.0, 100.0, FLOOR.0, 2000.0)];
     let ok = Tree {
         items: vec![
             item(
@@ -537,10 +540,13 @@ fn the_rule_engine_flags_each_failure_shape_and_passes_a_clean_tree() {
         1,
         "clipped sideways"
     );
+    // Past the window's right edge, whatever the window is: a literal 900 was "outside" only
+    // while the window was 880 wide, and stopped being outside when the floor rose (task 119).
+    let off_x = win.width + 20.0;
     let off = bad(item(
         "off",
-        r(900.0, 150.0, 50.0, 18.0),
-        Some(r(900.0, 150.0, 50.0, 18.0)),
+        r(off_x, 150.0, 50.0, 18.0),
+        Some(r(off_x, 150.0, 50.0, 18.0)),
     ));
     assert!(
         off.iter().any(|m| m.contains("outside the window")),
@@ -560,6 +566,100 @@ fn the_rule_engine_flags_each_failure_shape_and_passes_a_clean_tree() {
         .len(),
         1,
         "clipped vertically outside a scrollable"
+    );
+}
+
+// ── The window floor is derived, never retyped (task 119, D-77) ───────────
+
+/// Lines (as `path:line`) whose code, outside a comment, holds `needle` as a whole number:
+/// not inside a longer number or an identifier, `.0` and `x700` allowed after it.
+fn lines_with_number(sources: &[(String, String)], needle: &str, skip: &[&str]) -> Vec<String> {
+    let mut hits = Vec::new();
+    for (path, contents) in sources {
+        if skip.contains(&path.as_str()) {
+            continue;
+        }
+        for (n, line) in contents.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or("");
+            let mut from = 0;
+            while let Some(at) = code[from..].find(needle) {
+                let at = from + at;
+                let before = code[..at].chars().last();
+                let after = code[at + needle.len()..].chars().next();
+                let inside_ident_or_number = before
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                    || after.is_some_and(|c| c.is_ascii_digit());
+                if !inside_ident_or_number {
+                    hits.push(format!("{path}:{}", n + 1));
+                }
+                from = at + needle.len();
+            }
+        }
+    }
+    hits
+}
+
+/// D-77: `headless_matrix` kept `880x700` for a month after `MIN_SIZE` rose to 1040x700, and
+/// the widest layout test measured a window the application refuses. The floor's width is
+/// now derived from `crate::MIN_SIZE` everywhere; this fails on a retyped copy of it (the
+/// current value) or of the old one (880), anywhere in the application's source but `main.rs`,
+/// which is where the constant and the test that pins its value live.
+#[test]
+fn no_source_retypes_the_window_floor() {
+    let sources = crate::app::tests_mk023::all_source_files();
+    let current = format!("{}", crate::MIN_SIZE.width as u32);
+    let retired = ["8", "8", "0"].concat();
+    let mut offenders = lines_with_number(&sources, &current, &["main.rs"]);
+    offenders.extend(lines_with_number(&sources, &retired, &["main.rs"]));
+    assert!(
+        offenders.is_empty(),
+        "the window floor's width ({current}, or the retired {retired}) is typed out instead of \
+         derived from crate::MIN_SIZE: {offenders:?}"
+    );
+}
+
+/// The control for the scan above: it must see a retyped floor where one is, ignore a comment,
+/// and not be fooled by a longer number, or a green scan means nothing. The fixtures are built
+/// from the floor itself, so this file holds no retyped copy of it either.
+#[test]
+fn the_floor_scan_sees_a_retyped_floor_and_nothing_else() {
+    let n = format!("{}", crate::MIN_SIZE.width as u32);
+    let one = |text: &str| vec![("x.rs".to_string(), text.to_string())];
+    let hits = |text: String| lines_with_number(&one(&text), &n, &[]).len();
+    assert_eq!(
+        hits(format!("let w = Size::new({n}.0, 700.0);")),
+        1,
+        "a retyped width"
+    );
+    assert_eq!(hits(format!("let w = {n};")), 1, "an integer");
+    assert_eq!(hits(format!("println!(\"{n}x700\");")), 1, "in a string");
+    assert_eq!(hits(format!("// the floor is {n} wide")), 0, "a comment");
+    assert_eq!(
+        hits(format!("let w = {n}; // {n}")),
+        1,
+        "code, then a comment: one"
+    );
+    assert_eq!(
+        hits(format!("let w = {n}0.0;")),
+        0,
+        "inside a longer number"
+    );
+    assert_eq!(
+        hits(format!("let w = 2{n}.0;")),
+        0,
+        "inside a longer number, before"
+    );
+    assert_eq!(hits(format!("let w = x{n};")), 0, "inside an identifier");
+    assert_eq!(hits(format!("let w = 0.{n};")), 0, "a decimal's tail");
+    // and the real tree: main.rs does hold the current floor, so the scan can see it.
+    let all = crate::app::tests_mk023::all_source_files();
+    let in_main: Vec<_> = lines_with_number(&all, &n, &[])
+        .into_iter()
+        .filter(|h| h.starts_with("main.rs:"))
+        .collect();
+    assert!(
+        !in_main.is_empty(),
+        "the scan finds no {n} in main.rs, where MIN_SIZE is defined: it cannot see the tree"
     );
 }
 

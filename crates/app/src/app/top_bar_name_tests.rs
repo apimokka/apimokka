@@ -1,5 +1,5 @@
 //! Task 083 (D-35): the workspace name in the top bar gives way, so that at the
-//! enforced floor (`MIN_SIZE`, 880 px wide) no control leaves the bar.
+//! enforced floor (`MIN_SIZE`'s width, `FLOOR` below) no control leaves the bar.
 //!
 //! Everything here is measured in the headless renderer, the same way
 //! `headless_matrix.rs` does and with the same caveat: it draws bundled Fira
@@ -7,7 +7,7 @@
 //! guarantees and the *capture* is the check of the real font.
 //!
 //! "Nothing else shrinks" is tested literally: every text in the bar must be
-//! the same width and height at 880 px as in a 3000 px bar, and none may end
+//! the same width and height at the floor as in a 3000 px bar, and none may end
 //! past the bar's padding.
 
 use apimokka_i18n::{Key, Locale};

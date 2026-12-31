@@ -612,7 +612,7 @@ fn a_rule_draft_that_cannot_be_lined_up_makes_the_prompt_ask_and_the_report_spea
     }
 }
 
-// ── Task 055 §0 / acceptance 7: the longest Japanese banner at 880×700 ────
+// ── Task 055 §0 / acceptance 7: the longest Japanese banner at the floor (`MIN_SIZE`) ──
 //
 // MK-036: no JA string truncates the banner. The pair is the longest title
 // with the longest detail the reducer can compose (a post-commit contract
@@ -635,7 +635,7 @@ fn the_longest_japanese_banner_fits_the_smallest_window() {
         apimokka_model::FriendlyProblem::new(title, detail, None)
             .with_technical("workspace commit status could not be verified"),
     );
-    let mut live = Live::new(a, Size::new(880.0, 700.0));
+    let mut live = Live::new(a, crate::MIN_SIZE);
     let texts = live.texts();
     let find = |needle: &str| {
         texts
@@ -650,11 +650,11 @@ fn the_longest_japanese_banner_fits_the_smallest_window() {
     println!("detail height {:.1} px, line height {line:?}", d.height);
     for (name, r) in [("title", t), ("detail", d), ("✕", x)] {
         assert!(
-            r.x >= 0.0 && r.x + r.width <= 880.0,
+            r.x >= 0.0 && r.x + r.width <= crate::MIN_SIZE.width,
             "{name} inside the width: {r:?}"
         );
         assert!(
-            r.y >= 0.0 && r.y + r.height <= 700.0,
+            r.y >= 0.0 && r.y + r.height <= crate::MIN_SIZE.height,
             "{name} inside the height: {r:?}"
         );
     }
@@ -667,7 +667,10 @@ fn the_longest_japanese_banner_fits_the_smallest_window() {
         .filter(|(t, _)| t.starts_with("workspace commit") || t == "詳細を隠す")
         .map(|(_, r)| r.y + r.height)
         .fold(0.0_f32, f32::max);
-    println!("banner text ends at y = {banner_bottom:.1} of 700");
+    println!(
+        "banner text ends at y = {banner_bottom:.1} of {}",
+        crate::MIN_SIZE.height
+    );
     assert!(
         banner_bottom < 350.0,
         "the banner takes under half the window"
@@ -679,7 +682,7 @@ fn the_longest_japanese_banner_fits_the_smallest_window() {
 // The detail is now `{reason} {unchanged}`, longer than any line measured
 // before. The worst pair is *found*, not assumed: every refusal a user can
 // reach is composed in Japanese, and the widest rejection detail and the
-// widest save sentence are the ones laid out at 880×700.
+// widest save sentence are the ones laid out at the floor (`MIN_SIZE`).
 
 #[test]
 fn the_longest_reason_banners_fit_the_smallest_window() {
@@ -726,10 +729,10 @@ fn the_longest_reason_banners_fit_the_smallest_window() {
     );
     println!("widest save sentence: {}", worst_saved.1);
 
-    // Lay one staged app out at 880×700; assert and print where the banner's
+    // Lay one staged app out at the floor (`MIN_SIZE`); assert and print where the banner's
     // text sits. `others` are the banner's other texts, for its bottom edge.
     let measure = |name: &str, app: App, text: &str, others: &[String]| {
-        let mut live = Live::new(app, Size::new(880.0, 700.0));
+        let mut live = Live::new(app, crate::MIN_SIZE);
         let texts = live.texts();
         let rect = |needle: &str| {
             texts
@@ -747,15 +750,17 @@ fn the_longest_reason_banners_fit_the_smallest_window() {
             })
             .fold(d.y + d.height, f32::max);
         println!(
-            "{name}: x {:.1}..{:.1} of 880, y {:.1}..{:.1}, height {:.1}, banner text ends at y {bottom:.1} of 700",
+            "{name}: x {:.1}..{:.1} of {}, y {:.1}..{:.1}, height {:.1}, banner text ends at y {bottom:.1} of {}",
             d.x,
             d.x + d.width,
+            crate::MIN_SIZE.width,
             d.y,
             d.y + d.height,
-            d.height
+            d.height,
+            crate::MIN_SIZE.height
         );
         assert!(
-            d.x >= 0.0 && d.x + d.width <= 880.0,
+            d.x >= 0.0 && d.x + d.width <= crate::MIN_SIZE.width,
             "{name}: inside the width: {d:?}"
         );
         assert!(

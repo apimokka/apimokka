@@ -40,8 +40,12 @@ use apimokka_i18n::{Key, Locale};
 use apimokka_model::AudienceMode;
 use iced::{Rectangle, Size};
 
-/// The window floor (`main.rs`'s `MIN_SIZE`) and the launch size.
-const SIZES: [(f32, f32); 2] = [(1040.0, 700.0), (1280.0, 720.0)];
+/// The window floor (`main.rs`'s `MIN_SIZE`) and the launch size (`LAUNCH_SIZE`), derived and
+/// never retyped (task 119, D-77: a retyped literal went stale when the floor rose).
+const SIZES: [(f32, f32); 2] = [
+    (crate::MIN_SIZE.width, crate::MIN_SIZE.height),
+    (crate::LAUNCH_SIZE.width, crate::LAUNCH_SIZE.height),
+];
 const EPS: f32 = 0.6;
 
 // ── The rule: floor against roomy, pure over two trees ─────────────────────
@@ -738,7 +742,7 @@ fn the_rule_flags_outside_clipped_and_squeezed_and_passes_a_whole_control() {
         items: vec![it],
         scroll_content: vec![],
     };
-    let win = Size::new(1040.0, 700.0);
+    let win = crate::MIN_SIZE;
     let roomy = tree(item(
         r(10.0, 100.0, 60.0, 20.0),
         Some(r(10.0, 100.0, 60.0, 20.0)),

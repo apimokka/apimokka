@@ -1011,6 +1011,22 @@ _ux_alike() {
     esac
 }
 
+# ux_app_min_size -> prints "W H": the application's window floor, read from the one place it
+# is defined (`MIN_SIZE` in crates/app/src/main.rs), never typed out here (task 119, D-77: the
+# rig kept saying 880x700 for a month after the floor rose to 1040x700, and the run the programme
+# was committed to would have asked for a window the application refuses). A line that is not the
+# expected shape is a death, not a default: a guessed floor is the defect.
+ux_app_min_size() {
+    local main="$UX_LIB_DIR/../../crates/app/src/main.rs" line w h
+    [[ -r "$main" ]] || ux_die "cannot read $main to find the window floor (MIN_SIZE)"
+    line=$(grep -E '^const MIN_SIZE: iced::Size = iced::Size::new\([0-9.]+, *[0-9.]+\);' "$main" | head -1)
+    [[ -n "$line" ]] || ux_die "no 'const MIN_SIZE: iced::Size = iced::Size::new(W, H);' line in $main: the window floor cannot be read, and is not guessed"
+    w=$(sed -E 's/.*Size::new\(([0-9.]+), *([0-9.]+)\);.*/\1/' <<<"$line"); w=${w%.0}
+    h=$(sed -E 's/.*Size::new\(([0-9.]+), *([0-9.]+)\);.*/\2/' <<<"$line"); h=${h%.0}
+    [[ "$w" =~ ^[0-9]+$ && "$h" =~ ^[0-9]+$ ]] || ux_die "MIN_SIZE in $main is not whole pixels ('$w' x '$h'): refusing to guess"
+    printf '%s %s\n' "$w" "$h"
+}
+
 # ux_require_frame_comparator — dies unless `_ux_alike` can answer. For the entry point
 # whose evidence records what the application visibly did (walkthrough.sh), so a machine
 # that cannot compare is found BEFORE a participant is in the room, not as `unknown` rows

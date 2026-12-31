@@ -2,7 +2,7 @@
 # RFC MK-056 layer L2 — the four mandatory combinations named in decision
 # 7, resolved 2026-11-04 to be L2 work in full (dev-team task 037).
 #
-#   1. Japanese at the smallest supported window (880x700)       — Guided,
+#   1. Japanese at the smallest supported window (the floor)     — Guided,
 #      the mode carrying the most text, so expansion is exercised where it
 #      bites hardest (not confounded with density by also using Expert).
 #   2. High-contrast theme, keyboard-only input                  — run
@@ -12,7 +12,7 @@
 #   3. Guided mode at 200% scale                                 — 200% of
 #      this host's own 1.2 baseline is 2.4; see §3 below for why the host
 #      output's own mode must be switched first, and is restored after.
-#   4. Expert mode at the smallest supported window (880x700)    — English,
+#   4. Expert mode at the smallest supported window (the floor)  — English,
 #      so density is the only variable.
 #
 # Usage: bash scripts/ux/run-mandatory-combinations.sh <evidence-root-dir>
@@ -48,6 +48,11 @@ while (( $# > 0 )); do
     esac
 done
 wanted() { [[ ",$only," == *",$1,"* ]]; }
+# The window floor, read from where the application defines it (task 119, D-77): 1, 3 and 4 are
+# "at the smallest supported window", and a retyped size is how this script came to ask for one
+# the application refuses.
+read -r floor_w floor_h < <(ux_app_min_size)
+[[ -n "${floor_w:-}" && -n "${floor_h:-}" ]] || ux_die "could not read the application's window floor"
 mkdir -p -- "$evidence_root"
 
 run_one() {
@@ -59,9 +64,9 @@ run_one() {
 }
 
 if wanted 1; then
-    ux_log "=== combination 1: Japanese at 880x700, Guided ==="
-    run_one "$evidence_root/combo1-japanese-880x700" \
-        --name combo1 --width 880 --height 700 --mode guided --locale ja --theme light
+    ux_log "=== combination 1: Japanese at ${floor_w}x${floor_h}, Guided ==="
+    run_one "$evidence_root/combo1-japanese-${floor_w}x${floor_h}" \
+        --name combo1 --width "$floor_w" --height "$floor_h" --mode guided --locale ja --theme light
 
 fi
 
@@ -79,18 +84,18 @@ if wanted 2; then
 fi
 # ── combination 3: Guided at 200% scale ─────────────────────────────────────
 #
-# 200% of this host's 1.2 baseline is nested output scale 2.4. An
-# 880x700-logical nested window at scale 2.4 needs a 1760x1400-logical
-# window on the *host* (nested physical = host logical × host scale; nested
-# logical = nested physical ÷ nested scale) — taller than this host's
-# current 1200-logical-px-tall mode, the exact trap the session pack's own
-# §2.4 names. Its own fix: switch the host output to a taller mode first,
-# run the segment, switch back — `niri msg output` changes are temporary
-# and not written to config, so a crash mid-run still reverts on the next
-# login, but this script restores it explicitly and verifies the restore
-# rather than relying on that alone.
+# 200% of this host's baseline scale (1.2 when this was written) is nested output scale 2.4.
+# A nested-logical window of the FLOOR's size at nested scale 2.4 needs a host-logical window of
+# floor × 2.4 ÷ host scale (nested physical = host logical × host scale; nested logical = nested
+# physical ÷ nested scale): 2080x1400 for a 1040x700 floor at host scale 1.2. That is taller than
+# this host's current 1200-logical-px-tall mode, the exact trap the session pack's own §2.4
+# names. Its own fix: switch the host output to a taller mode first, run the segment, switch
+# back — `niri msg output` changes are temporary and not written to config, so a crash mid-run
+# still reverts on the next login, but this script restores it explicitly and verifies the
+# restore rather than relying on that alone. (Until task 119 this asked for 880x700 nested-logical,
+# 1760x1400 on the host: below the floor, which the application refuses.)
 if wanted 3; then
-    ux_log "=== combination 3: Guided at 200% scale (880x700 nested-logical) ==="
+    ux_log "=== combination 3: Guided at 200% scale (${floor_w}x${floor_h} nested-logical) ==="
 
     host_output=$(niri msg --json outputs | jq -r 'keys[0]')
     [[ -n "$host_output" ]] || ux_die "could not determine the host's own output name"
@@ -107,6 +112,17 @@ if wanted 3; then
         if . == null then empty else "\(.width)x\(.height)@\(.refresh_rate / 1000)" end')
     [[ -n "$tall_mode" ]] ||
         ux_die "host output $host_output has no mode tall enough (>=2000px) for the 200% segment — pick a window that fits the current mode instead and say so in the write-up"
+
+    # The window this segment needs, host-logical, and the mode's width it needs in physical
+    # pixels (host logical × the host's scale). The old 1760-wide window fitted whatever tall
+    # mode there was; the floor-sized one is wider, so this is asked, not assumed.
+    host_win_w=$(awk -v n="$floor_w" -v s="$orig_scale" 'BEGIN { printf "%d", n * 2.4 / s + 0.5 }')
+    host_win_h=$(awk -v n="$floor_h" -v s="$orig_scale" 'BEGIN { printf "%d", n * 2.4 / s + 0.5 }')
+    need_phys_w=$(awk -v n="$host_win_w" -v s="$orig_scale" 'BEGIN { printf "%d", n * s + 0.5 }')
+    need_phys_h=$(awk -v n="$host_win_h" -v s="$orig_scale" 'BEGIN { printf "%d", n * s + 0.5 }')
+    tall_w=${tall_mode%%x*}; tall_h=${tall_mode#*x}; tall_h=${tall_h%%@*}
+    (( tall_w >= need_phys_w && tall_h >= need_phys_h )) ||
+        ux_die "host output $host_output's tallest mode is ${tall_w}x${tall_h}, but the 200% segment needs a ${host_win_w}x${host_win_h} host-logical window (${need_phys_w}x${need_phys_h} physical at scale $orig_scale) for a ${floor_w}x${floor_h} nested-logical one — nothing was changed or captured"
 
     ux_log "switching host output $host_output to $tall_mode for the 200% segment"
     niri msg output "$host_output" mode "$tall_mode" ||
@@ -130,28 +146,25 @@ if wanted 3; then
     }
     trap restore_host_mode EXIT
 
-    # run-configuration.sh's own --width/--height are HOST-logical (passed
-    # straight to ux_host_float_and_resize, which floats/resizes the HOST
-    # container window) — not nested-logical. At nested-scale 2.4 against this
-    # host's 1.2 baseline, an 880x700 NESTED-logical window needs a
-    # 1760x1400 HOST-logical container (host-logical = nested-logical ×
-    # nested-scale ÷ host-scale), exactly the session pack's own §2.4 worked
-    # example. Passing 880x700 directly here was tried first and produced a
-    # measured nested-logical of only 440x350 — a real harness bug, caught by
-    # the RESULTS.md measurement itself disagreeing with the request, not
-    # trusted from the command alone (task 033's own "measure the window
-    # before believing the frame" lesson, applied to the rig this time).
+    # run-configuration.sh's own --width/--height are HOST-logical (passed straight to the
+    # host placement, which sizes the HOST container window) — not nested-logical. At nested
+    # scale 2.4 against the host's own scale, a nested-logical window of the floor's size needs
+    # a host-logical container of floor × 2.4 ÷ host scale (the session pack's §2.4 worked
+    # example). Passing the floor's size directly was tried first, in the 880x700 days, and
+    # produced a measured nested-logical of only half of it — a real harness bug, caught by
+    # the RESULTS.md measurement itself disagreeing with the request, not trusted from the
+    # command alone (task 033's own "measure the window before believing the frame" lesson).
     run_one "$evidence_root/combo3-guided-200pct-scale" \
-        --name combo3 --width 1760 --height 1400 --scale 2.4 --mode guided --locale en --theme light
+        --name combo3 --width "$host_win_w" --height "$host_win_h" --scale 2.4 --mode guided --locale en --theme light
 
     restore_host_mode
     trap - EXIT
 fi
 
 if wanted 4; then
-    ux_log "=== combination 4: Expert at 880x700, English ==="
-    run_one "$evidence_root/combo4-expert-880x700" \
-        --name combo4 --width 880 --height 700 --mode expert --locale en --theme light
+    ux_log "=== combination 4: Expert at ${floor_w}x${floor_h}, English ==="
+    run_one "$evidence_root/combo4-expert-${floor_w}x${floor_h}" \
+        --name combo4 --width "$floor_w" --height "$floor_h" --mode expert --locale en --theme light
 fi
 
 ux_log "requested combinations ($only) run; see $evidence_root/*/RESULTS.md-named files"

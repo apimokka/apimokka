@@ -5,6 +5,18 @@ for the mechanical parts of M6. They require an actual display and cannot
 run in the canonical gate — kept separate from `scripts/check-*.sh` and
 never wired into `scripts/check-release-gates.sh`.
 
+**Prerequisites** (each missing one is a refusal before anything is launched, naming it):
+
+- always, checked when `lib.sh` loads: `niri`, `jq`, `wtype`, `file`, `sha256sum`, `md5sum`,
+  `python3`; a display with niri running, and a built `target/debug/apimokka` (`ux_build_app`);
+- `walkthrough.sh`: `xdotool` (the X11 path), and **Pillow** (`python3 -m pip install Pillow`):
+  `serve` refuses without it (task 118) because it records whether each action visibly changed
+  the screen and the frame comparator needs it. The other entry points run without Pillow and
+  warn once that a blinking caret will not be tolerated;
+- the pointer shield (on by default, `UX_POINTER_SHIELD=0` is the escape): `wayland-scanner`,
+  `gcc`, `pkg-config` and the `wayland-client` development files;
+- `walkthrough.sh aim`: `magick`.
+
 **Compositor:** niri. **Geometry:** a *nested* niri instance (the winit
 backend), sized and scaled **at launch, inside its own config** —
 `default-column-width { proportion 1.0; }` and `animations { off }`, plus
@@ -273,9 +285,12 @@ bash scripts/ux/run-mandatory-combinations.sh \
 
 # one configuration, re-run after a fix:
 bash scripts/ux/run-configuration.sh \
-  --name combo1 --width 880 --height 700 --mode guided --locale ja \
+  --name combo1 --width <floor-w> --height <floor-h> --mode guided --locale ja \
   --theme light \
-  --out-dir .git-exclude/release-evidence/<date>-task037-m6-l2-mandatory/combo1-japanese-880x700
+  --out-dir .git-exclude/release-evidence/<date>-task037-m6-l2-mandatory/combo1-japanese-<floor-w>x<floor-h>
+# <floor-w> <floor-h> is the application's window floor (`MIN_SIZE` in crates/app/src/main.rs);
+# `bash -c 'source scripts/ux/lib.sh; ux_app_min_size'` prints it, and run-mandatory-combinations.sh
+# reads it the same way. It is not typed out here because a typed copy went stale (task 119, D-77).
 ```
 
 Screenshot filenames are derived from `--name` and the step
@@ -575,4 +590,4 @@ is about.
   `--walk-conditions` (Expert, `--rule 2`) Tabs the region cursor through the
   rule editor (`ux_app_tab_times`); `App::scroll_snap_target` scrolls the WHEN
   column to the cursor, so the header and body value fields can be captured at
-  the mandated 880x700 — the same keyboard path a participant has.
+  the mandated floor (the application's `MIN_SIZE`) — the same keyboard path a participant has.

@@ -154,6 +154,39 @@ expect ok "…stops it before its manifest and passes --pointer" grep -q -e '--p
 for f in probe.sh discover-tab-order.sh; do
     expect fail "$f writes no manifest and does NOT start the shield (no C toolchain to explore)" grep -q 'ux_start_pointer_shield\|ux_pointer_shield_wanted' "$script_dir/$f"
 done
+# Task 119 (D-77): the rig asks for the application's window floor by reading it from where it
+# is defined, and no script or README line types it out. A typed copy stayed at 880x700 for a
+# month after the floor rose to 1040x700; the carried run would have asked for a window the
+# application refuses.
+floorlib() { # floorlib <main.rs content or NONE> -> runs ux_app_min_size against a throwaway tree
+    local t="$work/floortree"; rm -rf "$t"; mkdir -p "$t/scripts/ux" "$t/crates/app/src"
+    [[ $1 == NONE ]] || printf '%s\n' "$1" > "$t/crates/app/src/main.rs"
+    bash -c 'source "$1/lib.sh"; UX_LIB_DIR=$2/scripts/ux; ux_app_min_size' _ "$script_dir" "$t"
+}
+expect ok "ux_app_min_size reads W and H from main.rs's MIN_SIZE" floorlib 'const MIN_SIZE: iced::Size = iced::Size::new(1234.0, 567.0);'
+says "1234 567" "…and prints them as whole pixels"
+expect ok "…the real tree's answer is the numbers main.rs defines (read independently)" bash -c 'source "$1/lib.sh"; want=$(python3 -I - "$1/../../crates/app/src/main.rs" <<PY
+import re,sys
+m=re.search(r"^const MIN_SIZE: iced::Size = iced::Size::new\(([0-9.]+), *([0-9.]+)\);", open(sys.argv[1]).read(), re.M)
+print(int(float(m.group(1))), int(float(m.group(2))))
+PY
+); [[ "$(ux_app_min_size)" == "$want" ]]' _ "$script_dir"
+expect fail "…no MIN_SIZE line is a death, not a default" floorlib 'const LAUNCH_SIZE: iced::Size = iced::Size::new(1280.0, 720.0);'
+says "the window floor cannot be read, and is not guessed" "…saying so"
+expect fail "…fractional pixels are refused, not rounded" floorlib 'const MIN_SIZE: iced::Size = iced::Size::new(1040.5, 700.0);'
+says "not whole pixels" "…saying so"
+expect fail "…an unreadable main.rs is a death" floorlib NONE
+says "cannot read" "…saying so"
+nolit() { # nolit <label-less> <files...> -> exit 0 when no non-comment line holds the retired or stale floor
+    ! grep -vhE '^[[:space:]]*#' "$@" | grep -E '(^|[^0-9.])(880|1760)([^0-9]|$)'
+}
+# (this file is left out of its own scan: its rows hold the numbers in quotes, by necessity)
+expect ok "no rig script types the retired floor (880, or 1760 = twice it) outside a comment" bash -c "$(declare -f nolit); nolit \$(ls '$script_dir'/*.sh | grep -v rig-selftest.sh)"
+expect fail "…and that check can see one (a line holding 880 is found)" bash -c "$(declare -f nolit); printf 'x=\$((880))\n' > '$work/lit.sh'; nolit '$work/lit.sh'"
+expect ok "the README documents no window size as 880 or 1760" bash -c '! grep -E "(^|[^0-9.])(880|1760)([^0-9]|$)" "$1/README.md"' _ "$script_dir"
+expect ok "run-mandatory-combinations.sh reads the floor, and names its evidence directories from it" bash -c 'grep -q "read -r floor_w floor_h < <(ux_app_min_size)" "$1/run-mandatory-combinations.sh" && grep -q "combo1-japanese-\${floor_w}x\${floor_h}" "$1/run-mandatory-combinations.sh" && grep -q "combo4-expert-\${floor_w}x\${floor_h}" "$1/run-mandatory-combinations.sh"' _ "$script_dir"
+expect ok "…and combination 3 derives its host window from it and refuses a host mode too small for it" bash -c 'grep -q "host_win_w=" "$1/run-mandatory-combinations.sh" && grep -q "need_phys_w" "$1/run-mandatory-combinations.sh" && grep -q -e "--width \"\$host_win_w\"" "$1/run-mandatory-combinations.sh"' _ "$script_dir"
+
 # Task 117 (D-86): the walkthrough driver waits on states, not durations. Three bare
 # `sleep`s there (after every action, after the window appeared, after the warm-up key)
 # were the defect task 090 removed from the other driver. `sleep` is allowed ONLY inside a

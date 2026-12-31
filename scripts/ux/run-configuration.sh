@@ -59,7 +59,7 @@
 #        fixture is touched) and keep its Routes screen, with the top bar showing the
 #        cut name, as <name>-17-long-name.png; the workspace menu, open on the new
 #        workspace and holding the full name, is <name>-18-long-name-menu.png. The last thing a run does; run it
-#        at --width 880 --height 700 (the floor) and at 1280x720.)] \
+#        at the floor (the application's MIN_SIZE; `ux_app_min_size` prints it) and at 1280x720.)] \
 #     [--busy-bar (task 084, needs --long-name: after the long-name frames, make the top
 #        bar as busy as it can be - start the server, add a rule and save it so a
 #        Reload is pending, add another so there are unsaved edits - and keep it as
