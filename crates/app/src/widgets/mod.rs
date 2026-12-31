@@ -9,6 +9,9 @@ use crate::app::{Unapplied, UnappliedField};
 use crate::message::Message;
 use crate::theme::{self, pad, size, space};
 
+mod reserve_width;
+pub use reserve_width::reserve_width;
+
 // ── Value-cycling pick list (D-90, task 112) ─────────────────────────────────
 
 /// The only way this application makes a `pick_list`: the cycler handle (D-19)

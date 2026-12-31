@@ -2197,10 +2197,17 @@ fn both_trace_strips_are_drawn_with_the_strip_style() {
     // screen's strips use `theme::strip_style` -- the cards' radius, tested in
     // `theme/tests.rs` -- and never the chip's pill.
     let source = include_str!("../screens/trace.rs");
+    // Task 120: both strips go through one `strip()` (so they cannot be given
+    // different insets), and that one is where the style is named.
     assert_eq!(
         source.matches("theme::strip_style").count(),
+        1,
+        "the shared strip builder names the style once"
+    );
+    assert_eq!(
+        source.matches("stream.push(strip(").count(),
         2,
-        "the recording-off strip and the paused strip"
+        "the recording-off strip and the paused strip both use it"
     );
     assert!(
         !source.contains("chip_style"),
@@ -2213,3 +2220,6 @@ mod derived;
 
 #[path = "headless_unapplied.rs"]
 mod unapplied;
+
+#[path = "headless_trace_layout.rs"]
+mod trace_layout;

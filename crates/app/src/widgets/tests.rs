@@ -102,3 +102,52 @@ fn the_open_menu_style_still_has_one_highlight_and_six_fields() {
         shadow: _,
     } = theme.style(&<iced::Theme as iced::overlay::menu::Catalog>::default());
 }
+
+/// D-80 (task 120): `reserve_width` is as wide and as tall as the larger of its two
+/// children whichever one is shown, and only the shown one is in the tree -- the
+/// reserve is measured and then forgotten, so nothing that walks the tree (the
+/// control census, a selector, a screen reader's walk) can find it.
+#[test]
+fn reserve_width_measures_both_and_exposes_one() {
+    use iced::widget::{container, text};
+    use iced::{Element, Length};
+    use iced_test::Simulator;
+    use iced_test::selector::Candidate;
+
+    let measure = |shown: &'static str, reserve: &'static str| {
+        let view: Element<'_, ()> = container(super::reserve_width(text(shown), text(reserve)))
+            .width(Length::Shrink)
+            .height(Length::Shrink)
+            .into();
+        let mut ui = Simulator::with_size(
+            iced::Settings::default(),
+            iced::Size::new(400.0, 200.0),
+            view,
+        );
+        let (mut texts, mut widths) = (Vec::new(), Vec::new());
+        let _ = ui.find(|c: Candidate<'_>| -> Option<()> {
+            match c {
+                Candidate::Text { content, .. } => texts.push(content.to_owned()),
+                Candidate::Container { bounds, .. } => widths.push((bounds.width, bounds.height)),
+                _ => {}
+            }
+            None
+        });
+        (texts, widths[0])
+    };
+    let (short_texts, alone) = measure("ab", "ab");
+    let (a_texts, a) = measure("ab", "abcdefghij");
+    let (b_texts, b) = measure("abcdefghij", "ab");
+    assert_eq!(short_texts, ["ab"]);
+    assert_eq!(a_texts, ["ab"], "the reserve is not in the tree");
+    assert_eq!(
+        b_texts,
+        ["abcdefghij"],
+        "and swapping them swaps what is shown"
+    );
+    assert!(a.0 > alone.0 + 1.0, "wider than its shown child alone");
+    assert!(
+        (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01,
+        "the same size whichever is shown: {a:?} / {b:?}"
+    );
+}

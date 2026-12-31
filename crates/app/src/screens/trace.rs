@@ -29,6 +29,12 @@ pub const FILTER_INPUT_ID: &str = "mk023-trace-filter";
 pub const EVENTS_SCROLLABLE_ID: &str = "mk023-trace-events";
 pub const DETAIL_SCROLLABLE_ID: &str = "mk023-trace-detail";
 
+/// Task 120 (D-79): the note strip's own background, so a test reads the edge it
+/// means from `bounds()` instead of guessing which of several nested containers
+/// (the strip's, its column's, the inset wrapper's) is the painted one. Only one
+/// note is ever on screen (`the_two_notes_are_never_on_screen_together`).
+pub const NOTE_ID: &str = "mk120-trace-note";
+
 pub fn view(app: &App) -> Element<'_, Message> {
     let events = filtered_trace_events(app);
     let event_list = event_stream(app, &events);
@@ -41,9 +47,22 @@ pub fn view(app: &App) -> Element<'_, Message> {
 /// `cursor_style`'s border is drawn at the wrapping container's own bounds;
 /// without a gap an opaque sibling (a button's own background, a selected
 /// card's fill) paints over it — the fix task 028 §6 found, reused here.
+const CURSOR_GAP: f32 = space::S1;
+
+/// The event list's own horizontal padding.
+const LIST_INSET: f32 = space::S4;
+
+/// Where a card's **background** starts (D-79, task 120): the list's padding plus
+/// the cursor gap each row is wrapped in. A note about the list is drawn between
+/// the same two edges as the cards, so it is derived from the two constants that
+/// make the card's edge and from nothing typed. (The task's arithmetic said
+/// `LIST_INSET` alone; the frames' 24 px and 19 px are 20 and 16 logical at scale
+/// 1.2, and the gap is the 4 the arithmetic left out.)
+const CARD_EDGE: f32 = LIST_INSET + CURSOR_GAP;
+
 fn cursor_wrap<'a>(has_cursor: bool, el: Element<'a, Message>) -> Element<'a, Message> {
     container(el)
-        .padding(space::S1)
+        .padding(CURSOR_GAP)
         .style(if has_cursor {
             theme::cursor_style
         } else {
@@ -53,6 +72,23 @@ fn cursor_wrap<'a>(has_cursor: bool, el: Element<'a, Message>) -> Element<'a, Me
 }
 
 // ── Event stream ──────────────────────────────────────────────────────────────
+
+/// The note above the list (D-79, task 120). Both notes are this one shape, so
+/// a change to one cannot leave the pair inconsistent: the background spans the
+/// cards' own edges (`CARD_EDGE` on both sides), and the text sits where the
+/// cards' text sits, `space::S4` inside it.
+fn strip<'a>(content: Element<'a, Message>) -> Element<'a, Message> {
+    container(
+        container(content)
+            .id(NOTE_ID)
+            .padding(Padding::from([space::S2, space::S4]))
+            .width(Length::Fill)
+            .style(theme::strip_style),
+    )
+    .padding(Padding::from([0.0, CARD_EDGE]))
+    .width(Length::Fill)
+    .into()
+}
 
 /// Task 077 (D-69): Pause is disabled — present, not hidden — while recording
 /// is off, because it would pause a stream the screen has just said is not
@@ -64,8 +100,19 @@ fn pause_button(app: &App) -> Element<'_, Message> {
     } else {
         app.t(Key::TracePause)
     };
-    let pause =
-        button(text(caption).size(size::BODY)).padding(Padding::from([space::S2, space::S3]));
+    // D-80 (task 120): the caption flips between Pause and Resume, which are not
+    // the same width in either locale, and the filter field beside the button
+    // fills what it leaves. The button is as wide as the wider of the two.
+    let other = if app.trace_is_paused() {
+        app.t(Key::TracePause)
+    } else {
+        app.t(Key::TraceResume)
+    };
+    let pause = button(widgets::reserve_width(
+        text(caption).size(size::BODY),
+        text(other).size(size::BODY),
+    ))
+    .padding(Padding::from([space::S2, space::S3]));
     if app.trace_pause_available() {
         pause.on_press(Message::TracePauseToggle).into()
     } else {
@@ -184,44 +231,36 @@ fn event_stream<'a>(app: &'a App, events: &[&'a MatchTraceEvent]) -> Element<'a,
     // above already names the cause, so the strip would only repeat it.
     if recording_off && !events.is_empty() {
         // Task 077 (D-69): the clause under the note is why Pause is disabled.
-        stream = stream.push(
-            container(
-                column![
-                    text(app.t(Key::TraceRecordingOffNote))
-                        .size(size::BODY_SMALL)
-                        .line_height(theme::line_height::body_small()),
-                    text(app.t(Key::TracePauseUnavailable))
-                        .size(size::BODY_SMALL)
-                        .line_height(theme::line_height::body_small()),
-                ]
-                .spacing(space::S1),
-            )
-            .padding(Padding::from([space::S2, space::S4]))
-            .width(Length::Fill)
-            .style(theme::strip_style),
-        );
+        stream = stream.push(strip(
+            column![
+                text(app.t(Key::TraceRecordingOffNote))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small()),
+                text(app.t(Key::TracePauseUnavailable))
+                    .size(size::BODY_SMALL)
+                    .line_height(theme::line_height::body_small()),
+            ]
+            .spacing(space::S1)
+            .into(),
+        ));
     }
     // Task 077 (D-69): Pause pressed with recording on. Nothing arrives to be
     // held back, so the caption flipping to Resume must not stand alone as a
     // claim; this says what the press did. Same strip, same shape.
     if app.trace_is_paused() {
-        stream = stream.push(
-            container(
-                text(app.t(Key::TracePausedNote))
-                    .size(size::BODY_SMALL)
-                    .line_height(theme::line_height::body_small()),
-            )
-            .padding(Padding::from([space::S2, space::S4]))
-            .width(Length::Fill)
-            .style(theme::strip_style),
-        );
+        stream = stream.push(strip(
+            text(app.t(Key::TracePausedNote))
+                .size(size::BODY_SMALL)
+                .line_height(theme::line_height::body_small())
+                .into(),
+        ));
     }
     stream
         .push(
             scrollable(
                 column(rows)
                     .spacing(space::S2)
-                    .padding(Padding::from([space::S2, space::S4])),
+                    .padding(Padding::from([space::S2, LIST_INSET])),
             )
             .id(EVENTS_SCROLLABLE_ID)
             .height(Length::Fill),
