@@ -158,9 +158,57 @@ MD
 expect ok "a file with no tables passes, and says it saw none" "$work/notables.md"
 says "0 tables" "…so a run over the wrong files is visible, not silent"
 
+# Task 126: the register's state token. A D-row in a table with a Disposition column must
+# begin that cell with one of six tokens, in backticks, then ` · `.
+reg() { # reg <name> <disposition cell>... — a register table, one D-row per argument
+    local name=$1 n=0; shift
+    { printf '| # | Defect | Severity | Disposition |\n|---|---|---|---|\n'
+      for cell in "$@"; do n=$((n + 1)); printf '| **D-%d** | A defect. | S3 | %s |\n' "$n" "$cell"; done; } >"$work/$name.md"
+}
+reg tokens-ok '`OPEN` · history' '`SCHEDULED` · history' '`CLOSED` · history' '`HELD` · history' '`RULED` · history' '`PART` · history'
+expect ok "a D-row with each of the six tokens first passes" "$work/tokens-ok.md"
+says "6 register rows" "…and says how many register rows it read (a check that read none must not look like a pass)"
+reg tokens-none 'Not scheduled. Shipped in task 7.'
+expect fail "a D-row whose Disposition has no token fails" "$work/tokens-none.md"
+says "tokens-none.md:3: D-1:" "…naming the file, the line and the row"
+reg tokens-middle '**Not scheduled.** `CLOSED` · shipped in task 7.'
+expect fail "a token in the MIDDLE of the cell fails (the defect this check exists for)" "$work/tokens-middle.md"
+says "tokens-middle.md:3: D-1:" "…naming the row"
+reg tokens-prose 'Closed · shipped in task 7.'
+expect fail "the word without backticks is not the token" "$work/tokens-prose.md"
+reg tokens-unknown '`DONE` · shipped in task 7.'
+expect fail "an unknown token fails" "$work/tokens-unknown.md"
+reg tokens-nosep '`CLOSED` shipped in task 7.'
+expect fail "a token without its ' · ' separator fails" "$work/tokens-nosep.md"
+reg tokens-bare '`CLOSED`'
+expect fail "a token with nothing after it fails (no ' · ', no history)" "$work/tokens-bare.md"
+reg tokens-mixed '`CLOSED` · fine' 'Closed early.' '`HELD` · fine'
+expect fail "one bad row among good ones fails, and only it is named" "$work/tokens-mixed.md"
+says "tokens-mixed.md:4: D-2:" "…the second row, line 4"
+doc not-register <<'MD'
+| # | Defect | Closed by |
+|---|---|---|
+| **D-1** | A defect. | Task 7, no token anywhere. |
+
+| Risk | Note |
+|---|---|
+| D-2 | and again |
+MD
+expect ok "D-rows in tables with no Disposition column are not asked for a token" "$work/not-register.md"
+says "0 register rows" "…and are not counted as register rows"
+doc plain-tag <<'MD'
+| # | Defect | Severity | Disposition |
+|---|---|---|---|
+| D-1 | A defect. | S3 | `OPEN` · fine |
+| Note | not a D-row | S3 | whatever |
+MD
+expect ok "the tag may be unbolded, and a row that is not a D-row is not asked" "$work/plain-tag.md"
+says "1 register rows" "…and only the D-row is counted"
+
 (cd "$script_dir/.." && bash "$checker" >"$work/out" 2>&1); rc=$?
 if (( rc == 0 )); then printf 'ok    the repository'"'"'s own tracked Markdown is clean\n'; else printf 'WRONG the repository'"'"'s own tables: exit %s\n%s\n' "$rc" "$(cat "$work/out")"; fail=1; fi
 grep -qE 'check-roadmap-tables: [1-9][0-9]* tables' "$work/out" && printf 'ok    …and it found tables to check\n' || { printf 'WRONG the real run saw no tables\n'; fail=1; }
+grep -qE ', [1-9][0-9]* register rows,' "$work/out" && printf 'ok    …and it found register rows to check (%s)\n' "$(grep -oE '[0-9]+ register rows' "$work/out")" || { printf 'WRONG the real run saw no register rows\n'; fail=1; }
 
 if (( fail )); then printf 'roadmap-tables self-test FAILED\n'; exit 1; fi
 printf 'roadmap-tables self-test passed\n'

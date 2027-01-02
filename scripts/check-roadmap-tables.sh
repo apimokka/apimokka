@@ -28,6 +28,14 @@
 #     followed by a separator, i.e. the `\\` pair is consumed first; cmark-gfm's own
 #     handling of that pair was not verified, and no tracked file contains it.
 #
+# Task 126 (D-rows): in a table whose header has a `Disposition` cell, every row whose
+# first cell is a `D-nnn` tag (bold or not) must have a Disposition that BEGINS with one
+# of `OPEN` `SCHEDULED` `CLOSED` `HELD` `RULED` `PART`, in backticks, then ` · `. The
+# token is the FIRST thing in the cell: a token "somewhere" is the defect this exists to
+# end (59 of 68 rows said "closed" somewhere; a scan could not list what was open). It is
+# keyed on the header, not on the file: the other tables (the risk tables, the cycle
+# tables, the register's own "Closed by" table) carry no state and are not asked for one.
+#
 # A check that cannot see its subject must not report ok (task 105): an empty file list,
 # a file that cannot be read, a missing `git`, a missing `awk`/`grep` and an `awk` that
 # fails are each a death (exit 2), not a pass. Each is pinned by the self-test, which
@@ -50,7 +58,7 @@ else
 fi
 (( ${#files[@]} > 0 )) || die "no Markdown files to check (an empty list would pass by vacuity)"
 
-total_rows=0 total_tables=0 failed=0
+total_rows=0 total_tables=0 total_drows=0 failed=0
 for file in "${files[@]}"; do
     [[ -f "$file" && -r "$file" ]] || die "cannot read $file"
     out=$(awk -v file="$file" '
@@ -65,10 +73,28 @@ for file in "${files[@]}"; do
             n = gsub(/\|/, "|", t)
             return n + 1
         }
+        function trim(x) { sub(/^[ \t]+/, "", x); sub(/[ \t]+$/, "", x); return x }
+        # The k-th cell of a row, trimmed (same escape handling as cells()).
+        function cell(s, k,   t, a) {
+            t = trim(unesc(s))
+            if (substr(t, 1, 1) == "|") t = substr(t, 2)
+            if (substr(t, length(t), 1) == "|") t = substr(t, 1, length(t) - 1)
+            split(t, a, "|")
+            return trim(a[k])
+        }
+        # Which cell of this header row is named Disposition (0: none).
+        function disp_col(s,   n, k, c) {
+            n = cells(s)
+            for (k = 1; k <= n; k++) {
+                c = cell(s, k); gsub(/\*/, "", c)
+                if (trim(c) == "Disposition") return k
+            }
+            return 0
+        }
         function is_delim(s) {
             return s ~ /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/
         }
-        BEGIN { fence = 0; intable = 0; prev = ""; bad = 0; rows = 0; tables = 0 }
+        BEGIN { fence = 0; intable = 0; prev = ""; bad = 0; rows = 0; tables = 0; dcol = 0; dseen = 0 }
         /^[ \t]*(```|~~~)/ { fence = !fence; intable = 0; prev = ""; next }
         fence { next }
         {
@@ -80,6 +106,16 @@ for file in "${files[@]}"; do
                         printf "%s:%d: %d cells, its header has %d\n", file, NR, cells($0), hdr
                         bad++
                     }
+                    if (dcol > 0) {
+                        tag = cell($0, 1); gsub(/\*/, "", tag); tag = trim(tag)
+                        if (tag ~ /^D-[0-9]+$/) {
+                            dseen++
+                            if (cell($0, dcol) !~ /^`(OPEN|SCHEDULED|CLOSED|HELD|RULED|PART)` · /) {
+                                printf "%s:%d: %s: its Disposition does not begin with one of `OPEN` `SCHEDULED` `CLOSED` `HELD` `RULED` `PART`, in backticks, then \" · \" (the token must be the first thing in the cell)\n", file, NR, tag
+                                bad++
+                            }
+                        }
+                    }
                     prev = $0; next
                 }
             }
@@ -87,20 +123,20 @@ for file in "${files[@]}"; do
                 if (cells($0) != cells(prev)) {
                     printf "%s:%d: the delimiter row has %d cells and the header %d, so this is not a table\n", file, NR, cells($0), cells(prev)
                     bad++
-                } else { intable = 1; hdr = cells(prev); tables++ }
+                } else { intable = 1; hdr = cells(prev); tables++; dcol = disp_col(prev) }
             }
             prev = $0
         }
-        END { printf "COUNTS %d %d %d\n", bad, rows, tables }
+        END { printf "COUNTS %d %d %d %d\n", bad, rows, tables, dseen }
     ' "$file") || die "awk failed on $file"
     counts=$(printf '%s\n' "$out" | grep '^COUNTS ')
     printf '%s\n' "$out" | grep -v '^COUNTS ' >&2
-    read -r _ bad rows tables <<<"$counts"
-    (( failed += bad )); (( total_rows += rows )); (( total_tables += tables ))
+    read -r _ bad rows tables dseen <<<"$counts"
+    (( failed += bad )); (( total_rows += rows )); (( total_tables += tables )); (( total_drows += dseen ))
 done
 
 if (( failed > 0 )); then
-    printf 'check-roadmap-tables: %d row(s) with the wrong number of cells\n' "$failed" >&2
+    printf 'check-roadmap-tables: %d row(s) that are not well-formed\n' "$failed" >&2
     exit 1
 fi
-printf 'check-roadmap-tables: %d tables, %d body rows, %d files: ok\n' "$total_tables" "$total_rows" "${#files[@]}"
+printf 'check-roadmap-tables: %d tables, %d body rows, %d register rows, %d files: ok\n' "$total_tables" "$total_rows" "$total_drows" "${#files[@]}"
