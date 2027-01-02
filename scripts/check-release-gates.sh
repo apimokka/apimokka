@@ -144,6 +144,8 @@ run_gate bash scripts/check-rfcs-self-test.sh || exit $?
 run_gate bash scripts/check-rfcs.sh || exit $?
 run_gate bash scripts/check-source-size-self-test.sh || exit $?
 run_gate bash scripts/check-source-size.sh || exit $?
+run_gate bash scripts/check-user-visible-literals-self-test.sh || exit $?
+run_gate bash scripts/check-user-visible-literals.sh || exit $?
 run_gate bash scripts/check-roadmap-tables-self-test.sh || exit $?
 run_gate bash scripts/check-roadmap-tables.sh || exit $?
 run_gate bash scripts/check-ci-job-steps-self-test.sh || exit $?

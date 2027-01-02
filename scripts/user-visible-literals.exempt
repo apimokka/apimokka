@@ -1,0 +1,90 @@
+# The exemption list for scripts/check-user-visible-literals.sh (task 127, MK-056 preparation gate item b).
+#
+# One row per string literal in crates/app/src/{screens,shell,widgets} that is not a widget id.
+# Tab-separated:  STATUS <TAB> FILE <TAB> LITERAL <TAB> REASON
+#   STATUS   EXEMPT (notation: nothing a translator could translate) or DEFECT (prose, known, awaiting a ruling).
+#   FILE     a path relative to the repository root, or * for any file.
+#   LITERAL  exactly as written between the quotes (escapes and all); <EMPTY> is the empty string.
+#   REASON   why. Required. "Platform or protocol notation is exempt, prose is not" (MK-056).
+# A row that matches no literal fails the check (stale). A literal with no row fails it (prose).
+# Prose is never exempted by adding a row here: it is migrated to an apimokka_i18n::Key.
+# A DEFECT row passes the gate, is printed on every run, and is deleted when the prose is migrated.
+
+EXEMPT	*	✕	glyph: close / remove button glyph; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	✓	glyph: check mark (saved, valid, matched); a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	●	glyph: status dot; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	📌	glyph: pin emoji marking a pinned workspace; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	↓	glyph: down arrow (the 'scroll on' cue on the welcome screen); a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	\u{24D8}	glyph: circled-i info marker, written as an escape; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	▾	glyph: disclosure chevron, open; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	▸	glyph: disclosure chevron, closed; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	▲	glyph: up triangle (sort / move up); a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	▼	glyph: down triangle (sort / move down); a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	⚠	glyph: warning sign; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	⠿	glyph: drag-handle braille glyph; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	→	glyph: right arrow (goes to); a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	…	glyph: ellipsis on the body-path picker button; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	■	glyph: stopped state glyph; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	◔	glyph: starting state glyph; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	↻	glyph: restart glyph; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	⏻	glyph: power glyph; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	⚙	glyph: gear: the middleware step's icon; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	⎘	glyph: copy-pages glyph: the rule-sets step's icon; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	📄	glyph: page emoji: the fallback step's icon; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	!	glyph: exclamation mark: the error state glyph and the banner's attention mark; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	·	glyph: middle dot separator; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	—	glyph: em dash: the 'no value' placeholder; a symbol with no language in it (notation, as the accelerator glyphs are)
+EXEMPT	*	{ }	the JSON-file chip's icon: two braces, the notation for JSON
+EXEMPT	*	{}	protocol notation: an empty JSON object, the body field's placeholder example
+EXEMPT	*	{} {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} {} {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}{}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {path}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {line}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {method}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {diffs}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} {line}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} — {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {} — {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{}: {}={}, {}={}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} · {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} ({})	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	({})	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	+ {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data ('+' is the add-button notation)
+EXEMPT	*	 {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a space and a placeholder: the accelerator follows its label)
+EXEMPT	*	{}, … +{}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a list truncated as 'a, b, c, … +n')
+EXEMPT	*	{} ✓	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a Key then a check glyph)
+EXEMPT	*	{} ↩	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a Key then a return-arrow glyph)
+EXEMPT	*	{} ◯	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a Key then a circle glyph)
+EXEMPT	*	{} !	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a Key then an exclamation mark)
+EXEMPT	*	{k}: {v}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a header's name and value)
+EXEMPT	*	{label}: {value}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{label}: {name} ({} {first_line})	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} {} ({name})	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{} {} ({path})	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data
+EXEMPT	*	{key}.{k2}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (joins two path segments with a dot: the dotted-path notation, not displayed prose)
+EXEMPT	*	{}  {}	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (placeholders and punctuation only (the prefix and the file name; the two-space gap is noted, not judged here))
+EXEMPT	*	{}ms	a format string of placeholders and punctuation only; every word in the result comes from a Key or from the data (a duration and its unit symbol: SI notation, as 'ms' is in any locale)
+EXEMPT	*	, 	list separator: a comma and a space
+EXEMPT	*	 · 	list separator: a middle dot, as in the status line
+EXEMPT	*	<EMPTY>	the empty string: renders nothing (a placeholder of nothing, an absent label)
+EXEMPT	*	127.0.0.1	protocol or network notation: the loopback address, a placeholder example
+EXEMPT	*	8080	protocol or network notation: a port number, a placeholder example
+EXEMPT	*	0	protocol or network notation: a number, the delay placeholder
+EXEMPT	*	/api/orders	protocol or network notation: a URL path, a placeholder example
+EXEMPT	*	content-type: application/json	protocol or network notation: an HTTP header line, a placeholder example
+EXEMPT	*	{\"user\":{\"id\":123}}	protocol or network notation: a JSON sample, a placeholder example
+EXEMPT	*	GET	protocol or network notation: an HTTP method name, as the wire spells it
+EXEMPT	*	200 OK	protocol or network notation: an HTTP status line, as the wire spells it (a placeholder and a display fallback)
+EXEMPT	*	/	path notation: the root route shown when a file has no route hint
+EXEMPT	*	path/to/response.json	path notation: a placeholder example of a file path
+EXEMPT	*	user.id	dotted-path notation: a placeholder example of a body path
+EXEMPT	*	Esc	key-name notation: the label on the Escape keycap (the accelerator precedent: platform notation is exempt)
+EXEMPT	*	payments-mock	example content in a placeholder: a sample identifier of the kind a user would type (architect's ruling, task 127)
+EXEMPT	*	~/projects	example content in a placeholder: a path, and paths are notation (architect's ruling, task 127)
+EXEMPT	*	$.	compared, not drawn: the JSONPath prefix the editor warns about (`starts_with("$.")`); the warning text is a Key
+EXEMPT	crates/app/src/screens/routes/rule_editor.rs	Any	compared, not drawn: the wildcard method token passed to and compared against editor_method_group; the label drawn is Key::MethodAny
+EXEMPT	crates/app/src/shell/view.rs	App::view returns the mode picker before shell::view::view is ever called	a developer message in unreachable!(): a programming error, never rendered
+DEFECT	crates/app/src/screens/routes/rule_editor.rs	 active	PROSE reaching text() in every locale: the tail of the collapsed rule editor's '1 header · 2 body active' badge, so a Japanese participant sees the English word 'active'. Found by this sweep (the brief's 32 missed it). Migrate to a Key; then delete this row.
+DEFECT	crates/app/src/screens/routes/script_viewer.rs	fn before_request(req) {{\n    // Edit this file in your preferred editor.\n    // Middleware scripts run before rule matching.\n    req\n}}\n\n// Path: {}	PROSE reaching text() in every locale: two English comment lines ('Edit this file in your preferred editor.', 'Middleware scripts run before rule matching.') in the placeholder script the script viewer shows (it is marked as placeholder content in the source). Found by this sweep. Whether sample file content is translated is a ruling for the architect; migrate or reclassify, then delete this row.
